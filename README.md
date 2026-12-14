@@ -1,5 +1,43 @@
+[README.md](https://github.com/user-attachments/files/36329193/README.md)
 # CyberDeckOS
 
+# CyberDeckOS — Debian + KDE Plasma Sci-Fi Cyberdeck OS Prototype
+
+![CyberDeckOS Social Preview](assets/image-assets/og-social-preview.png)
+
+**Official Repository:** <https://github.com/FuturisticSoftwares/CyberDeckOS>  
+**Organization:** FuturisticSoftwares (`Team White Hat`)  
+**Founder & Owner:** Cabin Castle 
+
+## Included Demo Media, Store Assets & Tactical HUD Icon Pack
+- **Store Showcase Banner:** `assets/store-assets/store-banner.png`
+- **HD Demo Video (MP4):** `assets/demo/cyberdeckos-demo.mp4`
+- **Brand Logo (SVG + 512/256/128/64 PNG):** `assets/icons-logos/logo-cyberdeckos.svg` & `assets/icons-logos/logo-cyberdeckos-512.png`
+- **Complete 18 Tactical Wireframe HUD Icons (SVG + Transparent PNG):** `assets/icons-logos/hud-svg/` & `assets/icons-logos/hud-png/` (Contact Sheet: `assets/image-assets/hud-icons-contact-sheet.png`)
+- **4K Nebula Desktop Wallpaper & Live Desktop Preview:** `assets/image-assets/wallpaper-cyberdeck-nebula.png`, `assets/image-assets/live-desktop-world3d-preview.png`
+
+## Vision
+**CyberDeckOS** is a custom Linux distribution prototype engineered on **Debian GNU/Linux (Bookworm / Trixie)** and **KDE Plasma**, combining a minimalist sci-fi HUD desktop aesthetic, live right-side **Conky** hardware/network/OSINT telemetry, **TerminalDeck**, **TerminalDeck-WebUI**, and **TerminalDeck-Python** pre-integrated out-of-the-box.
+
+## Prototype Layout (`debian-kde-prototype/`)
+- `debian-kde-prototype/packages.list` — Core Debian KDE Plasma, Conky, PipeWire, NetworkManager, Python 3, Node.js, Git, and defensive security tooling manifest for `live-build`.
+- `debian-kde-prototype/conky/cyberdeck-hud.conkyrc` — Transparent right-side Conky desktop telemetry configuration (clock, OS, CPU/RAM bars, Wi-Fi/IP/network speed).
+- `debian-kde-prototype/kde-theme/metadata.json` — KDE Plasma Global Look-and-Feel (`org.futuristicsoftwares.cyberdeck`) metadata skeleton.
+- `debian-kde-prototype/scripts/build-live-iso.sh` — Reproducible Debian `live-build` (`lb config` + `lb build`) blueprint script for generating bootable `CyberDeckOS-amd64.iso` images on Debian Linux.
+
+## Building on Debian Linux
+```bash
+sudo apt update && sudo apt install -y live-build debootstrap squashfs-tools xorriso
+cd CyberDeckOS/debian-kde-prototype/scripts
+chmod +x build-live-iso.sh
+sudo ./build-live-iso.sh
+```
+
+## Ecosystem Repositories
+- Core CLI Runtime: <https://github.com/FuturisticSoftwares/TerminalDeck>
+- Holographic Browser UI: <https://github.com/FuturisticSoftwares/TerminalDeck-WebUI>
+- Python Automation CLI: <https://github.com/FuturisticSoftwares/TerminalDeck-Python>
+- Debian KDE Operating System: <https://github.com/FuturisticSoftwares/CyberDeckOS>
 
 
 
