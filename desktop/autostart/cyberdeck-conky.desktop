@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=CyberDeckOS Conky Telemetry HUD
+Comment=Launch Obsidian-Glass right-side Conky hardware & network HUD after Plasma compositor starts
+Exec=sh -c "sleep 6 && pkill -x conky 2>/dev/null || true; conky -d -c $HOME/.config/conky/cyberdeck-hud.conkyrc"
+Hidden=false
+NoDisplay=false
+X-GNOME-Autostart-enabled=true
+X-KDE-autostart-phase=2
+OnlyShowIn=KDE;

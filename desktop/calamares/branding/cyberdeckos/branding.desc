@@ -1,0 +1,33 @@
+---
+componentName: cyberdeckos
+
+welcomeStyleCalamares: true
+welcomeExpandingLogo: true
+windowExpanding: normal
+windowSize: 1024px,640px
+windowPlacement: center
+
+strings:
+    productName:         CyberDeckOS PROFESSIONAL
+    shortProductName:    CyberDeckOS
+    version:             1.0.0 (Debian 13 Trixie)
+    shortVersion:        1.0.0
+    versionedName:       CyberDeckOS PROFESSIONAL 1.0.0
+    shortVersionedName:  CyberDeckOS 1.0
+    bootloaderEntryName: CyberDeckOS
+    productUrl:          https://github.com/FuturisticSoftwares/CyberDeckOS
+    supportUrl:          https://github.com/FuturisticSoftwares/CyberDeckOS/issues
+    knownIssuesUrl:      https://github.com/FuturisticSoftwares/CyberDeckOS/issues
+    releaseNotesUrl:     https://github.com/FuturisticSoftwares/CyberDeckOS/releases
+
+images:
+    productLogo:         "/usr/share/icons/cyberdeck-hud/logo-cyberdeckos.png"
+    productIcon:         "/usr/share/icons/cyberdeck-hud/logo-cyberdeckos.png"
+    productWallpaper:    "/usr/share/backgrounds/cyberdeckos/cyberdeck-nebula.png"
+
+style:
+   sidebarBackground:    "#030b16"
+   sidebarText:          "#dff7ff"
+   sidebarTextSelect:    "#020812"
+   sidebarTextHighlight: "#38ecff"
+   sidebarTextCurrent:   "#6aff9c"

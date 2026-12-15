@@ -1,0 +1,6 @@
+# CyberDeckOS v1.0.0 — Layer 50: Lean Local-First Agentic AI Runtime
+python3-rich
+python3-httpx
+python3-pydantic
+sqlite3
+zstd

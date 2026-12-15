@@ -1,13 +1,10 @@
-[README.md](https://github.com/user-attachments/files/36329193/README.md)
-# CyberDeckOS
-
 # CyberDeckOS — Debian + KDE Plasma Sci-Fi Cyberdeck OS Prototype
 
 ![CyberDeckOS Social Preview](assets/image-assets/og-social-preview.png)
 
 **Official Repository:** <https://github.com/FuturisticSoftwares/CyberDeckOS>  
 **Organization:** FuturisticSoftwares (`Team White Hat`)  
-**Founder & Owner:** Cabin Castle 
+**Founder & Owner:** Cabin Castle (`PinoyUnknown`)
 
 ## Included Demo Media, Store Assets & Tactical HUD Icon Pack
 - **Store Showcase Banner:** `assets/store-assets/store-banner.png`
@@ -39,5 +36,17 @@ sudo ./build-live-iso.sh
 - Python Automation CLI: <https://github.com/FuturisticSoftwares/TerminalDeck-Python>
 - Debian KDE Operating System: <https://github.com/FuturisticSoftwares/CyberDeckOS>
 
+---
 
+## CyberDeckOS PROFESSIONAL v1.0.0 Architecture (Debian 13 Trixie + KDE Plasma)
+
+Preserving `debian-kde-prototype/` intact, v1.0.0 introduces the full modular Debian 13 ISO builder and application suite:
+
+- **`live-build/`** — Production Debian 13 (`trixie`) BIOS + UEFI `iso-hybrid` builder (`build-cyberdeckos-iso.sh`) with 3 profiles (`core` for 4 GB RAM, `full` for OSINT/Dev/IoT/VPN/Local AI, and `pro-studio` adding Steam/Proton/Wine + Kdenlive/OBS), 7 layered package lists, and automated chroot hardening/branding hooks.
+- **`desktop/`** — Dynamic-NIC right-side transparent Conky HUD (`cyberdeck-hud-dynamic.conkyrc`), 4-theme switcher (`cyberdeck-theme`: `cryo-cyan`, `emerald-matrix`, `ultraviolet`, `titanium-light`), KDE autostart unit, and branded Calamares installer config.
+- **`apps/cyberbrowser/`** — Cross-platform (**Linux + Windows**) hardened OSINT & privacy browser launcher, managed Chromium privacy policy, and strict-CSP futuristic HUD Start Page.
+- **`ai-local/`** — Local-first Agentic AI CLI (`cyberdeck-ai.py`) & localhost-only Ollama bootstrapper tuned for 4 GB+ RAM offline models.
+- **`apps/terminaldeck-integration/`** — Loopback `TerminalDeck-WebUI` systemd service & ecosystem sync helper.
+- **`versions/` & `CHANGELOG.md`** — Version-by-version release archive, SHA-256 ledger, and [`SECURITY.md`](SECURITY.md).
+- **`docs/`** — Step-by-step guides: [`BUILDLAB-DEBIAN13.md`](docs/BUILDLAB-DEBIAN13.md), [`INSTALL-VIRTUALBOX.md`](docs/INSTALL-VIRTUALBOX.md), and [`RASPBERRY-PI-IOT-ROADMAP.md`](docs/RASPBERRY-PI-IOT-ROADMAP.md).
 

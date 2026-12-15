@@ -1,0 +1,69 @@
+# =============================================================================
+# CyberDeckOS PROFESSIONAL — Hardened Public Repository .gitignore
+# Prevents accidental commits of secrets, VM disks, ISOs, caches & evidence.
+# =============================================================================
+
+# ISO, Disk Images, Local WSL Runtime & Live-Build Artifacts (Distribute ISOs via GitHub Releases!)
+wsl/
+build-iso/
+live-build/work/
+live-build/out/
+apps/cyberbrowser/dist/
+cache/
+chroot/
+binary/
+.build/
+*.iso
+*.iso.sha256
+*.img
+*.squashfs
+*.vdi
+*.vmdk
+*.vhd
+*.vhdx
+*.ova
+*.ovf
+*.qcow2
+*.raw
+*.log
+
+# Secrets, Credentials, API Keys & Private Certificates (NEVER COMMIT!)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.crt
+*id_rsa*
+*id_ed25519*
+*id_ecdsa*
+secrets/
+.vault/
+credentials*.json
+*token*.txt
+*apikey*
+
+# VPN Configurations & Private Network Captures / Investigation Evidence
+*.ovpn
+*.wg.conf
+wireguard/*.conf
+evidence/
+captures/
+*.pcap
+*.pcapng
+*.cap
+*.har
+
+# Runtime Caches & Dependencies
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+venv/
+dist/
+.DS_Store
+Thumbs.db
+desktop.ini

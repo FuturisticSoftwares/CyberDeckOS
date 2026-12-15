@@ -1,0 +1,75 @@
+﻿<#
+.SYNOPSIS
+  1-Click Oracle VirtualBox VM Creator & Launcher for CyberDeckOS.iso v1.0.0
+.DESCRIPTION
+  Creates a clean Debian 13 (64-bit) VirtualBox VM configured for CyberDeckOS
+  (4 GB RAM, 2+ CPUs, VMSVGA 128MB, 3D Acceleration, UEFI boot, 25 GB VDI),
+  attaches CyberDeckOS.iso, and starts the VM for immediate live testing or install.
+#>
+param(
+  [string]$VmName = 'CyberDeckOS-v1.0.0',
+  [int]$RamMB = 4096,
+  [int]$Cpus = 2,
+  [int]$DiskGB = 25,
+  [switch]$NoStart
+)
+
+$ErrorActionPreference = 'Stop'
+$RepoRoot = Split-Path -Parent $PSScriptRoot
+$IsoPath = Join-Path $RepoRoot 'CyberDeckOS.iso'
+
+if (-not (Test-Path $IsoPath)) {
+  $AltIso = Join-Path $RepoRoot 'live-build\out\CyberDeckOS.iso'
+  if (Test-Path $AltIso) { $IsoPath = $AltIso }
+}
+if (-not (Test-Path $IsoPath)) {
+  throw "CyberDeckOS.iso not found at $IsoPath. Build it first using build-cyberdeckos-iso.sh."
+}
+
+$VBoxManage = 'C:\Program Files\Oracle\VirtualBox\VBoxManage.exe'
+if (-not (Test-Path $VBoxManage)) {
+  $cmd = Get-Command VBoxManage -ErrorAction SilentlyContinue
+  if ($cmd) { $VBoxManage = $cmd.Source } else { throw 'Oracle VirtualBox (VBoxManage.exe) not found.' }
+}
+
+Write-Host "==============================================================" -ForegroundColor Cyan
+Write-Host "  CYBERDECK OS v1.0.0 // VIRTUALBOX QUICK-LAUNCH PROVISIONER" -ForegroundColor Cyan
+Write-Host "==============================================================" -ForegroundColor Cyan
+Write-Host "ISO : $IsoPath" -ForegroundColor Green
+
+$existing = & $VBoxManage list vms
+if ($existing -match """$([regex]::Escape($VmName))""") {
+  Write-Host "[INFO] VM '$VmName' already exists — updating ISO attachment..." -ForegroundColor Yellow
+  & $VBoxManage storageattach $VmName --storagectl 'IDE' --port 0 --device 0 --type dvddrive --medium $IsoPath
+} else {
+  $VmBase = Join-Path $env:USERPROFILE "VirtualBox VMs\$VmName"
+  $VdiPath = Join-Path $VmBase "$VmName.vdi"
+
+  & $VBoxManage createvm --name $VmName --ostype Debian_64 --register
+  & $VBoxManage modifyvm $VmName `
+    --memory $RamMB `
+    --cpus $Cpus `
+    --vram 128 `
+    --graphicscontroller vmsvga `
+    --accelerate3d on `
+    --firmware efi `
+    --nic1 nat `
+    --audio-driver default `
+    --audio-enabled on `
+    --audio-out on `
+    --clipboard-mode bidirectional `
+    --boot1 dvd --boot2 disk --boot3 none --boot4 none
+
+  & $VBoxManage createmedium disk --filename $VdiPath --size ($DiskGB * 1024) --format VDI
+  & $VBoxManage storagectl $VmName --name 'SATA' --add sata --controller IntelAhci
+  & $VBoxManage storageattach $VmName --storagectl 'SATA' --port 0 --device 0 --type hdd --medium $VdiPath
+
+  & $VBoxManage storagectl $VmName --name 'IDE' --add ide
+  & $VBoxManage storageattach $VmName --storagectl 'IDE' --port 0 --device 0 --type dvddrive --medium $IsoPath
+  Write-Host "[OK] Created VM '$VmName' ($RamMB MB RAM, $Cpus CPUs, $DiskGB GB VDI, UEFI + VMSVGA 3D)." -ForegroundColor Green
+}
+
+if (-not $NoStart) {
+  Write-Host "[LAUNCH] Starting '$VmName' in VirtualBox GUI..." -ForegroundColor Cyan
+  & $VBoxManage startvm $VmName --type gui
+}

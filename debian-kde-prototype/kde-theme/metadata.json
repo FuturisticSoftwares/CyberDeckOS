@@ -1,0 +1,16 @@
+{
+  "KPlugin": {
+    "Id": "org.futuristicsoftwares.cyberdeck",
+    "Name": "CyberDeckOS Holographic Dark",
+    "Description": "FuturisticSoftwares Debian KDE Plasma CyberDeck OS Look-and-Feel Prototype",
+    "Version": "0.1.0",
+    "License": "MIT",
+    "Website": "https://github.com/FuturisticSoftwares/CyberDeckOS",
+    "Authors": [
+      {
+        "Name": "Team White Hat (Cabin Castle / PinoyUnknown)"
+      }
+    ]
+  },
+  "KPackageStructure": "Plasma/LookAndFeel"
+}

@@ -1,0 +1,22 @@
+# CyberDeckOS v1.0.0 — Layer 30: Lean Curated White-Hat OSINT, Network Recon & Defensive SecOps
+nmap
+tshark
+tcpdump
+netcat-openbsd
+socat
+bind9-dnsutils
+dnsrecon
+whois
+traceroute
+mtr-tiny
+nikto
+gobuster
+ffuf
+whatweb
+sherlock
+libimage-exiftool-perl
+lynis
+ufw
+fail2ban
+firejail
+apparmor

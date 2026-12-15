@@ -1,0 +1,6 @@
+# CyberDeckOS v1.0.0 — Layer 40: Lean VPN & Privacy Tunnels
+wireguard-tools
+openvpn
+tor
+proxychains4
+macchanger

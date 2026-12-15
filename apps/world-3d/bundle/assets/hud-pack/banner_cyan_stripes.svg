@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 400" width="1600" height="400">
+        <defs><filter id="cyan_glow" x="-30%" y="-30%" width="160%" height="160%">
+            <feGaussianBlur stdDeviation="6" result="blur" />
+            <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+            </feMerge>
+        </filter><filter id="magenta_glow" x="-30%" y="-30%" width="160%" height="160%">
+            <feGaussianBlur stdDeviation="6" result="blur" />
+            <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+            </feMerge>
+        </filter><filter id="yellow_glow" x="-30%" y="-30%" width="160%" height="160%">
+            <feGaussianBlur stdDeviation="6" result="blur" />
+            <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+            </feMerge>
+        </filter></defs>
+        <polygon points="50,100 350,100 400,50 1550,50 1550,300 1450,350 50,350" fill="#0A2533" stroke="#00F0FF" stroke-width="5" filter="url(#cyan_glow)"/><polygon points="420,65 435,65 425,85 410,85" fill="#00F0FF" stroke="none" stroke-width="1"/><polygon points="445,65 460,65 450,85 435,85" fill="#00F0FF" stroke="none" stroke-width="1"/><polygon points="470,65 485,65 475,85 460,85" fill="#00F0FF" stroke="none" stroke-width="1"/><polygon points="495,65 510,65 500,85 485,85" fill="#00F0FF" stroke="none" stroke-width="1"/>
+        </svg>

@@ -1,0 +1,51 @@
+-- CyberDeckOS // FuturisticSoftwares Right-Side Transparent Conky HUD
+-- Repo: https://github.com/FuturisticSoftwares/CyberDeckOS
+
+conky.config = {
+    alignment = 'top_right',
+    background = true,
+    double_buffer = true,
+    own_window = true,
+    own_window_class = 'Conky',
+    own_window_type = 'desktop',
+    own_window_transparent = true,
+    own_window_argb_visual = true,
+    own_window_argb_value = 95,
+    own_window_hints = 'undecorated,below,sticky,skip_taskbar,skip_pager',
+    gap_x = 18,
+    gap_y = 24,
+    minimum_width = 250,
+    maximum_width = 260,
+    update_interval = 1.5,
+    use_xft = true,
+    font = 'JetBrains Mono:size=9',
+    default_color = 'dff7ff',
+    color1 = '38ecff',
+    color2 = '6aff9c',
+    draw_borders = false,
+    draw_shades = true,
+};
+
+conky.text = [[
+${color white}${font JetBrains Mono:bold:size=22}${time %H:%M:%S}${font}
+${color1}${time %Y-%m-%d  •  %A}
+
+${color2}SYSTEM // CYBERDECK OS${color}
+${hr 1}
+HOST   ${alignr}${nodename}
+KERNEL ${alignr}${kernel}
+UPTIME ${alignr}${uptime_short}
+
+${color2}PROCESSOR & MEMORY${color}
+${hr 1}
+CPU    ${alignr}${cpu cpu0}%
+${color1}${cpubar cpu0 5}${color}
+RAM    ${alignr}${mem} / ${memmax} (${memperc}%)
+${color2}${membar 5}${color}
+
+${color2}WI-FI & NETWORK${color}
+${hr 1}
+DOWN   ${alignr}${downspeedf wlan0} KiB/s
+UP     ${alignr}${upspeedf wlan0} KiB/s
+IPv4   ${alignr}${addr wlan0}
+]];

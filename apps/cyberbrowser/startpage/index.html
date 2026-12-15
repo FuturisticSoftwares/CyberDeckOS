@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' http://127.0.0.1:8780 http://127.0.0.1:11434; base-uri 'self'; form-action 'self' https:;">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>CyberBrowser // CyberDeckOS OSINT Start Page</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="cb-topbar">
+    <div class="cb-brand">CYBERBROWSER // CYBERDECKOS PROFESSIONAL v1.0</div>
+    <div class="cb-meta">
+      <span class="cb-pill">ZERO-TELEMETRY</span>
+      <span class="cb-pill cb-pill--ok">HTTPS-FIRST</span>
+      <span id="cb-clock" class="cb-clock">--:--:-- UTC</span>
+    </div>
+  </header>
+
+  <main class="cb-main">
+    <section class="cb-hero">
+      <h1>CYBERBROWSER</h1>
+      <p>Cross-Platform Hardened OSINT, Research &amp; Daily Web Workspace (Linux • Windows • WebOS)</p>
+      <form id="cb-search-form" class="cb-search">
+        <select id="cb-engine" class="cb-select" aria-label="Search engine">
+          <option value="ddg">DuckDuckGo</option>
+          <option value="google">Google</option>
+          <option value="github">GitHub</option>
+          <option value="shodan">Shodan</option>
+          <option value="crtsh">crt.sh (Certs)</option>
+          <option value="virustotal">VirusTotal</option>
+        </select>
+        <input id="cb-query" class="cb-input" type="text" autocomplete="off" spellcheck="false" placeholder="Search web, domain, IP, CVE, repository or social handle..." />
+        <button type="submit" class="cb-btn">SEARCH ↵</button>
+      </form>
+    </section>
+
+    <section class="cb-grid">
+      <article class="cb-card">
+        <h2>01 // CYBERDECK LOCAL SERVICES</h2>
+        <div class="cb-links">
+          <a href="http://127.0.0.1:8765/index.html?open=world">WORLD 3D // God's Eye 3D Earth &amp; OSINT</a>
+          <a href="http://127.0.0.1:8765/index.html">TerminalDeck // FS-OS Cyberdeck UI</a>
+          <a href="https://github.com/FuturisticSoftwares/CyberDeckOS" target="_blank" rel="noopener noreferrer">CyberDeckOS GitHub Repo</a>
+          <a href="https://github.com/FuturisticSoftwares/TerminalDeck" target="_blank" rel="noopener noreferrer">TerminalDeck Core CLI</a>
+        </div>
+      </article>
+
+      <article class="cb-card">
+        <h2>02 // AUTHORIZED OSINT &amp; THREAT INTEL</h2>
+        <div class="cb-links">
+          <a href="https://crt.sh/" target="_blank" rel="noopener noreferrer">crt.sh — Certificate Transparency</a>
+          <a href="https://www.shodan.io/" target="_blank" rel="noopener noreferrer">Shodan — Internet Exposure</a>
+          <a href="https://www.virustotal.com/" target="_blank" rel="noopener noreferrer">VirusTotal — Passive IOC Check</a>
+          <a href="https://bgp.he.net/" target="_blank" rel="noopener noreferrer">Hurricane Electric BGP / ASN</a>
+          <a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog" target="_blank" rel="noopener noreferrer">CISA KEV Advisory Catalog</a>
+        </div>
+      </article>
+
+      <article class="cb-card">
+        <h2>03 // SOCIAL MEDIA &amp; COMMUNITY CHANNELS</h2>
+        <div class="cb-links">
+          <a href="https://github.com/FuturisticSoftwares" target="_blank" rel="noopener noreferrer">GitHub // FuturisticSoftwares</a>
+          <a href="https://www.instagram.com/pinoyunknown" target="_blank" rel="noopener noreferrer">Instagram // PinoyUnknown</a>
+          <a href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer">YouTube</a>
+          <a href="https://www.facebook.com/" target="_blank" rel="noopener noreferrer">Facebook</a>
+          <a href="https://x.com/" target="_blank" rel="noopener noreferrer">X / Twitter</a>
+          <a href="https://www.reddit.com/" target="_blank" rel="noopener noreferrer">Reddit</a>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <footer class="cb-footer">
+    <span>FUTURISTICSOFTWARES // TEAM WHITE HAT // CROSS-PLATFORM CYBERBROWSER</span>
+    <span id="cb-env">PLATFORM: DETECTING...</span>
+  </footer>
+  <script src="app.js" defer></script>
+</body>
+</html>

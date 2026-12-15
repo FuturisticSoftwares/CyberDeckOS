@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" width="800" height="800">
+        <defs><filter id="red_glow" x="-30%" y="-30%" width="160%" height="160%">
+            <feGaussianBlur stdDeviation="6" result="blur" />
+            <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+            </feMerge>
+        </filter><filter id="yellow_glow" x="-30%" y="-30%" width="160%" height="160%">
+            <feGaussianBlur stdDeviation="6" result="blur" />
+            <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+            </feMerge>
+        </filter><filter id="cyan_glow" x="-30%" y="-30%" width="160%" height="160%">
+            <feGaussianBlur stdDeviation="6" result="blur" />
+            <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+            </feMerge>
+        </filter><filter id="green_glow" x="-30%" y="-30%" width="160%" height="160%">
+            <feGaussianBlur stdDeviation="6" result="blur" />
+            <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+            </feMerge>
+        </filter></defs>
+        <circle cx="400" cy="400" r="320" fill="none" stroke="#FFE600" stroke-width="6"/><circle cx="400" cy="400" r="240" fill="none" stroke="#FFE600" stroke-width="3" filter="url(#yellow_glow)"/><line x1="400" y1="50" x2="400" y2="750" stroke="#FFE600" stroke-width="2" stroke-dasharray="10,10"/><line x1="50" y1="400" x2="750" y2="400" stroke="#FFE600" stroke-width="2" stroke-dasharray="10,10"/>
+        </svg>

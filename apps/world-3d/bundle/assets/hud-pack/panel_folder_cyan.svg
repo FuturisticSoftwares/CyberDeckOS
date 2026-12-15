@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1200" width="1600" height="1200">
+        <defs><filter id="cyan_glow" x="-30%" y="-30%" width="160%" height="160%">
+            <feGaussianBlur stdDeviation="6" result="blur" />
+            <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+            </feMerge>
+        </filter><filter id="magenta_glow" x="-30%" y="-30%" width="160%" height="160%">
+            <feGaussianBlur stdDeviation="6" result="blur" />
+            <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+            </feMerge>
+        </filter><filter id="yellow_glow" x="-30%" y="-30%" width="160%" height="160%">
+            <feGaussianBlur stdDeviation="6" result="blur" />
+            <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+            </feMerge>
+        </filter></defs>
+        <polygon points="50,150 250,150 300,100 750,100 800,150 1550,150 1550,1150 50,1150" fill="#0A2533" stroke="#00F0FF" stroke-width="6" filter="url(#cyan_glow)"/><polygon points="100,200 1500,200 1500,1100 100,1100" fill="none" stroke="#00F0FF" stroke-width="2" opacity="0.4"/>
+        </svg>

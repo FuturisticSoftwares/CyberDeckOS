@@ -1,0 +1,34 @@
+[Icon Theme]
+Name=CyberDeck-HUD
+Comment=CyberDeckOS PROFESSIONAL v1.0.0 Modern Tactical Holographic HUD Icon Theme
+Inherits=breeze-dark,breeze,hicolor
+Example=cyberbrowser
+Directories=scalable/apps,scalable/places,scalable/categories,scalable/devices
+
+[scalable/apps]
+Context=Applications
+Size=128
+MinSize=16
+MaxSize=512
+Type=Scalable
+
+[scalable/places]
+Context=Places
+Size=128
+MinSize=16
+MaxSize=512
+Type=Scalable
+
+[scalable/categories]
+Context=Categories
+Size=128
+MinSize=16
+MaxSize=512
+Type=Scalable
+
+[scalable/devices]
+Context=Devices
+Size=128
+MinSize=16
+MaxSize=512
+Type=Scalable

@@ -1,0 +1,7132 @@
+/* ============================================================================
+ * FuturisticSoftwares — Global HUD Shell, Command Deck, Security Monitor & Loud Cyber SFX
+ * Theme, FX intensity, and Sound FX profile are controlled exclusively via the
+ * secured Admin CMS (assets/data/cms-published.js) — zero public toggles exposed.
+ * ============================================================================ */
+
+(function initHudShell(global) {
+  'use strict';
+
+  const SEC = global.FS_SECURITY;
+  const CFG = global.FS_SITE_CONFIG;
+  const CMS = global.FS_CMS_PUBLISHED || {};
+  const CMS_SETTINGS = CMS.settings || {};
+
+  const uiState = {
+    theme: CMS_SETTINGS.theme || 'ice',
+    reducedFx: CMS_SETTINGS.fxMode === 'calm',
+    sfxProfile: CMS_SETTINGS.sfxProfile || 'loud',
+    sfxVolume: typeof CMS_SETTINGS.sfxVolume === 'number' ? CMS_SETTINGS.sfxVolume : 0.72,
+    audioCtx: null,
+    noiseBuffer: null,
+    lastHoverSoundAt: 0
+  };
+
+  /* ---------- 1. Loud, Rich Cybernetic HUD Audio Synthesizer ---------- */
+  function ensureAudioContext() {
+    if (uiState.sfxProfile === 'muted') return null;
+    try {
+      const AudioCtx = global.AudioContext || global.webkitAudioContext;
+      if (!AudioCtx) return null;
+      if (!uiState.audioCtx) {
+        uiState.audioCtx = new AudioCtx();
+      }
+      if (uiState.audioCtx.state === 'suspended') {
+        uiState.audioCtx.resume().catch(() => {});
+      }
+      if (!uiState.noiseBuffer && uiState.audioCtx) {
+        const sampleRate = uiState.audioCtx.sampleRate;
+        const length = Math.floor(sampleRate * 0.14);
+        const buf = uiState.audioCtx.createBuffer(1, length, sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < length; i += 1) {
+          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (length * 0.35));
+        }
+        uiState.noiseBuffer = buf;
+      }
+      return uiState.audioCtx;
+    } catch (_err) {
+      return null;
+    }
+  }
+
+  function getMasterGain() {
+    if (uiState.sfxProfile === 'muted') return 0;
+    const base = uiState.sfxProfile === 'loud' ? 0.34 : 0.14;
+    return Math.max(0.04, Math.min(0.55, base * (uiState.sfxVolume || 0.72) * 1.4));
+  }
+
+  function playNoiseBurst(ctx, gainScale, filterFreq, durationSec) {
+    if (!uiState.noiseBuffer) return;
+    const now = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = uiState.noiseBuffer;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(filterFreq || 2600, now);
+    filter.Q.setValueAtTime(1.8, now);
+
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(gainScale, now);
+    g.gain.exponentialRampToValueAtTime(0.0005, now + durationSec);
+
+    src.connect(filter);
+    filter.connect(g);
+    g.connect(ctx.destination);
+    src.start(now);
+    src.stop(now + durationSec);
+  }
+
+  function playTone(ctx, type, startFreq, endFreq, peakGain, durationSec, delaySec) {
+    const now = ctx.currentTime + (delaySec || 0);
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(startFreq, now);
+    if (endFreq && endFreq !== startFreq) {
+      osc.frequency.exponentialRampToValueAtTime(endFreq, now + durationSec);
+    }
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(peakGain, now + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0005, now + durationSec);
+
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + durationSec + 0.01);
+  }
+
+  function playHudSfx(kind) {
+    if (uiState.sfxProfile === 'muted') return;
+    const ctx = ensureAudioContext();
+    if (!ctx) return;
+
+    const vol = getMasterGain();
+    if (kind === 'hover') {
+      const nowMs = performance.now();
+      if (nowMs - uiState.lastHoverSoundAt < 75) return;
+      uiState.lastHoverSoundAt = nowMs;
+      playNoiseBurst(ctx, vol * 0.42, 3400, 0.045);
+      playTone(ctx, 'sawtooth', 1120, 1540, vol * 0.24, 0.045, 0);
+    } else if (kind === 'open') {
+      playNoiseBurst(ctx, vol * 0.72, 2200, 0.09);
+      playTone(ctx, 'sawtooth', 320, 980, vol * 0.48, 0.12, 0);
+      playTone(ctx, 'square', 880, 1420, vol * 0.34, 0.09, 0.055);
+    } else if (kind === 'close') {
+      playNoiseBurst(ctx, vol * 0.65, 1600, 0.085);
+      playTone(ctx, 'sawtooth', 960, 260, vol * 0.45, 0.13, 0);
+    } else if (kind === 'type' || kind === 'tty-key') {
+      const pitchJitter = 0.92 + Math.random() * 0.16;
+      playNoiseBurst(ctx, vol * 0.28, 4400 * pitchJitter, 0.022);
+      playTone(ctx, 'square', 1420 * pitchJitter, 1140 * pitchJitter, vol * 0.14, 0.024, 0);
+    } else if (kind === 'tty-boot') {
+      playNoiseBurst(ctx, vol * 0.45, 2400, 0.07);
+      playTone(ctx, 'triangle', 420, 840, vol * 0.3, 0.09, 0);
+      playTone(ctx, 'sine', 840, 1260, vol * 0.26, 0.1, 0.08);
+    } else if (kind === 'tty-auth-ok') {
+      playNoiseBurst(ctx, vol * 0.55, 3200, 0.08);
+      playTone(ctx, 'triangle', 520, 780, vol * 0.34, 0.09, 0);
+      playTone(ctx, 'triangle', 780, 1170, vol * 0.34, 0.09, 0.085);
+      playTone(ctx, 'sine', 1170, 1560, vol * 0.38, 0.14, 0.17);
+    } else if (kind === 'tty-deny') {
+      playNoiseBurst(ctx, vol * 0.5, 1100, 0.09);
+      playTone(ctx, 'sawtooth', 240, 170, vol * 0.36, 0.11, 0);
+      playTone(ctx, 'sawtooth', 190, 130, vol * 0.32, 0.12, 0.1);
+    } else if (kind === 'tty-exec') {
+      playNoiseBurst(ctx, vol * 0.35, 3600, 0.038);
+      playTone(ctx, 'triangle', 880, 1280, vol * 0.26, 0.055, 0);
+    } else {
+      // Loud cybernetic mechanical HUD lock click + static burst
+      playNoiseBurst(ctx, vol * 0.8, 2900, 0.075);
+      playTone(ctx, 'sawtooth', 620, 1340, vol * 0.52, 0.085, 0);
+      playTone(ctx, 'triangle', 1440, 880, vol * 0.36, 0.075, 0.035);
+    }
+  }
+
+  function playHudBeep() {
+    playHudSfx('click');
+  }
+
+  function bindGlobalCyberAudio() {
+    const unlock = () => {
+      ensureAudioContext();
+    };
+    document.addEventListener('pointerdown', unlock, { passive: true });
+    document.addEventListener('keydown', unlock, { passive: true });
+
+    const interactiveSelector = 'a, button, .holo-card, .hud-filter-btn, .hud-pill, .cmd-chip, .inspector-media-thumb';
+
+    document.addEventListener('click', (evt) => {
+      if (evt.target && evt.target.closest && evt.target.closest(interactiveSelector)) {
+        playHudSfx('click');
+      }
+    }, true);
+
+    document.addEventListener('pointerenter', (evt) => {
+      if (evt.target && evt.target.matches && evt.target.matches('button, .hud-btn, .hud-nav__link, .hud-filter-btn, .hud-pill, .holo-card')) {
+        playHudSfx('hover');
+      }
+    }, true);
+  }
+
+  /* ---------- 2. Toast Feedback Banner ---------- */
+  let toastTimer = null;
+  function showToast(message) {
+    let toast = document.getElementById('hud-toast');
+    if (!toast) {
+      toast = SEC.el('div', {
+        id: 'hud-toast',
+        className: 'hud-toast',
+        role: 'status',
+        'aria-live': 'polite'
+      });
+      document.body.appendChild(toast);
+    }
+    toast.textContent = SEC.sanitizeText(message, 160);
+    toast.classList.add('is-visible');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toast.classList.remove('is-visible');
+    }, 3200);
+  }
+
+  /* ---------- 3. Apply Admin-Configured Theme & FX Mode ---------- */
+  function applyAdminVisualConfig() {
+    const validTheme = SEC.ALLOWED_THEMES.includes(uiState.theme) ? uiState.theme : 'ice';
+    if (validTheme === 'ice') {
+      document.documentElement.removeAttribute('data-hud-theme');
+    } else {
+      document.documentElement.setAttribute('data-hud-theme', validTheme);
+    }
+    document.body.classList.toggle('hud-fx-reduced', Boolean(uiState.reducedFx));
+    if (global.FS_HOLO) global.FS_HOLO.setReducedFx(Boolean(uiState.reducedFx));
+  }
+
+  /* ---------- 4. Live UTC Telemetry Clock & Scroll Gauge ---------- */
+  function startTelemetryClock() {
+    const clockEl = document.getElementById('hud-stardate-clock');
+    const gaugeEl = document.getElementById('hud-scroll-gauge');
+
+    function updateClock() {
+      if (!clockEl) return;
+      const now = new Date();
+      const hh = String(now.getUTCHours()).padStart(2, '0');
+      const mm = String(now.getUTCMinutes()).padStart(2, '0');
+      const ss = String(now.getUTCSeconds()).padStart(2, '0');
+      const dayOfYear = Math.floor(
+        (now - new Date(Date.UTC(now.getUTCFullYear(), 0, 0))) / 86400000
+      );
+      clockEl.textContent = `SYS.D${String(dayOfYear).padStart(3, '0')} // ${hh}:${mm}:${ss} UTC`;
+    }
+
+    function updateScroll() {
+      if (!gaugeEl) return;
+      const scrollTop = global.scrollY || document.documentElement.scrollTop;
+      const maxScroll = Math.max(1, document.documentElement.scrollHeight - global.innerHeight);
+      const pct = Math.min(100, Math.max(0, (scrollTop / maxScroll) * 100));
+      gaugeEl.style.width = `${pct.toFixed(1)}%`;
+    }
+
+    updateClock();
+    updateScroll();
+    setInterval(updateClock, 1000);
+    global.addEventListener('scroll', updateScroll, { passive: true });
+  }
+
+  /* ---------- 5. Floating Security Shield Diagnostics Window ---------- */
+  function buildSecurityDrawer() {
+    let overlay = document.getElementById('hud-security-modal');
+    if (overlay) return overlay;
+
+    const listEl = SEC.el('div', { id: 'hud-security-diag-list', className: 'diag-list' });
+    const closeBtn = SEC.el('button', {
+      type: 'button',
+      className: 'hud-window__close',
+      text: 'CLOSE [ESC]',
+      onClick: () => closeOverlay(overlay)
+    });
+
+    const body = SEC.el('div', { className: 'hud-window__body' }, [
+      SEC.el('p', {
+        text: 'Live browser-side verification of FuturisticSoftwares zero-leak security protocols. Every check below inspects the live document and runtime state in real time.'
+      }),
+      listEl,
+      SEC.el('div', { className: 'holo-card__actions' }, [
+        SEC.el('a', {
+          href: 'security.html',
+          className: 'hud-btn hud-btn--primary hud-btn--sm',
+          text: 'Open Full Security Portal'
+        }),
+        SEC.el('a', {
+          href: 'privacy-policy.html',
+          className: 'hud-btn hud-btn--ghost hud-btn--sm',
+          text: 'Privacy Policy'
+        })
+      ])
+    ]);
+
+    const win = SEC.el('div', {
+      className: 'hud-window hud-window--compact',
+      role: 'dialog',
+      'aria-modal': 'true',
+      'aria-labelledby': 'sec-win-title'
+    }, [
+      SEC.el('div', { className: 'hud-window__titlebar' }, [
+        SEC.el('div', { className: 'hud-window__titlegroup' }, [
+          SEC.el('span', { className: 'hud-diode' }),
+          SEC.el('span', { id: 'sec-win-title', text: 'FS-SHIELD // LIVE SECURITY TELEMETRY' })
+        ]),
+        closeBtn
+      ]),
+      body
+    ]);
+
+    overlay = SEC.el('div', { id: 'hud-security-modal', className: 'hud-overlay' }, [win]);
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) closeOverlay(overlay);
+    });
+    document.body.appendChild(overlay);
+    return overlay;
+  }
+
+  function openSecurityMonitor() {
+    const overlay = buildSecurityDrawer();
+    const listEl = document.getElementById('hud-security-diag-list');
+    if (listEl) {
+      listEl.textContent = '';
+      const checks = SEC.runDiagnostics();
+      checks.forEach((item) => {
+        const tagClass =
+          item.level === 'ok'
+            ? 'hud-tag hud-tag--emerald'
+            : item.level === 'amber'
+            ? 'hud-tag hud-tag--amber'
+            : 'hud-tag hud-tag--accent';
+        listEl.appendChild(
+          SEC.el('div', { className: 'diag-item' }, [
+            SEC.el('div', {}, [
+              SEC.el('div', { className: 'diag-item__title', text: item.name }),
+              SEC.el('p', { className: 'diag-item__detail', text: item.detail })
+            ]),
+            SEC.el('span', { className: tagClass, text: item.status })
+          ])
+        );
+      });
+    }
+    openOverlay(overlay);
+  }
+
+  /* ---------- 6. FS-OS Agentic Dual-Pane Sci-Fi Cyberdeck Terminal (Ctrl+K) ---------- */
+  // Salted SHA-256 verification for hidden Terminal Deck & WORLD Admin gate (zero plaintext phrase in client JS)
+  const TTY_UNLOCK_SHA256 = '63983ccd641e9e9ee359163892f437df948469c232a65e391030a0177d0b426c';
+  const TTY_CLEARANCE_KEY = 'fs_tty_clearance_v9';
+  const TTY_CLEARANCE_MARK = TTY_UNLOCK_SHA256.slice(0, 16);
+
+  let terminalSessionAuthorized = false;
+  const isCyberDeckLocalWorld = Boolean(
+    global.location &&
+    (global.location.hostname === '127.0.0.1' || global.location.hostname === 'localhost') &&
+    String(global.location.search || '').includes('open=world')
+  );
+  try {
+    terminalSessionAuthorized = isCyberDeckLocalWorld || Boolean(
+      global.sessionStorage && global.sessionStorage.getItem(TTY_CLEARANCE_KEY) === TTY_CLEARANCE_MARK
+    );
+    if (isCyberDeckLocalWorld && global.sessionStorage) {
+      global.sessionStorage.setItem(TTY_CLEARANCE_KEY, TTY_CLEARANCE_MARK);
+    }
+  } catch (_e) {
+    terminalSessionAuthorized = isCyberDeckLocalWorld;
+  }
+  if (isCyberDeckLocalWorld) {
+    global.addEventListener('load', () => {
+      setTimeout(() => {
+        if (global.FS_WORLD && typeof global.FS_WORLD.open === 'function') {
+          global.FS_WORLD.open();
+        }
+      }, 650);
+    });
+  }
+
+  function isTerminalAuthorized() {
+    return terminalSessionAuthorized;
+  }
+
+  function setTerminalAuthorized(unlocked) {
+    terminalSessionAuthorized = Boolean(unlocked);
+    try {
+      if (global.sessionStorage) {
+        if (terminalSessionAuthorized) global.sessionStorage.setItem(TTY_CLEARANCE_KEY, TTY_CLEARANCE_MARK);
+        else global.sessionStorage.removeItem(TTY_CLEARANCE_KEY);
+      }
+    } catch (_e) {
+      // sessionStorage unavailable
+    }
+    try {
+      global.dispatchEvent(new CustomEvent('fs:terminal-auth-changed', {
+        detail: { unlocked: terminalSessionAuthorized }
+      }));
+    } catch (_e) {
+      // ignore CustomEvent fallback
+    }
+  }
+
+  async function verifyTerminalDirective(normalizedCmd) {
+    if (!global.crypto || !global.crypto.subtle) return false;
+    try {
+      const encoded = new TextEncoder().encode(`FS-TTY-GATE::${normalizedCmd}`);
+      const digestBuf = await global.crypto.subtle.digest('SHA-256', encoded);
+      const hex = Array.from(new Uint8Array(digestBuf))
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
+      return hex === TTY_UNLOCK_SHA256;
+    } catch (_e) {
+      return false;
+    }
+  }
+
+  const DECK_PREFS_KEY = 'fs_cyberdeck_prefs_v9';
+  const DECK_THEMES = {
+    'cyber-cyan': {
+      name: 'Cyber Cyan',
+      accent: '#38ecff',
+      rgb: '56, 236, 255',
+      fg: '#dcf6ff',
+      dim: '#7fb4d0',
+      bg: 'rgba(2, 8, 16, 0.96)',
+      surface: 'rgba(4, 14, 26, 0.9)'
+    },
+    'matrix-green': {
+      name: 'Matrix Emerald',
+      accent: '#2ef2a4',
+      rgb: '46, 242, 164',
+      fg: '#c8ffe5',
+      dim: '#6bc49c',
+      bg: 'rgba(2, 12, 8, 0.96)',
+      surface: 'rgba(4, 20, 14, 0.9)'
+    },
+    'crimson-redteam': {
+      name: 'Crimson Red-Team',
+      accent: '#ff3b5c',
+      rgb: '255, 59, 92',
+      fg: '#ffe2e8',
+      dim: '#cc7b8c',
+      bg: 'rgba(16, 3, 7, 0.96)',
+      surface: 'rgba(26, 6, 12, 0.9)'
+    },
+    'amber-crt': {
+      name: 'Amber Retro CRT',
+      accent: '#ffb648',
+      rgb: '255, 182, 72',
+      fg: '#fff0cc',
+      dim: '#c79a56',
+      bg: 'rgba(15, 10, 2, 0.96)',
+      surface: 'rgba(25, 17, 4, 0.9)'
+    },
+    ultraviolet: {
+      name: 'Ultraviolet Synth',
+      accent: '#c58aff',
+      rgb: '197, 138, 255',
+      fg: '#f2e5ff',
+      dim: '#a483cc',
+      bg: 'rgba(10, 4, 19, 0.96)',
+      surface: 'rgba(18, 8, 32, 0.9)'
+    },
+    'arctic-ice': {
+      name: 'Arctic Ice',
+      accent: '#7cd8ff',
+      rgb: '124, 216, 255',
+      fg: '#f4fbff',
+      dim: '#9ec4d8',
+      bg: 'rgba(10, 18, 28, 0.97)',
+      surface: 'rgba(16, 28, 42, 0.92)'
+    },
+    'ghost-mono': {
+      name: 'Ghost Stealth',
+      accent: '#e2ecf5',
+      rgb: '226, 236, 245',
+      fg: '#f5f8fb',
+      dim: '#9aa8b8',
+      bg: 'rgba(7, 9, 12, 0.97)',
+      surface: 'rgba(14, 17, 22, 0.92)'
+    },
+    'solarized-deep': {
+      name: 'Solarized Deep',
+      accent: '#2aa198',
+      rgb: '42, 161, 152',
+      fg: '#dce8e6',
+      dim: '#7a9e9f',
+      bg: 'rgba(0, 32, 41, 0.97)',
+      surface: 'rgba(4, 46, 58, 0.92)'
+    }
+  };
+
+  const DECK_FONTS = {
+    jetbrains: { label: 'JetBrains / Cascadia Mono', css: "'JetBrains Mono', 'Cascadia Code', 'Consolas', monospace" },
+    consolas: { label: 'Consolas / Fira Code', css: "'Fira Code', 'Consolas', 'Courier New', monospace" },
+    hud: { label: 'Share Tech / Tactical HUD', css: "'Share Tech Mono', 'Orbitron', 'Consolas', monospace" },
+    courier: { label: 'Courier Classic Retro', css: "'Courier New', Courier, monospace" },
+    clean: { label: 'Segoe Clean System UI', css: "'Segoe UI', system-ui, -apple-system, sans-serif" }
+  };
+
+  const DECK_COLOR_SWATCHES = ['#dcf6ff', '#2ef2a4', '#ff8aa0', '#ffd166', '#d8b4ff', '#ffffff', '#7ceeff', '#ff9f43'];
+
+  const KBD_RGB_MODES = Object.freeze({
+    'rainbow-wave': '🌈 Rainbow Wave',
+    'reactive-ripple': '⚡ Reactive Ripple',
+    breathing: '💠 Breathing Pulse',
+    'matrix-rain': '🟢 Matrix Rain',
+    'cyber-plasma': '🔥 Cyber Plasma',
+    starlight: '✨ Starlight Twinkle',
+    'static-rgb': '💎 Static Custom',
+    off: '○ Lighting Off'
+  });
+
+  const KBD_RGB_PRESETS = Object.freeze([
+    { name: 'Neon Prism', mode: 'rainbow-wave', c1: '#38ecff', c2: '#ff3b5c' },
+    { name: 'WhiteHat Matrix', mode: 'matrix-rain', c1: '#2ef2a4', c2: '#38ecff' },
+    { name: 'Crimson Red-Team', mode: 'reactive-ripple', c1: '#ff3b5c', c2: '#ffb648' },
+    { name: 'Ultraviolet Synth', mode: 'cyber-plasma', c1: '#c58aff', c2: '#38ecff' },
+    { name: 'Arctic Starlight', mode: 'starlight', c1: '#7cd8ff', c2: '#ffffff' },
+    { name: 'Gold Pulse', mode: 'breathing', c1: '#ffb648', c2: '#ff5e7e' }
+  ]);
+
+  const DEFAULT_DECK_PREFS = Object.freeze({
+    theme: 'cyber-cyan',
+    fontSize: 12,
+    fontFamily: 'jetbrains',
+    fontColor: '#dcf6ff',
+    accentColor: '#38ecff',
+    opacity: 97,
+    density: 'normal',
+    cursorStyle: 'block',
+    ecoMode: false,
+    crtOverlay: false,
+    sfx: true,
+    autoScroll: true,
+    showLeftRail: true,
+    showBottomDock: true,
+    kbdRgbMode: 'rainbow-wave',
+    kbdRgbColor1: '#38ecff',
+    kbdRgbColor2: '#2ef2a4',
+    kbdRgbSpeed: 1.2,
+    kbdRgbBrightness: 90,
+    kbdRgbRipple: true,
+    kbdRgbStyle: 'aura'
+  });
+
+  function loadDeckPrefs() {
+    try {
+      const raw = global.localStorage && global.localStorage.getItem(DECK_PREFS_KEY);
+      if (!raw) return { ...DEFAULT_DECK_PREFS };
+      const p = JSON.parse(raw);
+      return {
+        theme: DECK_THEMES[p.theme] ? p.theme : DEFAULT_DECK_PREFS.theme,
+        fontSize: Math.max(10, Math.min(18, Number(p.fontSize) || 12)),
+        fontFamily: DECK_FONTS[p.fontFamily] ? p.fontFamily : DEFAULT_DECK_PREFS.fontFamily,
+        fontColor: /^#[0-9a-f]{6}$/i.test(p.fontColor || '') ? p.fontColor : DEFAULT_DECK_PREFS.fontColor,
+        accentColor: /^#[0-9a-f]{6}$/i.test(p.accentColor || '') ? p.accentColor : DEFAULT_DECK_PREFS.accentColor,
+        opacity: Math.max(78, Math.min(100, Number(p.opacity) || 97)),
+        density: ['compact', 'normal', 'relaxed'].includes(p.density) ? p.density : 'normal',
+        cursorStyle: ['block', 'underline', 'beam'].includes(p.cursorStyle) ? p.cursorStyle : 'block',
+        ecoMode: Boolean(p.ecoMode),
+        crtOverlay: Boolean(p.crtOverlay),
+        sfx: p.sfx !== false,
+        autoScroll: p.autoScroll !== false,
+        showLeftRail: p.showLeftRail !== false,
+        showBottomDock: p.showBottomDock !== false,
+        kbdRgbMode: KBD_RGB_MODES[p.kbdRgbMode] ? p.kbdRgbMode : DEFAULT_DECK_PREFS.kbdRgbMode,
+        kbdRgbColor1: /^#[0-9a-f]{6}$/i.test(p.kbdRgbColor1 || '') ? p.kbdRgbColor1 : DEFAULT_DECK_PREFS.kbdRgbColor1,
+        kbdRgbColor2: /^#[0-9a-f]{6}$/i.test(p.kbdRgbColor2 || '') ? p.kbdRgbColor2 : DEFAULT_DECK_PREFS.kbdRgbColor2,
+        kbdRgbSpeed: Math.max(0.4, Math.min(2.5, Number(p.kbdRgbSpeed) || 1.2)),
+        kbdRgbBrightness: Math.max(30, Math.min(100, Number(p.kbdRgbBrightness) || 90)),
+        kbdRgbRipple: p.kbdRgbRipple !== false,
+        kbdRgbStyle: ['aura', 'full'].includes(p.kbdRgbStyle) ? p.kbdRgbStyle : 'aura'
+      };
+    } catch (_e) {
+      return { ...DEFAULT_DECK_PREFS };
+    }
+  }
+
+  function hexToRgbArray(hex) {
+    const clean = String(hex || '#38ecff').replace('#', '');
+    if (clean.length !== 6) return [56, 236, 255];
+    const n = parseInt(clean, 16);
+    if (!Number.isFinite(n)) return [56, 236, 255];
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+
+  function hslToRgbArray(hDeg, sPct, lPct) {
+    const h = ((hDeg % 360) + 360) % 360 / 360;
+    const s = sPct / 100;
+    const l = lPct / 100;
+    const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+    const p = 2 * l - q;
+    const hue2rgb = (t) => {
+      let tt = t;
+      if (tt < 0) tt += 1;
+      if (tt > 1) tt -= 1;
+      if (tt < 1 / 6) return p + (q - p) * 6 * tt;
+      if (tt < 1 / 2) return q;
+      if (tt < 2 / 3) return p + (q - p) * (2 / 3 - tt) * 6;
+      return p;
+    };
+    return [Math.round(hue2rgb(h + 1 / 3) * 255), Math.round(hue2rgb(h) * 255), Math.round(hue2rgb(h - 1 / 3) * 255)];
+  }
+
+  function hexToRgbTriplet(hex) {
+    const clean = String(hex || '#38ecff').replace('#', '');
+    if (clean.length !== 6) return '56, 236, 255';
+    const n = parseInt(clean, 16);
+    if (!Number.isFinite(n)) return '56, 236, 255';
+    return `${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}`;
+  }
+
+  function buildGaugeRingSvg(isRam) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 80 80');
+    svg.setAttribute('class', 'cmd-gauge-ring');
+    svg.setAttribute('aria-hidden', 'true');
+    const bg = document.createElementNS(ns, 'circle');
+    bg.setAttribute('cx', '40');
+    bg.setAttribute('cy', '40');
+    bg.setAttribute('r', '32');
+    bg.setAttribute('class', 'cmd-gauge-ring__bg');
+    const fg = document.createElementNS(ns, 'circle');
+    fg.setAttribute('cx', '40');
+    fg.setAttribute('cy', '40');
+    fg.setAttribute('r', '32');
+    fg.setAttribute('stroke-dasharray', '201.06');
+    fg.setAttribute('stroke-dashoffset', '165');
+    fg.setAttribute('class', `cmd-gauge-ring__val${isRam ? ' cmd-gauge-ring__val--ram' : ''}`);
+    svg.appendChild(bg);
+    svg.appendChild(fg);
+    return { svg, fg };
+  }
+
+  function buildCommandDeck() {
+    let overlay = document.getElementById('hud-command-modal');
+    if (overlay) return overlay;
+
+    let terminalUnlocked = isTerminalAuthorized();
+    let bootPlayed = false;
+    let introPlayedThisPage = false;
+    let activeShellMode = 'fs-os'; // 'fs-os' | 'powershell' | 'cmd'
+    let activeDeckTab = 'sysmon';  // 'sysmon' | 'shell' | 'files' | 'programs' | 'network' | 'satellites' | 'threats' | 'scan' | 'settings'
+    let companionVisible = false;
+    let deckPrefs = loadDeckPrefs();
+
+    const DECK_LAYOUT_KEY = 'fs_cyberdeck_layout_v10';
+    const DEFAULT_DECK_LAYOUT = Object.freeze({
+      colOrder: ['rail', 'center', 'main'],
+      undocked: { rail: false, center: false, main: false, bottom: false },
+      kbdDocked: false,
+      kbdDockPos: 'bottom',
+      bottomDockPos: 'bottom',
+      pos: {}
+    });
+    function loadDeckLayout() {
+      try {
+        const raw = global.localStorage && global.localStorage.getItem(DECK_LAYOUT_KEY);
+        if (!raw) return { colOrder: [...DEFAULT_DECK_LAYOUT.colOrder], undocked: { ...DEFAULT_DECK_LAYOUT.undocked }, kbdDocked: false, kbdDockPos: 'bottom', bottomDockPos: 'bottom', pos: {} };
+        const p = JSON.parse(raw);
+        const validCols = ['rail', 'center', 'main'];
+        const colOrder = Array.isArray(p.colOrder) && validCols.every((c) => p.colOrder.includes(c)) && p.colOrder.length === 3
+          ? p.colOrder.slice()
+          : [...DEFAULT_DECK_LAYOUT.colOrder];
+        const u = p.undocked && typeof p.undocked === 'object' ? p.undocked : {};
+        return {
+          colOrder,
+          undocked: {
+            rail: Boolean(u.rail),
+            center: Boolean(u.center),
+            main: Boolean(u.main),
+            bottom: Boolean(u.bottom)
+          },
+          kbdDocked: Boolean(p.kbdDocked),
+          kbdDockPos: 'bottom',
+          bottomDockPos: p.bottomDockPos === 'top' ? 'top' : 'bottom',
+          pos: p.pos && typeof p.pos === 'object' ? { ...p.pos } : {}
+        };
+      } catch (_e) {
+        return { colOrder: [...DEFAULT_DECK_LAYOUT.colOrder], undocked: { ...DEFAULT_DECK_LAYOUT.undocked }, kbdDocked: false, kbdDockPos: 'bottom', bottomDockPos: 'bottom', pos: {} };
+      }
+    }
+    let deckLayout = loadDeckLayout();
+    let floatingPanelZ = 9420;
+    function saveDeckLayout() {
+      try {
+        if (global.localStorage) global.localStorage.setItem(DECK_LAYOUT_KEY, JSON.stringify(deckLayout));
+      } catch (_e) { /* storage disabled */ }
+    }
+    function bringPanelToFront(el) {
+      if (!el) return;
+      floatingPanelZ += 1;
+      el.style.zIndex = String(floatingPanelZ);
+    }
+
+    let hostAuthState = {
+      checked: false,
+      authenticated: false,
+      totpEnabled: false,
+      csrfToken: null,
+      sysinfo: null,
+      fsData: null,
+      pwshState: null,
+      programsData: null,
+      cwd: '',
+      showAuthBox: false
+    };
+    let deckManifest = { version: '11.0.0', kernel: 'TERMINAL DECK // FS-OS // CYBERDECK v11.0.0', syncedAt: '', latestRelease: '' };
+    let progCategoryFilter = 'ALL';
+    let progSearchQuery = '';
+    let satSearchQuery = '';
+    let threatSearchQuery = '';
+    let consoleSubMode = 'powershell'; // 'powershell' | 'cmd' inside the ⚡ POWERSHELL console tab
+    const shellExecLog = [];
+    const cpuHistory = new Array(48).fill(18);
+    const ramHistory = new Array(48).fill(36);
+    let cachedSatFeed = null;
+    let cachedThreatFeed = null;
+    let lastScanResult = null;
+    let deckAnimId = 0;
+    let lastAnimDrawTs = 0;
+    let sysPollTimer = null;
+    const cmdHistory = [];
+    let historyIdx = -1;
+
+    function playDeckSfx(kind) {
+      if (deckPrefs.sfx) playHudSfx(kind);
+    }
+
+    function saveDeckPrefs() {
+      try {
+        if (global.localStorage) global.localStorage.setItem(DECK_PREFS_KEY, JSON.stringify(deckPrefs));
+      } catch (_e) { /* storage disabled */ }
+    }
+
+    // --- RIGHT PANE: Main Interactive Terminal Elements ---
+    const outputEl = SEC.el('div', {
+      id: 'hud-cmd-output',
+      className: 'cmd-output cmd-output--linux',
+      role: 'log',
+      'aria-live': 'polite'
+    });
+
+    const promptPrefixEl = SEC.el('span', {
+      id: 'hud-cmd-prompt',
+      className: 'cmd-prompt-prefix',
+      text: 'fs-os@tty0:~$'
+    });
+
+    const authBadgeEl = SEC.el('span', {
+      id: 'hud-cmd-auth-badge',
+      className: 'cmd-auth-badge cmd-auth-badge--locked',
+      text: 'TTY0 // LOCKED'
+    });
+
+    const diodeEl = SEC.el('span', {
+      id: 'hud-cmd-diode',
+      className: 'hud-diode hud-diode--amber'
+    });
+
+    const inputEl = SEC.el('input', {
+      id: 'hud-cmd-input',
+      type: 'text',
+      className: 'hud-input cmd-linux-input',
+      placeholder: 'Enter command...',
+      autocomplete: 'off',
+      spellcheck: 'false',
+      'aria-label': 'FS-OS Agentic Cyberdeck Terminal Input'
+    });
+
+    const shellModeBar = SEC.el('div', { id: 'hud-cmd-shell-modes', className: 'cmd-shell-modes', hidden: true });
+    const chipsWrap = SEC.el('div', { id: 'hud-cmd-chips', className: 'cmd-chips cmd-chips--minimal' });
+
+    // --- TOP DEDICATED UPPERMOST NAVIGATION CONTAINER (NEVER OVERLAPPED!) ---
+    const deckHostBadge = SEC.el('span', { id: 'cmd-deck-host-badge', className: 'cmd-auth-badge cmd-auth-badge--locked', text: 'HOST BRIDGE // VAULT AUTH REQ' });
+    const deckClockEl = SEC.el('span', { id: 'cmd-deck-clock', className: 'cmd-deck-clock', text: 'SYNCING UTC...' });
+    const deckTabsBar = SEC.el('div', { id: 'cmd-deck-tabs', className: 'cmd-topbar__nav', role: 'tablist', 'aria-label': 'Cyberdeck Navigation Modules' });
+
+    const topUpdateBtn = SEC.el('button', {
+      type: 'button',
+      id: 'cmd-top-update-btn',
+      className: 'cmd-mini-btn cmd-mini-btn--ok',
+      text: '↻ UPDATE',
+      title: 'Sync latest Cyberdeck manifest, live feeds & host bridge telemetry',
+      onClick: () => runDeckUpdate(false)
+    });
+    const topKbdBtn = SEC.el('button', {
+      type: 'button',
+      id: 'cmd-top-kbd-btn',
+      className: 'cmd-mini-btn',
+      text: '⌨ KEYBOARD',
+      title: 'Toggle Customized Floating Touch-Screen Keyboard',
+      onClick: () => toggleFloatingKeyboard()
+    });
+    const topAuthBtn = SEC.el('button', {
+      type: 'button',
+      id: 'cmd-deck-auth-btn',
+      className: 'cmd-mini-btn cmd-mini-btn--amber',
+      text: 'AUTH HOST',
+      title: 'Authenticate Admin Vault to unlock real localhost PowerShell, CMD, Directory & Programs',
+      onClick: () => {
+        hostAuthState.showAuthBox = !hostAuthState.showAuthBox;
+        renderCompanionBody();
+      }
+    });
+    const topRailBtn = SEC.el('button', {
+      type: 'button',
+      className: 'cmd-mini-btn',
+      text: '◀ RAIL',
+      title: 'Show / Hide Left Hardware & Launcher Rail',
+      onClick: () => {
+        deckPrefs.showLeftRail = !deckPrefs.showLeftRail;
+        saveDeckPrefs();
+        applyDeckPrefsToDom();
+      }
+    });
+    const topDockBtn = SEC.el('button', {
+      type: 'button',
+      className: 'cmd-mini-btn',
+      text: '▼ DOCK',
+      title: 'Show / Hide Bottom Live Telemetry Strip',
+      onClick: () => {
+        deckPrefs.showBottomDock = !deckPrefs.showBottomDock;
+        saveDeckPrefs();
+        applyDeckPrefsToDom();
+      }
+    });
+    const topResetLayoutBtn = SEC.el('button', {
+      type: 'button',
+      id: 'cmd-top-reset-layout-btn',
+      className: 'cmd-mini-btn',
+      text: '⊞ RESET',
+      title: 'Reset & Re-Dock All Arrangeable HUD Panels and Keyboard',
+      onClick: () => resetDeckLayout()
+    });
+    const topIntroBtn = SEC.el('button', {
+      type: 'button',
+      id: 'cmd-top-intro-btn',
+      className: 'cmd-mini-btn',
+      text: '▶ INTRO',
+      title: 'Replay Futuristic Softwares Cinematic Matrix & 3D Earth Splash',
+      onClick: () => playCyberdeckIntro(null, true)
+    });
+    const topVDisplayBtn = SEC.el('button', {
+      type: 'button',
+      id: 'cmd-top-vdisplay-btn',
+      className: 'cmd-mini-btn',
+      text: '📺 V-DISPLAY',
+      title: 'Toggle Optional Virtual Screen Display Desktop (Supports Full Mode & Hide)',
+      onClick: () => toggleVirtualDisplay()
+    });
+
+    const topBarEl = SEC.el('header', {
+      id: 'hud-cmd-topbar',
+      className: 'cmd-topbar is-hidden',
+      'aria-label': 'Cyberdeck Uppermost Navigation & Control Container'
+    }, [
+      SEC.el('div', { className: 'cmd-topbar__row' }, [
+        SEC.el('div', { className: 'hud-window__titlegroup' }, [
+          SEC.el('span', { className: 'hud-diode hud-diode--cyan' }),
+          SEC.el('span', { id: 'cmd-top-kernel', text: `TERMINAL DECK // FS-OS // CYBERDECK v${deckManifest.version}` }),
+          deckHostBadge
+        ]),
+        SEC.el('div', { className: 'cmd-companion-head-right' }, [
+          deckClockEl,
+          topUpdateBtn,
+          topVDisplayBtn,
+          topKbdBtn,
+          topResetLayoutBtn,
+          topIntroBtn,
+          topAuthBtn,
+          topRailBtn,
+          topDockBtn,
+          SEC.el('button', {
+            type: 'button',
+            className: 'cmd-mini-btn',
+            text: '🌍 WORLD',
+            title: 'Open God\'s Eye Real 3D Earth & Cyber OSINT',
+            onClick: () => {
+              closeOverlay(overlay);
+              if (global.FS_WORLD) global.FS_WORLD.open();
+            }
+          }),
+          SEC.el('button', {
+            type: 'button',
+            className: 'hud-window__close',
+            text: 'ESC',
+            onClick: () => closeOverlay(overlay)
+          })
+        ])
+      ]),
+      deckTabsBar
+    ]);
+
+    const panelUndockBtns = {};
+    function buildPanelArrangeControls(panelKey, allowSwap) {
+      const undockBtn = SEC.el('button', {
+        type: 'button',
+        id: `cmd-undock-${panelKey}-btn`,
+        className: 'cmd-panel-ctrl-btn cmd-panel-ctrl-btn--amber',
+        text: '⬈',
+        title: 'Undock / Dock Panel (Drag anywhere when undocked)',
+        onClick: (e) => {
+          e.stopPropagation();
+          togglePanelUndock(panelKey);
+        }
+      });
+      panelUndockBtns[panelKey] = undockBtn;
+      const kids = [];
+      if (allowSwap) {
+        kids.push(
+          SEC.el('button', {
+            type: 'button',
+            className: 'cmd-panel-ctrl-btn',
+            text: '◀',
+            title: 'Move Panel Left in Cyberdeck Layout',
+            onClick: (e) => { e.stopPropagation(); swapDockedColumn(panelKey, -1); }
+          }),
+          SEC.el('button', {
+            type: 'button',
+            className: 'cmd-panel-ctrl-btn',
+            text: '▶',
+            title: 'Move Panel Right in Cyberdeck Layout',
+            onClick: (e) => { e.stopPropagation(); swapDockedColumn(panelKey, 1); }
+          })
+        );
+      }
+      kids.push(undockBtn);
+      return SEC.el('div', { className: 'cmd-panel-ctrl-group' }, kids);
+    }
+
+    // --- LEFT HARDWARE GAUGES, PER-CORE CPU EQUALIZER, OSCILLOSCOPE & QUICK PC PROGRAM LAUNCHER RAIL ---
+    const cpuRing = buildGaugeRingSvg(false);
+    const ramRing = buildGaugeRingSvg(true);
+    const railCpuVal = SEC.el('span', { className: 'cmd-gauge-num', text: '18%' });
+    const railRamVal = SEC.el('span', { className: 'cmd-gauge-num', text: '36%' });
+    const railCoreBarsEl = SEC.el('div', { id: 'cmd-rail-core-bars', className: 'cmd-core-bars', title: 'Live Per-Core CPU Utilization Equalizer' });
+    const railOscCanvas = SEC.el('canvas', { id: 'cmd-rail-osc-canvas', className: 'cmd-rail-osc', 'aria-hidden': 'true' });
+    const railSatsVal = SEC.el('span', { className: 'cmd-rail-stat__v', text: '322 LIVE' });
+    const railThreatsVal = SEC.el('span', { className: 'cmd-rail-stat__v', text: '109+ IOCs' });
+    const railWorldVal = SEC.el('span', { className: 'cmd-rail-stat__v', text: 'UNLOCKED' });
+    const railBuildVal = SEC.el('span', { className: 'cmd-rail-stat__v', text: 'v10.0.0' });
+
+    const QUICK_RAIL_APPS = [
+      ['chrome', '🌐 CHROME'],
+      ['powershell', '⚡ PWSH 7'],
+      ['cmd', '▣ CMD'],
+      ['explorer', '📂 EXPLORER'],
+      ['code', '💻 VS CODE'],
+      ['notepad', '📝 NOTEPAD'],
+      ['calc', '🧮 CALC'],
+      ['taskmgr', '📊 TASKMGR'],
+      ['settings', '⚙ WIN SET'],
+      ['control', '🎛 CONTROL'],
+      ['paint', '🎨 PAINT'],
+      ['snip', '✂ SNIP']
+    ];
+
+    const railHeadEl = SEC.el('div', { className: 'cmd-rail__head cmd-panel-drag-handle' }, [
+      SEC.el('span', { text: '◈ HARDWARE & LAUNCHER' }),
+      SEC.el('div', { className: 'cmd-panel-ctrl-group' }, [
+        SEC.el('span', { id: 'cmd-rail-fps', text: '60 FPS' }),
+        buildPanelArrangeControls('rail', true)
+      ])
+    ]);
+
+    const leftRailEl = SEC.el('aside', {
+      id: 'hud-cmd-left-rail',
+      className: 'cmd-left-rail is-hidden',
+      'aria-label': 'Hardware Telemetry Gauges & Host Program Launcher'
+    }, [
+      railHeadEl,
+      SEC.el('div', { className: 'cmd-rail__body' }, [
+        SEC.el('div', { className: 'cmd-gauges-row' }, [
+          SEC.el('div', { className: 'cmd-gauge-card' }, [cpuRing.svg, railCpuVal, SEC.el('span', { className: 'cmd-gauge-lbl', text: 'CPU LOAD' })]),
+          SEC.el('div', { className: 'cmd-gauge-card' }, [ramRing.svg, railRamVal, SEC.el('span', { className: 'cmd-gauge-lbl', text: 'RAM USAGE' })])
+        ]),
+        railCoreBarsEl,
+        railOscCanvas,
+        SEC.el('div', { className: 'cmd-rail-stats' }, [
+          SEC.el('div', { className: 'cmd-rail-stat' }, [SEC.el('span', { className: 'cmd-rail-stat__k', text: '3D ORBITAL' }), railSatsVal]),
+          SEC.el('div', { className: 'cmd-rail-stat' }, [SEC.el('span', { className: 'cmd-rail-stat__k', text: 'CYBER IOCs' }), railThreatsVal]),
+          SEC.el('div', { className: 'cmd-rail-stat' }, [SEC.el('span', { className: 'cmd-rail-stat__k', text: 'WORLD GATE' }), railWorldVal]),
+          SEC.el('div', { className: 'cmd-rail-stat' }, [SEC.el('span', { className: 'cmd-rail-stat__k', text: 'DECK BUILD' }), railBuildVal])
+        ]),
+        SEC.el('div', { className: 'cmd-deck-sec-lbl', text: 'HOST PC QUICK LAUNCH' }),
+        SEC.el('div', { className: 'cmd-rail-apps' }, QUICK_RAIL_APPS.map(([appKey, lbl]) =>
+          SEC.el('button', {
+            type: 'button',
+            className: 'cmd-app-tile',
+            text: lbl,
+            title: `Launch ${lbl} on Host PC`,
+            onClick: () => {
+              if (appKey === 'powershell') {
+                enterPowerShellConsole('');
+              } else if (appKey === 'cmd') {
+                enterCmdConsole('');
+              } else {
+                launchHostApp(appKey);
+              }
+            }
+          })
+        )),
+        SEC.el('button', {
+          type: 'button',
+          className: 'cmd-mini-btn',
+          text: '🚀 BROWSE ALL PC PROGRAMS',
+          onClick: () => {
+            setCompanionOpen(true, 'programs');
+            if (hostAuthState.authenticated && !hostAuthState.programsData) fetchHostPrograms();
+          }
+        })
+      ])
+    ]);
+
+    // --- CENTER STAGE WORKSPACE ---
+    const bgCanvas = SEC.el('canvas', { id: 'cmd-deck-bg-canvas', className: 'cmd-deck-bg-canvas', 'aria-hidden': 'true' });
+    const deckCpuText = SEC.el('span', { id: 'cmd-deck-cpu-val', text: 'CPU --%' });
+    const deckCpuFill = SEC.el('div', { id: 'cmd-deck-cpu-fill', className: 'cmd-meter__fill' });
+    const deckRamText = SEC.el('span', { id: 'cmd-deck-ram-val', text: 'RAM --%' });
+    const deckRamFill = SEC.el('div', { id: 'cmd-deck-ram-fill', className: 'cmd-meter__fill cmd-meter__fill--emerald' });
+    const deckCwdEl = SEC.el('span', { id: 'cmd-deck-cwd', className: 'cmd-deck-cwd', text: 'CWD // BROWSER SANDBOX' });
+    const deckBodyEl = SEC.el('div', { id: 'cmd-deck-body', className: 'cmd-deck-body' });
+
+    const deckToggleBtn = SEC.el('button', {
+      type: 'button',
+      id: 'hud-cmd-toggle-deck',
+      className: 'cmd-mini-btn',
+      text: 'FULL OS',
+      hidden: true,
+      title: 'Toggle Full-Screen Multi-Panel Cyberdeck OS',
+      onClick: () => setCompanionOpen(!companionVisible)
+    });
+
+    const companionDragBar = SEC.el('div', { className: 'cmd-companion-telemetry-bar cmd-panel-drag-handle' }, [
+      SEC.el('div', { className: 'cmd-meter' }, [
+        deckCpuText,
+        SEC.el('div', { className: 'cmd-meter__track' }, [deckCpuFill])
+      ]),
+      SEC.el('div', { className: 'cmd-meter' }, [
+        deckRamText,
+        SEC.el('div', { className: 'cmd-meter__track' }, [deckRamFill])
+      ]),
+      deckCwdEl,
+      buildPanelArrangeControls('center', true)
+    ]);
+
+    const companionWin = SEC.el('section', {
+      id: 'hud-cmd-companion',
+      className: 'cmd-companion-win is-hidden',
+      'aria-label': 'FS-OS Cyberdeck Primary Workspace Stage'
+    }, [
+      bgCanvas,
+      SEC.el('div', { className: 'cmd-companion-inner' }, [
+        companionDragBar,
+        deckBodyEl
+      ])
+    ]);
+
+    // --- BOTTOM MULTI-STREAM TELEMETRY HUD DOCK ---
+    const bottomThreatsBody = SEC.el('div', { className: 'cmd-bottom-card__body' });
+    const bottomExecBody = SEC.el('div', { className: 'cmd-bottom-card__body' });
+    const bottomKernelBody = SEC.el('div', { className: 'cmd-bottom-card__body' });
+    const bottomDockBar = SEC.el('div', { className: 'cmd-bottom-dock__bar cmd-panel-drag-handle' }, [
+      SEC.el('span', { text: '◈ LIVE TELEMETRY & EXECUTION DOCK (DRAG / RESIZE / DOCK TOP-BTM)' }),
+      SEC.el('div', { className: 'cmd-panel-ctrl-group' }, [
+        SEC.el('button', {
+          type: 'button',
+          className: 'cmd-panel-ctrl-btn',
+          text: '⇅ TOP/BTM',
+          title: 'Move Telemetry Dock between Bottom and Top of Cyberdeck',
+          onClick: (e) => {
+            e.stopPropagation();
+            deckLayout.bottomDockPos = deckLayout.bottomDockPos === 'top' ? 'bottom' : 'top';
+            deckLayout.undocked.bottom = false;
+            saveDeckLayout();
+            applyDeckLayoutToDom();
+            playDeckSfx('tty-key');
+          }
+        }),
+        buildPanelArrangeControls('bottom', false)
+      ])
+    ]);
+
+    const bottomDockEl = SEC.el('section', {
+      id: 'hud-cmd-bottom-dock',
+      className: 'cmd-bottom-dock is-hidden',
+      'aria-label': 'Live Cyber Threat, Host Activity & Kernel Telemetry Strip'
+    }, [
+      bottomDockBar,
+      SEC.el('div', { className: 'cmd-bottom-dock__grid' }, [
+        SEC.el('div', { className: 'cmd-bottom-card' }, [
+          SEC.el('div', { className: 'cmd-bottom-card__head' }, [
+            SEC.el('span', { text: '⚔ LIVE GLOBAL CYBER ATTACK STREAM' }),
+            SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: 'OPEN', onClick: () => setCompanionOpen(true, 'threats') })
+          ]),
+          bottomThreatsBody
+        ]),
+        SEC.el('div', { className: 'cmd-bottom-card' }, [
+          SEC.el('div', { className: 'cmd-bottom-card__head' }, [
+            SEC.el('span', { text: '⚡ HOST POWERSHELL / CMD / LAUNCH LOG' }),
+            SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: 'PWSH', onClick: () => enterPowerShellConsole('') })
+          ]),
+          bottomExecBody
+        ]),
+        SEC.el('div', { className: 'cmd-bottom-card' }, [
+          SEC.el('div', { className: 'cmd-bottom-card__head' }, [
+            SEC.el('span', { text: '◈ FS-OS KERNEL & UPDATE TELEMETRY' }),
+            SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: '⚙', title: 'Open Cyberdeck Settings', onClick: () => setCompanionOpen(true, 'settings') })
+          ]),
+          bottomKernelBody
+        ])
+      ])
+    ]);
+
+    const LOCKED_QUICK_CMDS = ['help', 'status', 'clear'];
+    const UNLOCKED_QUICK_CMDS = ['help', 'vdisplay', 'update', 'powershell', 'cmd', 'programs', 'files', 'ip', 'satellites', 'threats', 'settings', 'world', 'clear', 'logout'];
+
+    const UNLOCKED_AUTOCOMPLETE = [
+      'help', 'vdisplay', 'vscreen', 'desktop', 'reset-layout', 'dock-kbd', 'keyboard', 'kbd', 'intro',
+      'update', 'fs-update', 'upgrade', 'settings', 'config', 'theme', 'fontsize', 'programs', 'apps',
+      'python', 'python3', 'py', 'pip', 'pip3', 'node', 'npm', 'npx', 'git', 'gh', 'winget',
+      'agent', 'auth', 'neofetch', 'sysmon', 'status', 'audit', 'scan', 'uname', 'whoami', 'id',
+      'pwd', 'ls', 'dir', 'files', 'cd', 'cat', 'ps', 'top', 'dmesg', 'ifconfig', 'ip', 'netstat', 'ping',
+      'powershell', 'pwsh', 'cmd', 'run', 'open', 'launch', 'start', 'date', 'uptime', 'free', 'df', 'env',
+      'history', 'echo', 'sha256', 'base64', 'satellites', 'threats', 'world', 'incidents', 'archive', 'stats',
+      'defense', 'projects', 'templates', 'graphics', 'mobile', 'softwares', 'store', 'biodata', 'device',
+      'goto', 'deck', 'clear', 'logout', 'exit'
+    ];
+
+    const DECK_TAB_DEFS = [
+      ['sysmon', '◈ SYSMON'],
+      ['shell', '⚡ POWERSHELL'],
+      ['vdisplay', '📺 V-DISPLAY'],
+      ['files', '📁 DIRECTORY'],
+      ['programs', '🚀 PROGRAMS'],
+      ['network', '🌐 NET / IP'],
+      ['satellites', '🛰 SATELLITES'],
+      ['threats', '⚔ THREATS'],
+      ['scan', '🔍 SCAN / AUDIT'],
+      ['settings', '⚙ SETTINGS']
+    ];
+
+    function applyDeckPrefsToDom() {
+      if (!overlay) return;
+      const t = DECK_THEMES[deckPrefs.theme] || DECK_THEMES['cyber-cyan'];
+      const fontObj = DECK_FONTS[deckPrefs.fontFamily] || DECK_FONTS.jetbrains;
+      const accentHex = deckPrefs.accentColor || t.accent;
+      const fgHex = deckPrefs.fontColor || t.fg;
+      const lineH = deckPrefs.density === 'compact' ? '1.34' : deckPrefs.density === 'relaxed' ? '1.72' : '1.5';
+
+      overlay.style.setProperty('--deck-accent', accentHex);
+      overlay.style.setProperty('--deck-accent-rgb', hexToRgbTriplet(accentHex));
+      overlay.style.setProperty('--deck-fg', fgHex);
+      overlay.style.setProperty('--deck-fg-dim', t.dim);
+      overlay.style.setProperty('--deck-bg', t.bg);
+      overlay.style.setProperty('--deck-surface', t.surface);
+      overlay.style.setProperty('--deck-font-family', fontObj.css);
+      overlay.style.setProperty('--deck-font-size', `${deckPrefs.fontSize}px`);
+      overlay.style.setProperty('--deck-line-height', lineH);
+      overlay.style.setProperty('--deck-opacity', String((deckPrefs.opacity / 100).toFixed(2)));
+      overlay.setAttribute('data-deck-theme', deckPrefs.theme);
+      overlay.setAttribute('data-deck-cursor', deckPrefs.cursorStyle);
+      overlay.setAttribute('data-deck-crt', deckPrefs.crtOverlay ? '1' : '0');
+      overlay.classList.toggle('is-rail-hidden', !deckPrefs.showLeftRail);
+      overlay.classList.toggle('is-bottom-hidden', !deckPrefs.showBottomDock);
+      applyDeckLayoutToDom();
+
+      if (deckPrefs.ecoMode && deckAnimId) {
+        global.cancelAnimationFrame(deckAnimId);
+        deckAnimId = 0;
+      } else if (!deckPrefs.ecoMode && companionVisible && overlay.classList.contains('is-open') && !deckAnimId) {
+        startDeckCanvasLoop();
+      }
+    }
+
+    function applyDeckLayoutToDom() {
+      if (!stageWrap) return;
+      const panelMap = { rail: leftRailEl, center: companionWin, main: mainWin, bottom: bottomDockEl };
+      const defaultsPos = {
+        rail: { left: 22, top: 96 },
+        center: { left: 160, top: 108 },
+        main: { left: Math.max(40, global.innerWidth - 495), top: 108 },
+        bottom: { left: Math.max(24, Math.round((global.innerWidth - Math.min(960, global.innerWidth * 0.84)) / 2)), top: Math.max(120, global.innerHeight - 190) }
+      };
+
+      Object.entries(panelMap).forEach(([key, el]) => {
+        if (!el) return;
+        const isUndocked = Boolean(companionVisible && deckLayout.undocked[key]);
+        el.classList.toggle('is-undocked-panel', isUndocked);
+        if (isUndocked) {
+          const saved = deckLayout.pos[key] || defaultsPos[key];
+          const maxLeft = Math.max(12, global.innerWidth - 260);
+          const maxTop = Math.max(58, global.innerHeight - 130);
+          el.style.left = `${Math.max(8, Math.min(maxLeft, saved.left ?? defaultsPos[key].left))}px`;
+          el.style.top = `${Math.max(54, Math.min(maxTop, saved.top ?? defaultsPos[key].top))}px`;
+          if (saved.width) el.style.width = `${Math.min(global.innerWidth - 24, Math.max(240, saved.width))}px`;
+          if (saved.height) el.style.height = `${Math.min(global.innerHeight - 76, Math.max(150, saved.height))}px`;
+        } else {
+          el.style.left = '';
+          el.style.top = '';
+          el.style.width = '';
+          el.style.height = '';
+          el.style.zIndex = '';
+        }
+        const btn = panelUndockBtns[key];
+        if (btn) {
+          btn.textContent = isUndocked ? '⬋ DOCK' : '⬈';
+          btn.title = isUndocked ? 'Re-Dock Panel into Cyberdeck Grid Layout' : 'Undock Panel to Drag & Arrange Anywhere on Screen';
+          btn.classList.toggle('is-active', isUndocked);
+        }
+      });
+
+      const isKbdDocked = Boolean(companionVisible && kbdVisible && deckLayout.kbdDocked);
+      if (floatingKbdEl) {
+        floatingKbdEl.classList.toggle('is-docked', isKbdDocked);
+        if (isKbdDocked) {
+          floatingKbdEl.style.left = '';
+          floatingKbdEl.style.top = '';
+          floatingKbdEl.style.bottom = '';
+          floatingKbdEl.style.transform = '';
+          floatingKbdEl.style.width = '';
+          floatingKbdEl.style.height = '';
+          floatingKbdEl.style.zIndex = '';
+        } else if (deckLayout.pos.kbd) {
+          const kp = deckLayout.pos.kbd;
+          floatingKbdEl.style.left = `${Math.max(8, Math.min(global.innerWidth - 240, kp.left))}px`;
+          floatingKbdEl.style.top = `${Math.max(56, Math.min(global.innerHeight - 120, kp.top))}px`;
+          floatingKbdEl.style.bottom = 'auto';
+          floatingKbdEl.style.transform = 'none';
+          if (kp.width) floatingKbdEl.style.width = `${Math.min(global.innerWidth - 16, Math.max(520, kp.width))}px`;
+          if (kp.height) floatingKbdEl.style.height = `${Math.min(global.innerHeight - 68, Math.max(228, kp.height))}px`;
+        }
+        floatingKbdEl.setAttribute('data-kbd-rgb', deckPrefs.kbdRgbMode);
+        floatingKbdEl.setAttribute('data-kbd-style', deckPrefs.kbdRgbStyle);
+        floatingKbdEl.style.setProperty('--kbd-strip-opacity', String((deckPrefs.kbdRgbBrightness / 100).toFixed(2)));
+      }
+      if (kbdDockBtn) {
+        kbdDockBtn.textContent = deckLayout.kbdDocked ? '⬈ UNDOCK' : '⬋ DOCK';
+        kbdDockBtn.classList.toggle('is-active', deckLayout.kbdDocked);
+        kbdDockBtn.title = deckLayout.kbdDocked
+          ? 'Detach Keyboard into Free-Floating Draggable & Resizable Window'
+          : 'Auto-Fit Dock Keyboard at Bottom of Cyberdeck HUD Grid';
+      }
+
+      if (!companionVisible) {
+        stageWrap.style.gridTemplateColumns = '';
+        stageWrap.style.gridTemplateRows = '';
+        stageWrap.style.gridTemplateAreas = '';
+        return;
+      }
+
+      // Compute seamless auto-expanding docked columns (zero blank gaps when any panel is hidden or undocked!)
+      const narrow = global.innerWidth <= 1180;
+      const dockedCols = deckLayout.colOrder.filter((col) => {
+        if (col === 'rail') return deckPrefs.showLeftRail && !deckLayout.undocked.rail && !narrow;
+        if (col === 'center') return !deckLayout.undocked.center;
+        if (col === 'main') return !deckLayout.undocked.main;
+        return false;
+      });
+
+      const colSpecs = dockedCols.length === 0
+        ? ['1fr']
+        : dockedCols.length === 1
+        ? ['minmax(0, 1fr)']
+        : dockedCols.map((col) => {
+            if (col === 'center') return 'minmax(0, 1fr)';
+            if (col === 'rail') return '266px';
+            if (col === 'main') return dockedCols.includes('center') ? (narrow ? '370px' : '432px') : 'minmax(0, 1fr)';
+            return 'minmax(0, 1fr)';
+          });
+
+      const colCount = Math.max(1, dockedCols.length);
+      const repeatArea = (name) => `"${Array(colCount).fill(name).join(' ')}"`;
+      const mainRowArea = dockedCols.length ? `"${dockedCols.join(' ')}"` : '"."';
+
+      const showDockedBottom = deckPrefs.showBottomDock && !deckLayout.undocked.bottom;
+      const rows = ['auto'];
+      const areas = [repeatArea('topbar')];
+      if (showDockedBottom && deckLayout.bottomDockPos === 'top') {
+        rows.push('auto');
+        areas.push(repeatArea('bottom'));
+      }
+      rows.push('minmax(0, 1fr)');
+      areas.push(mainRowArea);
+      if (isKbdDocked) {
+        rows.push('auto');
+        areas.push(repeatArea('kbd'));
+      }
+      if (showDockedBottom && deckLayout.bottomDockPos !== 'top') {
+        rows.push('auto');
+        areas.push(repeatArea('bottom'));
+      }
+
+      stageWrap.style.gridTemplateColumns = colSpecs.join(' ');
+      stageWrap.style.gridTemplateRows = rows.join(' ');
+      stageWrap.style.gridTemplateAreas = areas.join(' ');
+    }
+
+    function togglePanelUndock(panelKey) {
+      if (!Object.prototype.hasOwnProperty.call(deckLayout.undocked, panelKey)) return;
+      deckLayout.undocked[panelKey] = !deckLayout.undocked[panelKey];
+      saveDeckLayout();
+      applyDeckLayoutToDom();
+      const targetEl = panelKey === 'rail' ? leftRailEl : panelKey === 'center' ? companionWin : panelKey === 'main' ? mainWin : bottomDockEl;
+      if (deckLayout.undocked[panelKey] && targetEl) bringPanelToFront(targetEl);
+      playDeckSfx(deckLayout.undocked[panelKey] ? 'open' : 'tty-exec');
+    }
+
+    function swapDockedColumn(panelKey, dir) {
+      const idx = deckLayout.colOrder.indexOf(panelKey);
+      if (idx === -1) return;
+      const next = idx + dir;
+      if (next < 0 || next >= deckLayout.colOrder.length) return;
+      const tmp = deckLayout.colOrder[next];
+      deckLayout.colOrder[next] = deckLayout.colOrder[idx];
+      deckLayout.colOrder[idx] = tmp;
+      if (deckLayout.undocked[panelKey]) deckLayout.undocked[panelKey] = false;
+      saveDeckLayout();
+      applyDeckLayoutToDom();
+      playDeckSfx('tty-key');
+    }
+
+    function toggleKeyboardDock() {
+      deckLayout.kbdDocked = !deckLayout.kbdDocked;
+      if (!kbdVisible) kbdVisible = true;
+      floatingKbdEl.classList.remove('is-hidden');
+      topKbdBtn.classList.add('is-active');
+      saveDeckLayout();
+      applyDeckLayoutToDom();
+      if (!deckLayout.kbdDocked) bringPanelToFront(floatingKbdEl);
+      renderFloatingKeyboardRows();
+      syncKbdTargetLabel();
+      playDeckSfx('tty-exec');
+    }
+
+    function resetDeckLayout() {
+      deckLayout = {
+        colOrder: [...DEFAULT_DECK_LAYOUT.colOrder],
+        undocked: { ...DEFAULT_DECK_LAYOUT.undocked },
+        kbdDocked: false,
+        kbdDockPos: 'bottom',
+        bottomDockPos: 'bottom',
+        pos: {}
+      };
+      deckPrefs.showLeftRail = true;
+      deckPrefs.showBottomDock = true;
+      saveDeckPrefs();
+      saveDeckLayout();
+      applyDeckPrefsToDom();
+      playDeckSfx('tty-auth-ok');
+      printLine('[LAYOUT] All Cyberdeck HUD panel drawers & RGB keyboard reset and neatly docked.', 'ok');
+    }
+
+    function printLine(text, kind) {
+      const line = SEC.el('div', {
+        className: `cmd-line cmd-line--${kind || 'sys'}`,
+        text
+      });
+      outputEl.appendChild(line);
+      // Cap terminal log DOM nodes at 220 for lightning-fast zero-lag performance forever
+      while (outputEl.children.length > 220) {
+        outputEl.removeChild(outputEl.firstChild);
+      }
+      if (deckPrefs.autoScroll) {
+        outputEl.scrollTop = outputEl.scrollHeight;
+      }
+      return line;
+    }
+
+    function streamLines(entries, stepMs, doneCb) {
+      const delay = deckPrefs.ecoMode ? Math.min(18, stepMs) : stepMs;
+      entries.forEach((item, idx) => {
+        setTimeout(() => {
+          printLine(item[0], item[1]);
+          if (idx === entries.length - 1 && typeof doneCb === 'function') doneCb();
+        }, idx * delay);
+      });
+    }
+
+    function renderBottomDockCards() {
+      // 1. Live Threat Stream
+      bottomThreatsBody.textContent = '';
+      const atks = Array.isArray(cachedThreatFeed?.liveAttacks) ? cachedThreatFeed.liveAttacks : [];
+      if (atks.length) {
+        const frag = document.createDocumentFragment();
+        atks.slice(0, 4).forEach((a) => {
+          frag.appendChild(
+            SEC.el('div', { className: 'cmd-bottom-line cmd-bottom-line--warn' }, [
+              SEC.el('span', { text: `[${String(a.attackType || 'ATK').toUpperCase()}] ${a.srcIp} (${a.srcCode || 'XX'}) -> ${a.dstName}` }),
+              SEC.el('span', { text: a.mitreId || 'LIVE' })
+            ])
+          );
+        });
+        bottomThreatsBody.appendChild(frag);
+      } else {
+        bottomThreatsBody.appendChild(SEC.el('div', { className: 'cmd-bottom-line', text: 'Live global SANS / Feodo / PhishStats / Ransomware feeds syncing...' }));
+      }
+
+      // 2. Host Shell & Program Launch Stream
+      bottomExecBody.textContent = '';
+      if (shellExecLog.length) {
+        const frag = document.createDocumentFragment();
+        shellExecLog.slice(0, 4).forEach((e) => {
+          frag.appendChild(
+            SEC.el('div', { className: `cmd-bottom-line ${e.exitCode === 0 ? 'cmd-bottom-line--ok' : 'cmd-bottom-line--warn'}` }, [
+              SEC.el('span', { text: `[${e.shell.toUpperCase()}] ${e.command}` }),
+              SEC.el('span', { text: `EXIT ${e.exitCode} • ${e.durationMs}ms` })
+            ])
+          );
+        });
+        bottomExecBody.appendChild(frag);
+      } else {
+        bottomExecBody.appendChild(SEC.el('div', { className: 'cmd-bottom-line', text: hostAuthState.authenticated ? 'Host Bridge LIVE — run "powershell", "cmd", or "open <app>"' : 'Zero-Trust Host Bridge ready — click AUTH HOST on localhost.' }));
+      }
+
+      // 3. Kernel & Update Status
+      bottomKernelBody.textContent = '';
+      const syncedTxt = deckManifest.syncedAt ? deckManifest.syncedAt.slice(11, 19) + ' UTC' : 'READY';
+      bottomKernelBody.appendChild(
+        SEC.el('div', { className: 'cmd-bottom-line cmd-bottom-line--ok' }, [
+          SEC.el('span', { text: `BUILD v${deckManifest.version || '9.3.0'} • ${deckPrefs.theme.toUpperCase()}` }),
+          SEC.el('span', { text: `SYNC ${syncedTxt}` })
+        ])
+      );
+      bottomKernelBody.appendChild(
+        SEC.el('div', { className: 'cmd-bottom-line' }, [
+          SEC.el('span', { text: `WORLD GATE: ${isTerminalAuthorized() ? 'ADMIN UNLOCKED' : 'LOCKED'}` }),
+          SEC.el('span', { text: deckPrefs.ecoMode ? 'ECO FAST' : 'FX LIVE' })
+        ])
+      );
+      bottomKernelBody.appendChild(
+        SEC.el('div', { className: 'cmd-bottom-line' }, [
+          SEC.el('span', { text: `PS STATE: ${hostAuthState.pwshState ? `PS ${hostAuthState.pwshState.psVersion}` : 'STANDBY'}` }),
+          SEC.el('span', { text: `FONT ${deckPrefs.fontSize}px` })
+        ])
+      );
+    }
+
+    function setCompanionOpen(show, targetTab) {
+      companionVisible = Boolean(show) && terminalUnlocked;
+      overlay.classList.toggle('is-fullscreen-deck', companionVisible);
+      overlay.classList.toggle('has-companion', companionVisible);
+      topBarEl.classList.toggle('is-hidden', !companionVisible);
+      leftRailEl.classList.toggle('is-hidden', !companionVisible);
+      companionWin.classList.toggle('is-hidden', !companionVisible);
+      bottomDockEl.classList.toggle('is-hidden', !companionVisible);
+      deckToggleBtn.classList.toggle('is-active', companionVisible);
+      if (targetTab) activeDeckTab = targetTab;
+      if (companionVisible) {
+        applyDeckPrefsToDom();
+        renderDeckTabs();
+        renderCompanionBody();
+        renderBottomDockCards();
+        startDeckCanvasLoop();
+      } else {
+        stopDeckCanvasLoop();
+      }
+    }
+
+    function renderDeckTabs() {
+      deckTabsBar.textContent = '';
+      const frag = document.createDocumentFragment();
+      DECK_TAB_DEFS.forEach(([id, lbl]) => {
+        frag.appendChild(
+          SEC.el('button', {
+            type: 'button',
+            role: 'tab',
+            'aria-selected': String(activeDeckTab === id),
+            className: `cmd-deck-tab${activeDeckTab === id ? ' is-active' : ''}`,
+            text: lbl,
+            onClick: () => {
+              activeDeckTab = id;
+              renderDeckTabs();
+              renderCompanionBody();
+              if (id === 'files' && hostAuthState.authenticated && !hostAuthState.fsData) fetchHostDirectory('');
+              if (id === 'shell' && hostAuthState.authenticated && !hostAuthState.pwshState) fetchHostPwshState();
+              if (id === 'programs' && hostAuthState.authenticated && !hostAuthState.programsData) fetchHostPrograms();
+              if (id === 'satellites' && !cachedSatFeed) fetchSatellitesForDeck();
+              if (id === 'threats' && !cachedThreatFeed) fetchThreatsForDeck();
+            }
+          })
+        );
+      });
+      deckTabsBar.appendChild(frag);
+    }
+
+    function renderShellModeBar() {
+      shellModeBar.textContent = '';
+      [
+        ['fs-os', 'FS-OS AGENTIC'],
+        ['powershell', '⚡ POWERSHELL'],
+        ['cmd', '▣ CMD HOST']
+      ].forEach(([mode, lbl]) => {
+        shellModeBar.appendChild(
+          SEC.el('button', {
+            type: 'button',
+            className: `cmd-mode-pill${activeShellMode === mode ? ' is-active' : ''}`,
+            text: lbl,
+            onClick: () => {
+              if (mode === 'powershell') enterPowerShellConsole('');
+              else if (mode === 'cmd') enterCmdConsole('');
+              else {
+                activeShellMode = 'fs-os';
+                syncTerminalLockUi();
+                printLine('[SHELL MODE] Switched to FS-OS Agentic Linux/OSINT console.', 'sys');
+              }
+            }
+          })
+        );
+      });
+    }
+
+    function renderQuickChips() {
+      chipsWrap.textContent = '';
+      const list = terminalUnlocked ? UNLOCKED_QUICK_CMDS : LOCKED_QUICK_CMDS;
+      const frag = document.createDocumentFragment();
+      list.forEach((qc) => {
+        frag.appendChild(
+          SEC.el('button', {
+            type: 'button',
+            className: 'cmd-chip',
+            text: qc,
+            onClick: () => executeCommand(qc)
+          })
+        );
+      });
+      chipsWrap.appendChild(frag);
+    }
+
+    function syncHostBridgeBadges() {
+      if (hostAuthState.authenticated) {
+        const hn = hostAuthState.sysinfo?.hostname || 'LOCALHOST';
+        deckHostBadge.textContent = `HOST LIVE // ${hn.toUpperCase()}`;
+        deckHostBadge.className = 'cmd-auth-badge cmd-auth-badge--active';
+        topAuthBtn.textContent = 'HOST READY';
+        topAuthBtn.className = 'cmd-mini-btn cmd-mini-btn--ok';
+        if (hostAuthState.cwd) {
+          deckCwdEl.textContent = `CWD // ${hostAuthState.cwd}`;
+        }
+      } else {
+        deckHostBadge.textContent = 'HOST BRIDGE // VAULT AUTH REQ';
+        deckHostBadge.className = 'cmd-auth-badge cmd-auth-badge--locked';
+        topAuthBtn.textContent = 'AUTH HOST';
+        topAuthBtn.className = 'cmd-mini-btn cmd-mini-btn--amber';
+        deckCwdEl.textContent = 'CWD // BROWSER SANDBOX (AUTH FOR HOST PC)';
+      }
+
+      const si = hostAuthState.sysinfo;
+      const fps = global.FS_HOLO ? global.FS_HOLO.getFps() : 60;
+      const fpsEl = document.getElementById('cmd-rail-fps');
+      if (fpsEl) fpsEl.textContent = `${fps} FPS`;
+
+      let cpuPct = 18;
+      let ramPct = 36;
+      if (si) {
+        cpuPct = Math.max(1, Math.min(100, Number(si.cpuLoadPct) || 12));
+        ramPct = Math.max(1, Math.min(100, Number(si.memUsedPct) || 35));
+        deckCpuText.textContent = `CPU ${cpuPct}% (${si.cpuCores}C)`;
+        deckCpuFill.style.width = `${Math.max(4, cpuPct)}%`;
+        deckRamText.textContent = `RAM ${si.memUsedGb}/${si.memTotalGb}GB (${ramPct}%)`;
+        deckRamFill.style.width = `${Math.max(4, ramPct)}%`;
+      } else {
+        cpuPct = Math.max(8, Math.min(68, Math.round(62 - fps * 0.65)));
+        ramPct = 34;
+        deckCpuText.textContent = `HUD ${fps} FPS`;
+        deckCpuFill.style.width = `${cpuPct}%`;
+        const threads = navigator.hardwareConcurrency || 8;
+        deckRamText.textContent = `THREADS ${threads}C`;
+        deckRamFill.style.width = `${ramPct}%`;
+      }
+
+      // Update left rail SVG gauges + Per-Core CPU Equalizer in-place (zero DOM recreation!)
+      const circ = 201.06;
+      cpuRing.fg.setAttribute('stroke-dashoffset', String((circ * (1 - cpuPct / 100)).toFixed(1)));
+      ramRing.fg.setAttribute('stroke-dashoffset', String((circ * (1 - ramPct / 100)).toFixed(1)));
+      railCpuVal.textContent = `${cpuPct}%`;
+      railRamVal.textContent = `${ramPct}%`;
+
+      const coreArr = Array.isArray(si?.perCorePct) && si.perCorePct.length
+        ? si.perCorePct.slice(0, 16)
+        : Array.from({ length: Math.min(12, navigator.hardwareConcurrency || 8) }, (_, idx) => Math.max(10, Math.min(92, Math.round(cpuPct * (0.65 + ((idx * 29) % 70) / 100)))));
+      if (railCoreBarsEl.children.length !== coreArr.length) {
+        railCoreBarsEl.textContent = '';
+        coreArr.forEach((_, idx) => {
+          railCoreBarsEl.appendChild(SEC.el('div', { className: 'cmd-core-bar', title: `Core ${idx + 1}` }));
+        });
+      }
+      coreArr.forEach((pct, idx) => {
+        const bar = railCoreBarsEl.children[idx];
+        if (bar) {
+          bar.style.height = `${Math.max(12, Math.min(100, pct))}%`;
+          bar.title = `Core ${idx + 1}: ${pct}%`;
+        }
+      });
+
+      const satsCount = cachedSatFeed ? cachedSatFeed.length : (global.FS_HOLO && global.FS_HOLO.getSatellites ? global.FS_HOLO.getSatellites().length : 0);
+      const threatCount = cachedThreatFeed?.liveAttacks?.length || 0;
+      railSatsVal.textContent = `${satsCount || 322} LIVE`;
+      railThreatsVal.textContent = `${threatCount || 109}+ IOCs`;
+      railWorldVal.textContent = isTerminalAuthorized() ? 'UNLOCKED' : 'LOCKED';
+      railBuildVal.textContent = `v${deckManifest.version || '10.0.0'}`;
+    }
+
+    function syncTerminalLockUi() {
+      if (!terminalUnlocked) {
+        promptPrefixEl.textContent = 'fs-os@tty0:~$';
+        promptPrefixEl.classList.remove('is-root');
+        authBadgeEl.textContent = 'TTY0 // LOCKED';
+        authBadgeEl.className = 'cmd-auth-badge cmd-auth-badge--locked';
+        diodeEl.className = 'hud-diode hud-diode--amber';
+        inputEl.placeholder = 'Enter command...';
+        shellModeBar.setAttribute('hidden', '');
+        deckToggleBtn.setAttribute('hidden', '');
+      } else {
+        const shortCwd = hostAuthState.cwd ? hostAuthState.cwd.split(/[\\/]/).slice(-2).join('\\') : 'FS-OS';
+        promptPrefixEl.textContent = activeShellMode === 'powershell'
+          ? `PS ${shortCwd}>`
+          : activeShellMode === 'cmd'
+          ? `${shortCwd}>`
+          : 'root@fs-os:~#';
+        promptPrefixEl.classList.add('is-root');
+        authBadgeEl.textContent = hostAuthState.authenticated ? 'ROOT // HOST LIVE' : 'TTY0 // ROOT ACTIVE';
+        authBadgeEl.className = 'cmd-auth-badge cmd-auth-badge--active';
+        diodeEl.className = 'hud-diode hud-diode--emerald';
+        inputEl.placeholder = activeShellMode === 'powershell'
+          ? 'Enter real Windows PowerShell cmdlet (e.g. Get-Process, Get-ChildItem, ipconfig)...'
+          : activeShellMode === 'cmd'
+          ? 'Enter real Windows CMD command (e.g. dir, ipconfig, netstat -an)...'
+          : 'Enter command (update, powershell, programs, settings, open chrome, files, ip)...';
+        shellModeBar.removeAttribute('hidden');
+        deckToggleBtn.removeAttribute('hidden');
+        renderShellModeBar();
+      }
+      syncHostBridgeBadges();
+      renderQuickChips();
+    }
+
+    // --- Lightning-Fast 20 FPS Throttled Oscilloscope & Tactical Background Loop ---
+    function drawDeckBgFrame(ts) {
+      if (!companionVisible || !overlay.classList.contains('is-open') || deckPrefs.ecoMode || uiState.reducedFx) {
+        deckAnimId = 0;
+        return;
+      }
+      deckAnimId = global.requestAnimationFrame(drawDeckBgFrame);
+      if (document.hidden || (ts - lastAnimDrawTs) < 50) return; // Strict 20 FPS budget for zero lag!
+      lastAnimDrawTs = ts;
+
+      const rgb = hexToRgbTriplet(deckPrefs.accentColor || DECK_THEMES[deckPrefs.theme]?.accent || '#38ecff');
+
+      // 1. Center Stage Subtle Tactical Grid + Reticle
+      const rect = companionWin.getBoundingClientRect();
+      if (rect.width > 120 && rect.height > 120) {
+        const w = Math.floor(rect.width);
+        const h = Math.floor(rect.height);
+        if (bgCanvas.width !== w || bgCanvas.height !== h) {
+          bgCanvas.width = w;
+          bgCanvas.height = h;
+        }
+        const c = bgCanvas.getContext('2d');
+        c.clearRect(0, 0, w, h);
+        c.strokeStyle = `rgba(${rgb}, 0.045)`;
+        c.lineWidth = 1;
+        const step = 34;
+        const shift = (ts * 0.01) % step;
+        for (let x = shift; x < w; x += step) {
+          c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke();
+        }
+        for (let y = 0; y < h; y += step) {
+          c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke();
+        }
+      }
+
+      // 2. Left Rail Dual-Trace Live Hardware Oscilloscope
+      if (deckPrefs.showLeftRail && railOscCanvas.offsetWidth > 40) {
+        const ow = Math.floor(railOscCanvas.offsetWidth);
+        const oh = Math.floor(railOscCanvas.offsetHeight) || 54;
+        if (railOscCanvas.width !== ow || railOscCanvas.height !== oh) {
+          railOscCanvas.width = ow;
+          railOscCanvas.height = oh;
+        }
+        const oc = railOscCanvas.getContext('2d');
+        oc.clearRect(0, 0, ow, oh);
+        oc.strokeStyle = `rgba(${rgb}, 0.14)`;
+        oc.lineWidth = 1;
+        oc.beginPath(); oc.moveTo(0, oh * 0.5); oc.lineTo(ow, oh * 0.5); oc.stroke();
+
+        const drawWave = (arr, col, phase) => {
+          oc.strokeStyle = col;
+          oc.lineWidth = 1.4;
+          oc.beginPath();
+          for (let i = 0; i < arr.length; i += 1) {
+            const px = (i / (arr.length - 1)) * ow;
+            const py = oh - 6 - (arr[i] / 100) * (oh - 14) + Math.sin(ts * 0.004 + i * 0.32 + phase) * 2;
+            if (i === 0) oc.moveTo(px, py);
+            else oc.lineTo(px, py);
+          }
+          oc.stroke();
+        };
+        drawWave(cpuHistory, `rgba(${rgb}, 0.85)`, 0);
+        drawWave(ramHistory, 'rgba(46, 242, 164, 0.72)', 1.7);
+      }
+    }
+
+    function startDeckCanvasLoop() {
+      if (!deckAnimId && !deckPrefs.ecoMode && !uiState.reducedFx) {
+        deckAnimId = global.requestAnimationFrame(drawDeckBgFrame);
+      }
+      if (!sysPollTimer) {
+        const tickClock = () => {
+          const d = new Date();
+          const loc = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`;
+          deckClockEl.textContent = `${loc} LOC // ${d.toISOString().slice(11, 19)} UTC`;
+          if (typeof syncVDisplayTray === 'function') syncVDisplayTray(loc, d);
+        };
+        tickClock();
+        sysPollTimer = setInterval(() => {
+          tickClock();
+          if (hostAuthState.authenticated && companionVisible && overlay.classList.contains('is-open')) {
+            fetchHostSysinfo(false);
+          } else {
+            const fps = global.FS_HOLO ? global.FS_HOLO.getFps() : 60;
+            cpuHistory.push(Math.max(8, Math.min(72, 58 - fps * 0.6 + (Math.random() * 5 - 2.5))));
+            if (cpuHistory.length > 48) cpuHistory.shift();
+            syncHostBridgeBadges();
+          }
+        }, 2000);
+      }
+    }
+
+    function stopDeckCanvasLoop() {
+      if (deckAnimId) {
+        global.cancelAnimationFrame(deckAnimId);
+        deckAnimId = 0;
+      }
+      if (sysPollTimer) {
+        clearInterval(sysPollTimer);
+        sysPollTimer = null;
+      }
+    }
+
+    // --- Authenticated Zero-Trust Host Bridge & Live Manifest API Calls ---
+    async function fetchHostPwshState() {
+      if (!hostAuthState.authenticated) return null;
+      try {
+        const r = await fetch('/api/admin/terminal/pwsh-state', { credentials: 'same-origin', cache: 'no-store' });
+        if (!r.ok) return null;
+        const data = await r.json();
+        hostAuthState.pwshState = data;
+        if (data.cwd) hostAuthState.cwd = data.cwd;
+        syncTerminalLockUi();
+        renderBottomDockCards();
+        if (activeDeckTab === 'shell') renderCompanionBody();
+        return data;
+      } catch (_e) {
+        return null;
+      }
+    }
+
+    async function fetchHostPrograms() {
+      if (!hostAuthState.authenticated) return null;
+      try {
+        const r = await fetch('/api/admin/terminal/programs', { credentials: 'same-origin', cache: 'no-store' });
+        if (!r.ok) return null;
+        const data = await r.json();
+        hostAuthState.programsData = data;
+        if (activeDeckTab === 'programs') renderCompanionBody();
+        return data;
+      } catch (_e) {
+        return null;
+      }
+    }
+
+    async function enterPowerShellConsole(initialCmd) {
+      activeShellMode = 'powershell';
+      consoleSubMode = 'powershell';
+      syncTerminalLockUi();
+      setCompanionOpen(true, 'shell');
+      if (hostAuthState.authenticated && !hostAuthState.pwshState) {
+        await fetchHostPwshState();
+      }
+      if (initialCmd) {
+        runHostShellCommand('powershell', initialCmd);
+      } else {
+        const psVer = hostAuthState.pwshState?.psVersion || '5.1';
+        printLine(`Windows PowerShell ${psVer} — Real Console Stage Active inside Cyberdeck.`, 'ok');
+        if (!hostAuthState.authenticated) {
+          printLine('[HOST BRIDGE] Authenticate via AUTH HOST to execute live Windows PowerShell cmdlets on your PC.', 'warn');
+        }
+      }
+    }
+
+    async function enterCmdConsole(initialCmd) {
+      activeShellMode = 'cmd';
+      consoleSubMode = 'cmd';
+      syncTerminalLockUi();
+      setCompanionOpen(true, 'shell');
+      if (hostAuthState.authenticated && !hostAuthState.pwshState) {
+        await fetchHostPwshState();
+      }
+      if (initialCmd) {
+        runHostShellCommand('cmd', initialCmd);
+      } else {
+        printLine('Microsoft Windows Command Prompt (CMD) — Live Console Stage Active inside Cyberdeck.', 'ok');
+      }
+    }
+
+    async function runDeckRepoUpdate(methodName, targetRepo) {
+      const m = ['git', 'npm', 'backup', 'all'].includes(methodName) ? methodName : 'all';
+      const t = targetRepo || 'all';
+      if (!hostAuthState.authenticated) {
+        hostAuthState.showAuthBox = true;
+        setCompanionOpen(true, 'shell');
+        printLine('[REPO UPDATE LOCKED] Authenticate via AUTH HOST on localhost to back up & pull GitHub/npm updates for TerminalDeck & TerminalDeck-WebUI.', 'warn');
+        return null;
+      }
+      playDeckSfx('tty-exec');
+      topUpdateBtn.textContent = '↻ GIT/NPM...';
+      printLine(`[FS-REPO-SYNC] Backing up [TerminalDeck] & [TerminalDeck-WebUI] and running ${m.toUpperCase()} update (${t})...`, 'access');
+      try {
+        const r = await fetch('/api/admin/terminal/update-repos', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-FS-CSRF': hostAuthState.csrfToken || ''
+          },
+          body: JSON.stringify({ method: m, target: t })
+        });
+        const data = await r.json();
+        if (!r.ok) {
+          playDeckSfx('tty-deny');
+          printLine(`[REPO UPDATE FAILED] ${data.error || `HTTP ${r.status}`}`, 'warn');
+          return null;
+        }
+        playDeckSfx('tty-auth-ok');
+        const summaryLines = [
+          `Pre-Update Backup : ${data.backupDir} (${data.backedUpFileCount} SHA-256 verified files)`
+        ];
+        (data.results || []).forEach((resItem) => {
+          const gOut = resItem.git?.stdout || resItem.git?.stderr || '';
+          const nOut = resItem.npm?.stdout || resItem.npm?.stderr || '';
+          summaryLines.push(`[${resItem.status}] ${resItem.key} (${resItem.url})`);
+          if (gOut) summaryLines.push(`  git -> ${gOut.split(/\r?\n/)[0]}`);
+          if (nOut) summaryLines.push(`  npm -> ${nOut.split(/\r?\n/)[0]}`);
+        });
+        shellExecLog.push({
+          ts: new Date().toISOString().slice(11, 19),
+          shell: 'git/npm',
+          cwd: hostAuthState.cwd || 'ROOT',
+          prompt: 'FS-UPDATE>',
+          command: `update ${m}${t !== 'all' ? ` ${t}` : ''}`,
+          exitCode: 0,
+          durationMs: 280,
+          stdout: summaryLines.join('\n'),
+          stderr: ''
+        });
+        if (shellExecLog.length > 40) shellExecLog.shift();
+        await runDeckUpdate(true);
+        if (vDisplayVisible) {
+          applyVDisplayConfigToDom();
+          if (vOpenWindows.has('vpwsh')) {
+            const wObj = vOpenWindows.get('vpwsh');
+            if (wObj && wObj.bodyEl && wObj.bodyEl.isConnected) populateVirtualWindowBody('vpwsh', wObj.bodyEl, wObj);
+          }
+        }
+        printLine(`[FS-REPO-SYNC OK] Backup saved -> ${data.backupDir} (${data.backedUpFileCount} files).`, 'ok');
+        (data.results || []).forEach((resItem) => {
+          printLine(`  ├─ ${resItem.key} : ${resItem.status} (${resItem.url})`, 'sys');
+        });
+        printLine('[VIRTUAL SCREEN SYNCED] All updates & telemetry applied across Terminal Deck & CyberDeckOS Virtual Screen!', 'ok');
+        showToast(`Repos Backed Up (${data.backedUpFileCount} files) & Synced!`);
+        return data;
+      } catch (_e) {
+        printLine('[REPO UPDATE ERROR] Localhost backend unreachable.', 'warn');
+        return null;
+      } finally {
+        topUpdateBtn.textContent = '↻ UPDATE';
+      }
+    }
+
+    async function runDeckUpdate(silent) {
+      const t0 = performance.now();
+      playDeckSfx('tty-exec');
+      topUpdateBtn.textContent = '↻ SYNCING...';
+      if (!silent) {
+        printLine('[FS-UPDATE] Contacting Cyberdeck Manifest & Live Telemetry Feeds...', 'access');
+      }
+      try {
+        const tasks = [
+          fetch('/api/public/deck-manifest', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+          fetch('/api/public/osint-feeds', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+          fetch('/api/public/cyber-threats', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+          checkHostVaultSession(true)
+        ];
+        const [man, osint, threats] = await Promise.all(tasks);
+        if (man && man.ok) deckManifest = man;
+        if (osint) {
+          cachedSatFeed = Array.isArray(osint.liveSatellites) ? osint.liveSatellites : (Array.isArray(osint.satellites) ? osint.satellites : cachedSatFeed);
+        }
+        if (threats) cachedThreatFeed = threats;
+        if (hostAuthState.authenticated) {
+          await Promise.all([fetchHostSysinfo(false), fetchHostPwshState(), fetchHostPrograms()]);
+        }
+        const elapsed = Math.round(performance.now() - t0);
+        const topKernel = document.getElementById('cmd-top-kernel');
+        if (topKernel && deckManifest.version) topKernel.textContent = `TERMINAL DECK // FS-OS // CYBERDECK v${deckManifest.version}`;
+        syncHostBridgeBadges();
+        renderBottomDockCards();
+        if (companionVisible) renderCompanionBody();
+        if (!silent) {
+          playDeckSfx('tty-auth-ok');
+          printLine(`[FS-UPDATE OK • ${elapsed}ms] Cyberdeck OS v${deckManifest.version || '9.3.0'} (${deckManifest.modules?.length || 7} modules UP-TO-DATE).`, 'ok');
+          printLine(`  ├─ 3D Satellites Synced : ${cachedSatFeed?.length || 0} live CelesTrak craft`, 'sys');
+          printLine(`  ├─ Live Cyber IOCs      : ${cachedThreatFeed?.liveAttacks?.length || 0} global attacks`, 'sys');
+          printLine(`  ├─ Host PC Bridge       : ${hostAuthState.authenticated ? `ONLINE (${hostAuthState.programsData?.total || 28} programs indexed)` : 'LOCKED (Run "auth" on localhost)'}`, 'sys');
+          if (deckManifest.latestRelease) printLine(`  └─ Latest Release       : ${deckManifest.latestRelease}`, 'ok');
+        }
+      } catch (_e) {
+        if (!silent) printLine('[FS-UPDATE] Offline mode — running cached Cyberdeck Rev 3.2.', 'warn');
+      } finally {
+        topUpdateBtn.textContent = '↻ UPDATE';
+      }
+    }
+
+    async function checkHostVaultSession(silent) {
+      try {
+        const r = await fetch('/api/admin/auth/status', { credentials: 'same-origin', cache: 'no-store' });
+        if (!r.ok) {
+          hostAuthState.checked = true;
+          hostAuthState.authenticated = false;
+          syncTerminalLockUi();
+          return false;
+        }
+        const st = await r.json();
+        hostAuthState.checked = true;
+        hostAuthState.authenticated = Boolean(st.authenticated);
+        hostAuthState.totpEnabled = Boolean(st.totpEnabled);
+        hostAuthState.csrfToken = st.csrfToken || null;
+        if (hostAuthState.authenticated) {
+          hostAuthState.showAuthBox = false;
+          await Promise.all([fetchHostSysinfo(false), fetchHostPwshState(), fetchHostPrograms()]);
+          if (!silent) printLine(`[HOST BRIDGE] Verified Admin Vault session linked -> ${hostAuthState.sysinfo?.hostname || 'LOCALHOST'} (PowerShell ${hostAuthState.pwshState?.psVersion || '5.1'} / CMD / Programs / FS READY).`, 'ok');
+        }
+        syncTerminalLockUi();
+        renderBottomDockCards();
+        if (companionVisible) renderCompanionBody();
+        return hostAuthState.authenticated;
+      } catch (_e) {
+        hostAuthState.checked = true;
+        hostAuthState.authenticated = false;
+        syncTerminalLockUi();
+        return false;
+      }
+    }
+
+    async function fetchHostSysinfo(renderAfter) {
+      if (!hostAuthState.authenticated) return null;
+      try {
+        const r = await fetch('/api/admin/terminal/sysinfo', { credentials: 'same-origin', cache: 'no-store' });
+        if (!r.ok) return null;
+        const data = await r.json();
+        hostAuthState.sysinfo = data;
+        if (data.cwd) hostAuthState.cwd = data.cwd;
+        cpuHistory.push(data.cpuLoadPct || 12);
+        if (cpuHistory.length > 48) cpuHistory.shift();
+        ramHistory.push(data.memUsedPct || 35);
+        if (ramHistory.length > 48) ramHistory.shift();
+        syncHostBridgeBadges();
+        if (renderAfter && activeDeckTab === 'sysmon') renderCompanionBody();
+        return data;
+      } catch (_e) {
+        return null;
+      }
+    }
+
+    async function fetchHostDirectory(dirPath) {
+      if (!hostAuthState.authenticated) {
+        hostAuthState.showAuthBox = true;
+        setCompanionOpen(true, 'files');
+        printLine('[HOST BRIDGE REQUIRED] Authenticate Admin Vault session (AUTH HOST button or "auth") to browse real main-computer directories.', 'warn');
+        return;
+      }
+      try {
+        const q = dirPath ? `?dir=${encodeURIComponent(dirPath)}` : '';
+        const r = await fetch(`/api/admin/terminal/fs${q}`, { credentials: 'same-origin', cache: 'no-store' });
+        const data = await r.json();
+        if (!r.ok) {
+          printLine(`[FS ERROR] ${data.error || `HTTP ${r.status}`}`, 'warn');
+          return;
+        }
+        hostAuthState.fsData = data;
+        hostAuthState.cwd = data.dir;
+        syncTerminalLockUi();
+        setCompanionOpen(true, 'files');
+        printLine(`[FS] Directory mounted: ${data.dir} (${data.total} entries).`, 'ok');
+      } catch (_e) {
+        printLine('[FS ERROR] Unable to contact local Cyberdeck backend.', 'warn');
+      }
+    }
+
+    async function runHostShellCommand(shellName, commandStr) {
+      const cmdClean = String(commandStr || '').trim();
+      consoleSubMode = shellName === 'cmd' ? 'cmd' : 'powershell';
+      if (!cmdClean) {
+        if (consoleSubMode === 'cmd') enterCmdConsole('');
+        else enterPowerShellConsole('');
+        return;
+      }
+      if (/^(cls|clear|clear-host)$/i.test(cmdClean)) {
+        shellExecLog.length = 0;
+        renderCompanionBody();
+        renderBottomDockCards();
+        return;
+      }
+      if (!hostAuthState.authenticated) {
+        hostAuthState.showAuthBox = true;
+        setCompanionOpen(true, 'shell');
+        printLine(`[HOST BRIDGE LOCKED] Sign in via AUTH HOST (or /fs-command-vault) on localhost to execute real ${shellName.toUpperCase()} commands.`, 'warn');
+        return;
+      }
+      setCompanionOpen(true, 'shell');
+      printLine(`[HOST ${shellName.toUpperCase()}] > ${cmdClean}`, 'sys');
+      try {
+        const r = await fetch('/api/admin/terminal/exec', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-FS-CSRF': hostAuthState.csrfToken || ''
+          },
+          body: JSON.stringify({ shell: shellName, command: cmdClean })
+        });
+        const data = await r.json();
+        if (!r.ok) {
+          playDeckSfx('tty-deny');
+          printLine(`[HOST BLOCKED] ${data.error || `HTTP ${r.status}`}`, 'warn');
+          return;
+        }
+        if (data.cwd) hostAuthState.cwd = data.cwd;
+        shellExecLog.push({
+          ts: new Date().toISOString().slice(11, 19),
+          shell: data.shell,
+          cwd: data.cwd,
+          prompt: data.prompt || (data.shell === 'powershell' ? `PS ${data.cwd}>` : `${data.cwd}>`),
+          command: data.command,
+          exitCode: data.exitCode,
+          durationMs: data.durationMs,
+          stdout: data.stdout || '',
+          stderr: data.stderr || ''
+        });
+        if (shellExecLog.length > 40) shellExecLog.shift();
+        syncTerminalLockUi();
+        renderCompanionBody();
+        renderBottomDockCards();
+        if (data.exitCode === 0) {
+          playDeckSfx('tty-exec');
+          printLine(`[${data.shell.toUpperCase()} EXIT 0 • ${data.durationMs}ms] Rendered in live ${data.shell.toUpperCase()} console stage.`, 'ok');
+        } else {
+          playDeckSfx('tty-deny');
+          printLine(`[${data.shell.toUpperCase()} EXIT ${data.exitCode}] Error output displayed in console stage.`, 'warn');
+        }
+      } catch (_e) {
+        printLine('[HOST ERROR] Could not reach local Node server on 127.0.0.1.', 'warn');
+      }
+    }
+
+    async function launchHostApp(appKey, optionalUrl) {
+      if (!hostAuthState.authenticated) {
+        if (['chrome', 'google', 'google browser', 'browser'].includes(appKey)) {
+          const targetUrl = /^https?:\/\//i.test(optionalUrl || '') ? optionalUrl : 'https://www.google.com';
+          global.open(targetUrl, '_blank', 'noopener,noreferrer');
+          printLine(`[BROWSER TAB] Opened ${targetUrl} (Authenticate Admin Vault Host Bridge to launch native Windows desktop apps).`, 'ok');
+          return;
+        }
+        hostAuthState.showAuthBox = true;
+        setCompanionOpen(true, 'programs');
+        printLine(`[HOST BRIDGE LOCKED] Authenticate via AUTH HOST to launch native Windows program "${appKey}".`, 'warn');
+        return;
+      }
+      try {
+        const r = await fetch('/api/admin/terminal/launch', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-FS-CSRF': hostAuthState.csrfToken || ''
+          },
+          body: JSON.stringify({ app: appKey, url: optionalUrl || '' })
+        });
+        const data = await r.json();
+        if (!r.ok) {
+          playDeckSfx('tty-deny');
+          printLine(`[LAUNCH FAILED] ${data.error || `HTTP ${r.status}`}`, 'warn');
+          return;
+        }
+        playDeckSfx('tty-auth-ok');
+        shellExecLog.push({
+          ts: new Date().toISOString().slice(11, 19),
+          shell: 'launcher',
+          cwd: data.cwd || hostAuthState.cwd,
+          prompt: `PS ${data.cwd || hostAuthState.cwd}>`,
+          command: `Start-Process "${appKey}"${optionalUrl ? ` "${optionalUrl}"` : ''}`,
+          exitCode: 0,
+          durationMs: 12,
+          stdout: `Launched Native Windows Program -> ${data.launched}`,
+          stderr: ''
+        });
+        if (shellExecLog.length > 40) shellExecLog.shift();
+        renderBottomDockCards();
+        if (activeDeckTab === 'shell') renderCompanionBody();
+        printLine(`[HOST LAUNCHED] ${data.launched}`, 'ok');
+      } catch (_e) {
+        printLine('[LAUNCH ERROR] Host launcher bridge unreachable.', 'warn');
+      }
+    }
+
+    async function fetchSatellitesForDeck() {
+      try {
+        const r = await fetch('/api/public/osint-feeds', { cache: 'no-store' });
+        if (r.ok) {
+          const d = await r.json();
+          cachedSatFeed = Array.isArray(d.liveSatellites) ? d.liveSatellites : (Array.isArray(d.satellites) ? d.satellites : []);
+          syncHostBridgeBadges();
+          if (activeDeckTab === 'satellites' || activeDeckTab === 'sysmon') renderCompanionBody();
+        }
+      } catch (_e) { /* fallback to holo list */ }
+    }
+
+    async function fetchThreatsForDeck() {
+      try {
+        const r = await fetch('/api/public/cyber-threats', { cache: 'no-store' });
+        if (r.ok) {
+          cachedThreatFeed = await r.json();
+          syncHostBridgeBadges();
+          renderBottomDockCards();
+          if (activeDeckTab === 'threats') renderCompanionBody();
+        }
+      } catch (_e) { /* fallback to holo vectors */ }
+    }
+
+    async function runDeckUrlScan(targetUrl) {
+      setCompanionOpen(true, 'scan');
+      lastScanResult = { loading: true, target: targetUrl };
+      renderCompanionBody();
+      printLine(`[URL SCAN] Dispatching passive security scan on ${targetUrl} -> Center Stage...`, 'sys');
+      try {
+        const r = await fetch('/api/public/osint-scan', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url: targetUrl })
+        });
+        const data = await r.json();
+        lastScanResult = r.ok ? data : { error: data.error || `HTTP ${r.status}`, target: targetUrl };
+        renderCompanionBody();
+        printLine(r.ok ? '[URL SCAN COMPLETE] Full security report rendered in Center Stage.' : `[URL SCAN] ${lastScanResult.error}`, r.ok ? 'ok' : 'warn');
+      } catch (_e) {
+        lastScanResult = { error: 'Local Node server required for passive URL scan.', target: targetUrl };
+        renderCompanionBody();
+      }
+    }
+
+    // --- Companion HUD Panel Drawer Body Renderer ---
+    function renderHostAuthCard() {
+      const emailIn = SEC.el('input', { type: 'email', className: 'cmd-auth-input', placeholder: 'Authorized Admin Email', autocomplete: 'username' });
+      const passIn = SEC.el('input', { type: 'password', className: 'cmd-auth-input', placeholder: 'Master Passphrase', autocomplete: 'current-password' });
+      const totpIn = SEC.el('input', { type: 'text', className: 'cmd-auth-input', placeholder: '2FA Code (if enabled)', autocomplete: 'one-time-code' });
+      const statusMsg = SEC.el('div', { className: 'cmd-auth-msg', text: 'Zero-Trust Localhost Verification — unlocks real Host PC PowerShell, CMD, Directory Explorer & App Launcher.' });
+
+      const form = SEC.el('form', {
+        className: 'cmd-host-auth-card',
+        onSubmit: async (e) => {
+          e.preventDefault();
+          statusMsg.textContent = 'Verifying cryptographic Admin Vault credentials...';
+          try {
+            const r = await fetch('/api/admin/auth/login', {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ email: emailIn.value.trim(), passphrase: passIn.value, totpCode: totpIn.value.trim() })
+            });
+            const data = await r.json();
+            passIn.value = '';
+            if (!r.ok) {
+              playHudSfx('tty-deny');
+              statusMsg.textContent = data.error || 'Authentication denied.';
+              return;
+            }
+            playDeckSfx('tty-auth-ok');
+            hostAuthState.authenticated = true;
+            hostAuthState.csrfToken = data.csrfToken;
+            hostAuthState.showAuthBox = false;
+            await Promise.all([fetchHostSysinfo(false), fetchHostPwshState(), fetchHostPrograms(), fetchHostDirectory('')]);
+            syncTerminalLockUi();
+            renderBottomDockCards();
+            printLine(`[HOST BRIDGE UNLOCKED] Cryptographic Admin Vault verified -> Real PowerShell ${hostAuthState.pwshState?.psVersion || '5.1'}, CMD, Directory & ${hostAuthState.programsData?.total || 28} PC Programs online!`, 'ok');
+            renderCompanionBody();
+          } catch (_err) {
+            statusMsg.textContent = 'Localhost backend server not reachable (public static sites never allow host execution).';
+          }
+        }
+      }, [
+        SEC.el('div', { className: 'cmd-deck-sec-lbl', text: 'ZERO-TRUST HOST BRIDGE AUTHENTICATION (LOCALHOST ONLY)' }),
+        SEC.el('div', { className: 'cmd-auth-grid' }, [emailIn, passIn, totpIn]),
+        SEC.el('div', { className: 'cmd-auth-actions' }, [
+          SEC.el('button', { type: 'submit', className: 'cmd-mini-btn cmd-mini-btn--ok', text: 'VERIFY & LINK HOST PC' }),
+          SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: 'CANCEL', onClick: () => { hostAuthState.showAuthBox = false; renderCompanionBody(); } })
+        ]),
+        statusMsg
+      ]);
+      return form;
+    }
+
+    function renderCompanionBody() {
+      // If Virtual Screen Display was embedded in deckBodyEl, detach cleanly before rebuilding other tabs (preserves all open Virtual OS windows!)
+      if (vDisplayEl && vDisplayEl.parentNode === deckBodyEl) {
+        deckBodyEl.removeChild(vDisplayEl);
+      }
+      deckBodyEl.textContent = '';
+      if (hostAuthState.showAuthBox && !hostAuthState.authenticated) {
+        deckBodyEl.appendChild(renderHostAuthCard());
+      }
+
+      const kv = (k, v) => SEC.el('div', { className: 'cmd-kv-row' }, [
+        SEC.el('span', { className: 'cmd-kv-k', text: k }),
+        SEC.el('span', { className: 'cmd-kv-v', text: String(v ?? 'N/A') })
+      ]);
+
+      // TAB 0: OPTIONAL VIRTUAL SCREEN DISPLAY (REAL DESKTOP MONITOR + FULL MODE + APPS + HUD PANEL DRAWERS)
+      if (activeDeckTab === 'vdisplay') {
+        vDisplayVisible = true;
+        topVDisplayBtn.classList.add('is-active');
+        if (!vDisplayFull) {
+          vDisplayEl.classList.remove('is-hidden', 'is-fullscreen');
+          deckBodyEl.appendChild(vDisplayEl);
+          playVirtualOsBoot(false, () => {
+            ensureDefaultVirtualWindows();
+            applyVDisplayConfigToDom();
+          });
+          requestAnimationFrame(() => applyVDisplayConfigToDom());
+        } else {
+          deckBodyEl.appendChild(
+            SEC.el('div', { className: 'cmd-deck-card' }, [
+              SEC.el('div', { className: 'cmd-deck-sec-lbl', text: '📺 VIRTUAL SCREEN DISPLAY ACTIVE IN FULL SCREEN MODE' }),
+              SEC.el('div', { className: 'cmd-action-row' }, [
+                SEC.el('button', { type: 'button', className: 'cmd-mini-btn cmd-mini-btn--ok', text: '◧ EXIT FULL SCREEN', onClick: () => setVDisplayFullscreen(false) }),
+                SEC.el('button', { type: 'button', className: 'cmd-mini-btn cmd-mini-btn--amber', text: 'HIDE VIRTUAL DISPLAY', onClick: () => toggleVirtualDisplay(false) })
+              ])
+            ])
+          );
+        }
+        return;
+      }
+
+      // TAB 1: SYSMON / NEOFETCH
+      if (activeDeckTab === 'sysmon') {
+        const si = hostAuthState.sysinfo;
+        const fps = global.FS_HOLO ? global.FS_HOLO.getFps() : 60;
+        const satsCount = cachedSatFeed ? cachedSatFeed.length : (global.FS_HOLO && global.FS_HOLO.getSatellites ? global.FS_HOLO.getSatellites().length : 0);
+        const aesTxt = global.FS_SOURCE_GUARD && global.FS_SOURCE_GUARD.isAesVerified() ? 'AES-256-GCM VERIFIED' : 'AES-256-GCM READY';
+
+        deckBodyEl.appendChild(SEC.el('div', { className: 'cmd-deck-sec-lbl', text: si ? `REAL HOST HARDWARE & OS TELEMETRY // ${si.hostname.toUpperCase()}` : 'FS-OS // NEOFETCH & BROWSER TELEMETRY' }));
+        deckBodyEl.appendChild(
+          SEC.el('div', { className: 'cmd-deck-card' }, [
+            kv('OPERATOR / STUDIO', 'Team White Hat // FuturisticSoftwares'),
+            kv('HOST MACHINE', si ? `${si.hostname} (${si.username})` : 'Browser Sandbox (Authenticate for Host PC)'),
+            kv('OPERATING SYSTEM', si ? `${si.osType} ${si.osRelease} (${si.arch})` : `${navigator.platform || 'Client OS'}`),
+            kv('PROCESSOR', si ? `${si.cpuModel} (${si.cpuCores} Cores @ ${si.cpuSpeedMhz} MHz)` : `${navigator.hardwareConcurrency || 'N/A'} Logical Cores`),
+            kv('CPU / MEMORY', si ? `CPU ${si.cpuLoadPct}% • RAM ${si.memUsedGb} / ${si.memTotalGb} GB (${si.memUsedPct}%)` : `HUD Render ${fps} FPS • Viewport ${global.innerWidth}x${global.innerHeight}`),
+            kv('UPTIME / RUNTIME', si ? `${Math.floor(si.uptimeSec / 3600)}h ${Math.floor((si.uptimeSec % 3600) / 60)}m • Node ${si.nodeVersion}` : `Session ${Math.floor(performance.now() / 1000)}s`),
+            kv('ORBITAL / DEFENSE', `${satsCount} Live 3D Satellites • ${aesTxt}`),
+            kv('ACTIVE CWD', si ? si.cwd : '/home/whitehat/futuristicsoftwares')
+          ])
+        );
+
+        deckBodyEl.appendChild(SEC.el('div', { className: 'cmd-deck-sec-lbl', text: 'AGENTIC QUICK LAUNCHERS (LOCALHOST AUTHENTICATED)' }));
+        deckBodyEl.appendChild(
+          SEC.el('div', { className: 'cmd-action-row' }, [
+            ['open google browser', '🌐 GOOGLE BROWSER'],
+            ['open powershell', '⚡ POWERSHELL'],
+            ['open cmd', '▣ CMD'],
+            ['files', '📁 DIRECTORY'],
+            ['open explorer', '📂 EXPLORER'],
+            ['open notepad', '📝 NOTEPAD'],
+            ['open calc', '🧮 CALC'],
+            ['open code', '💻 VS CODE']
+          ].map(([cmdStr, lbl]) =>
+            SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: lbl, onClick: () => executeCommand(cmdStr) })
+          ))
+        );
+        return;
+      }
+
+      // TAB 2: DYNAMIC REAL POWERSHELL (APPLIES HOST CUSTOM $PROFILE ONLY WHEN DETECTED; CLEAN STOCK POWERSHELL OTHERWISE!) & CMD
+      if (activeDeckTab === 'shell') {
+        const isCmd = consoleSubMode === 'cmd';
+        const ps = hostAuthState.pwshState;
+        const hasCustomProfile = !isCmd && Boolean(ps && ps.hasCustomProfile);
+        const activeCwd = hostAuthState.cwd || ps?.cwd || 'C:\\Users\\Operator';
+        const userDisp = ps?.username || hostAuthState.sysinfo?.username || 'Operator';
+        const hostDisp = ps?.computerName || hostAuthState.sysinfo?.hostname || 'WORKSTATION';
+        const shellDisp = ps?.shellLabel || 'PowerShell';
+        const loadMsDisp = ps?.profileLoadMs != null ? ps.profileLoadMs : 0;
+        const liveCmdPrompt = `${activeCwd}>`;
+        const liveStockPrompt = `PS ${activeCwd}>`;
+
+        const formatCustomPromptLines = (cwdPath) => {
+          const rawP = String(ps?.customPromptRaw || '').trim();
+          if (!rawP) return { topLines: [], inputPrefix: `PS ${cwdPath}>` };
+          const replaced = ps?.cwd ? rawP.split(ps.cwd).join(cwdPath) : rawP;
+          const pLines = replaced.split(/\r?\n/).filter((l) => l.length > 0);
+          if (pLines.length >= 2) {
+            return { topLines: pLines.slice(0, -1), inputPrefix: pLines[pLines.length - 1] };
+          }
+          return { topLines: [], inputPrefix: pLines[0] || `PS ${cwdPath}>` };
+        };
+
+        const renderStyledCustomTopLine = (lineText) => {
+          const m = lineText.match(/^([┌╭╭─═+\-\w*!@#]+)\(([^)]+)\)(-\[)([^\]]+)(\].*)$/);
+          if (m) {
+            return SEC.el('div', { className: 'cmd-whd-prompt-top' }, [
+              SEC.el('span', { className: 'cmd-whd-red', text: `${m[1]}(` }),
+              SEC.el('span', { className: 'cmd-whd-cyan', text: m[2] }),
+              SEC.el('span', { className: 'cmd-whd-red', text: `)${m[3]}` }),
+              SEC.el('span', { className: 'cmd-whd-cyan', text: m[4] }),
+              SEC.el('span', { className: 'cmd-whd-red', text: m[5] })
+            ]);
+          }
+          return SEC.el('div', { className: 'cmd-whd-prompt-top cmd-whd-cyan', text: lineText });
+        };
+
+        const renderStyledCustomPrefix = (prefixText) => {
+          const m = prefixText.match(/^([└╰─+\s]+)([$#>%]+.*)$/);
+          if (m) {
+            return [
+              SEC.el('span', { className: 'cmd-whd-red', text: m[1] }),
+              SEC.el('span', { className: 'cmd-whd-green', text: m[2] })
+            ];
+          }
+          return [SEC.el('span', { className: 'cmd-whd-green', text: prefixText })];
+        };
+
+        const buildDynamicCustomBanner = () => {
+          const wrap = SEC.el('div', { className: 'cmd-pwsh-banner' });
+          const rawLines = String(ps?.customBannerRaw || '').split(/\r?\n/);
+          let asciiBuf = [];
+          const flushAscii = () => {
+            if (!asciiBuf.length) return;
+            wrap.appendChild(SEC.el('pre', { className: 'cmd-whd-ascii', text: asciiBuf.join('\n') }));
+            asciiBuf = [];
+          };
+          const metaRows = [];
+          const flushMeta = () => {
+            if (!metaRows.length) return;
+            wrap.appendChild(SEC.el('div', { className: 'cmd-whd-meta' }, metaRows.splice(0, metaRows.length)));
+          };
+
+          rawLines.forEach((ln) => {
+            if (/[█╔╗╚╝║═▓▒░]/.test(ln)) {
+              flushMeta();
+              asciiBuf.push(ln);
+              return;
+            }
+            flushAscii();
+            const trimmed = ln.trim();
+            if (!trimmed) return;
+            const metaMatch = trimmed.match(/^(\[\s*[^\]]+\s*\])\s+(.+)$/);
+            if (metaMatch) {
+              metaRows.push(SEC.el('div', { className: 'cmd-whd-meta-row' }, [
+                SEC.el('span', { className: 'cmd-whd-meta-k', text: metaMatch[1] }),
+                SEC.el('span', { className: 'cmd-whd-meta-v', text: metaMatch[2] })
+              ]));
+              return;
+            }
+            flushMeta();
+            if (/^((https?:\/\/)?(www\.)?[a-z0-9-]+\.[a-z]{2,}\/\S+|@\w+)$/i.test(trimmed)) {
+              wrap.appendChild(SEC.el('div', { className: 'cmd-whd-ig', text: trimmed }));
+            } else {
+              wrap.appendChild(SEC.el('div', { className: 'cmd-whd-load', text: ln }));
+            }
+          });
+          flushAscii();
+          flushMeta();
+          if (loadMsDisp > 0 && !/Loading personal and system profiles/i.test(ps?.customBannerRaw || '')) {
+            wrap.appendChild(SEC.el('div', { className: 'cmd-whd-load', text: `Loading personal and system profiles took ${loadMsDisp}ms.` }));
+          }
+          return wrap;
+        };
+
+        deckBodyEl.appendChild(
+          SEC.el('div', { className: 'cmd-deck-toolbar' }, [
+            SEC.el('div', { className: 'cmd-action-row' }, [
+              SEC.el('button', {
+                type: 'button',
+                className: `cmd-mini-btn${!isCmd ? ' is-active' : ''}`,
+                text: `⚡ ${shellDisp.toUpperCase()}`,
+                onClick: () => enterPowerShellConsole('')
+              }),
+              SEC.el('button', {
+                type: 'button',
+                className: `cmd-mini-btn${isCmd ? ' is-active' : ''}`,
+                text: '▣ CMD PROMPT',
+                onClick: () => enterCmdConsole('')
+              }),
+              SEC.el('button', { type: 'button', className: 'cmd-mini-btn cmd-mini-btn--ok', text: '↻ GIT/NPM UPDATE', title: 'Auto-backup & pull latest updates from GitHub TerminalDeck & TerminalDeck-WebUI repos', onClick: () => runDeckRepoUpdate('all', 'all') }),
+              SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: 'PYTHON', title: 'Check Python 3 & pip runtime on host PC', onClick: () => runHostShellCommand('powershell', 'python --version; pip --version') }),
+              SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: 'NODE/NPM', title: 'Check Node.js & npm version on host PC', onClick: () => runHostShellCommand('powershell', 'node -v; npm -v') }),
+              SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: 'GIT', title: 'Show Git version & current repo status', onClick: () => runHostShellCommand('powershell', 'git --version; git status -sb') }),
+              SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: 'GET-PROCESS', onClick: () => runHostShellCommand('powershell', 'Get-Process | Sort-Object CPU -Descending | Select-Object -First 12 Name,Id,CPU,WS | Format-Table -AutoSize') }),
+              SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: 'IPCONFIG', onClick: () => runHostShellCommand(isCmd ? 'cmd' : 'powershell', 'ipconfig') }),
+              SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: 'POP OUT WIN', onClick: () => launchHostApp(isCmd ? 'cmd' : 'powershell') }),
+              SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: 'CLEAR', onClick: () => { shellExecLog.length = 0; renderCompanionBody(); renderBottomDockCards(); } })
+            ])
+          ])
+        );
+
+        const stockDefaultBanner = 'Windows PowerShell\nCopyright (C) Microsoft Corporation. All rights reserved.\n\nInstall the latest PowerShell for new features and improvements! https://aka.ms/PSWindows';
+        const bannerEl = isCmd
+          ? SEC.el('div', { className: 'cmd-pwsh-banner', text: ps?.cmdBanner || 'Microsoft Windows [Version 10.0.26100]\n(c) Microsoft Corporation. All rights reserved.' })
+          : hasCustomProfile
+          ? buildDynamicCustomBanner()
+          : SEC.el('div', { className: 'cmd-pwsh-banner', text: ps?.stockBanner || stockDefaultBanner });
+
+        const screenEl = SEC.el('div', { className: 'cmd-pwsh-screen', role: 'log' }, [bannerEl]);
+
+        const frag = document.createDocumentFragment();
+        shellExecLog.forEach((entry) => {
+          let entryNodes;
+          if (isCmd) {
+            entryNodes = [SEC.el('div', { className: 'cmd-pwsh-cmdline', text: `${entry.cwd || activeCwd}> ${entry.command}` })];
+          } else if (hasCustomProfile) {
+            const pr = formatCustomPromptLines(entry.cwd || activeCwd);
+            entryNodes = [
+              ...pr.topLines.map((tl) => renderStyledCustomTopLine(tl)),
+              SEC.el('div', { className: 'cmd-pwsh-cmdline' }, [
+                ...renderStyledCustomPrefix(pr.inputPrefix),
+                SEC.el('span', { text: ` ${entry.command}` })
+              ])
+            ];
+          } else {
+            entryNodes = [SEC.el('div', { className: 'cmd-pwsh-cmdline', text: `PS ${entry.cwd || activeCwd}> ${entry.command}` })];
+          }
+          if (entry.stdout) entryNodes.push(SEC.el('pre', { className: 'cmd-pwsh-stdout', text: entry.stdout }));
+          if (entry.stderr) entryNodes.push(SEC.el('pre', { className: 'cmd-pwsh-stderr', text: entry.stderr }));
+          frag.appendChild(SEC.el('div', { className: 'cmd-pwsh-entry' }, entryNodes));
+        });
+        screenEl.appendChild(frag);
+
+        const psDirectInput = SEC.el('input', {
+          type: 'text',
+          id: 'cmd-pwsh-direct-input',
+          className: 'cmd-pwsh-input',
+          placeholder: isCmd
+            ? 'Type Windows CMD command and press Enter...'
+            : `Type ${shellDisp} command (e.g. $PSVersionTable, Get-Process, ls) and press Enter...`,
+          autocomplete: 'off',
+          spellcheck: 'false'
+        });
+        psDirectInput.addEventListener('focus', () => { lastFocusedInput = psDirectInput; syncKbdTargetLabel(); });
+
+        const activeCustomPrompt = hasCustomProfile ? formatCustomPromptLines(activeCwd) : null;
+        const psDirectForm = SEC.el('form', {
+          className: 'cmd-pwsh-inputwrap',
+          onSubmit: (e) => {
+            e.preventDefault();
+            const val = psDirectInput.value.trim();
+            if (!val) return;
+            psDirectInput.value = '';
+            runHostShellCommand(isCmd ? 'cmd' : 'powershell', val);
+          }
+        }, [
+          ...(hasCustomProfile && activeCustomPrompt ? activeCustomPrompt.topLines.map((tl) => renderStyledCustomTopLine(tl)) : []),
+          SEC.el('div', { className: 'cmd-pwsh-inputbar' }, [
+            SEC.el('span', { className: 'cmd-pwsh-prompt' }, isCmd
+              ? [document.createTextNode(liveCmdPrompt)]
+              : hasCustomProfile && activeCustomPrompt
+              ? renderStyledCustomPrefix(activeCustomPrompt.inputPrefix)
+              : [document.createTextNode(liveStockPrompt)]
+            ),
+            psDirectInput,
+            SEC.el('button', { type: 'submit', className: 'cmd-mini-btn cmd-mini-btn--ok', text: 'RUN ↵' })
+          ])
+        ]);
+
+        const consoleModeCls = isCmd ? ' is-cmd-mode' : hasCustomProfile ? ' is-custom-profile' : ' is-stock-pwsh';
+        const consoleStatusLabel = isCmd
+          ? (hostAuthState.authenticated ? 'WINDOWS CMD // LIVE HOST SHELL' : 'WINDOWS CMD // AUTH HOST TO RUN')
+          : hasCustomProfile
+          ? 'CUSTOM $PROFILE // LIVE HOST SHELL'
+          : (hostAuthState.authenticated ? 'STOCK POWERSHELL // LIVE HOST SHELL' : 'STOCK POWERSHELL // AUTH HOST TO RUN');
+
+        const consoleBox = SEC.el('div', { className: `cmd-pwsh-console${consoleModeCls}` }, [
+          SEC.el('div', { className: 'cmd-pwsh-titlebar' }, [
+            SEC.el('div', { className: 'cmd-pwsh-badge' }, [
+              SEC.el('span', { className: 'cmd-pwsh-icon', text: isCmd ? 'C:\\>' : '>_' }),
+              SEC.el('span', {
+                text: isCmd
+                  ? `Command Prompt — ${hostDisp}`
+                  : `${shellDisp} (${ps?.psEdition || 'Standard'}) — ${userDisp}@${hostDisp}${ps?.hostPid ? ` [PID ${ps.hostPid}]` : ''}`
+              })
+            ]),
+            SEC.el('span', { text: consoleStatusLabel })
+          ]),
+          screenEl,
+          psDirectForm
+        ]);
+
+        deckBodyEl.appendChild(consoleBox);
+        screenEl.scrollTop = screenEl.scrollHeight;
+        return;
+      }
+
+      // TAB 3B: UNIVERSAL HOST PC PROGRAM LAUNCHER & START-MENU APP CATALOG
+      if (activeDeckTab === 'programs') {
+        const builtins = hostAuthState.programsData?.builtins || [
+          { key: 'chrome', name: 'Google Chrome', category: 'Browsers' },
+          { key: 'edge', name: 'Microsoft Edge', category: 'Browsers' },
+          { key: 'firefox', name: 'Mozilla Firefox', category: 'Browsers' },
+          { key: 'brave', name: 'Brave Browser', category: 'Browsers' },
+          { key: 'powershell', name: 'Windows PowerShell', category: 'Terminals & Dev' },
+          { key: 'wt', name: 'Windows Terminal', category: 'Terminals & Dev' },
+          { key: 'cmd', name: 'Command Prompt (CMD)', category: 'Terminals & Dev' },
+          { key: 'code', name: 'Visual Studio Code', category: 'Terminals & Dev' },
+          { key: 'explorer', name: 'File Explorer', category: 'System Tools' },
+          { key: 'taskmgr', name: 'Task Manager', category: 'System Tools' },
+          { key: 'resmon', name: 'Resource Monitor', category: 'System Tools' },
+          { key: 'control', name: 'Control Panel', category: 'System Tools' },
+          { key: 'settings', name: 'Windows Settings', category: 'System Tools' },
+          { key: 'devmgmt', name: 'Device Manager', category: 'System Tools' },
+          { key: 'eventvwr', name: 'Event Viewer', category: 'System Tools' },
+          { key: 'services', name: 'Windows Services', category: 'System Tools' },
+          { key: 'diskmgmt', name: 'Disk Management', category: 'System Tools' },
+          { key: 'msinfo32', name: 'System Information', category: 'System Tools' },
+          { key: 'ncpa', name: 'Network Connections', category: 'System Tools' },
+          { key: 'firewall', name: 'Windows Defender Firewall', category: 'System Tools' },
+          { key: 'notepad', name: 'Notepad', category: 'Utilities' },
+          { key: 'calc', name: 'Calculator', category: 'Utilities' },
+          { key: 'paint', name: 'Microsoft Paint', category: 'Utilities' },
+          { key: 'snip', name: 'Snipping Tool', category: 'Utilities' }
+        ];
+        const installed = hostAuthState.programsData?.installed || [];
+        const allProgs = [...builtins, ...installed];
+
+        const searchIn = SEC.el('input', {
+          type: 'text',
+          className: 'cmd-search-input',
+          placeholder: 'Filter installed PC programs or type any app name...',
+          value: progSearchQuery,
+          onInput: (e) => {
+            progSearchQuery = e.target.value;
+            renderCompanionBody();
+          }
+        });
+
+        deckBodyEl.appendChild(
+          SEC.el('div', { className: 'cmd-deck-toolbar' }, [
+            SEC.el('span', { className: 'cmd-deck-sec-lbl', text: `HOST COMPUTER PROGRAMS & SYSTEM LAUNCHER (${allProgs.length} AVAILABLE)` }),
+            SEC.el('div', { className: 'cmd-action-row' }, [
+              searchIn,
+              ...(hostAuthState.authenticated ? [SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: '↻ RESCAN PC', onClick: () => fetchHostPrograms() })] : [])
+            ])
+          ])
+        );
+
+        const cats = ['ALL', 'Browsers', 'Terminals & Dev', 'System Tools', 'Utilities', 'Installed PC Apps'];
+        deckBodyEl.appendChild(
+          SEC.el('div', { className: 'cmd-action-row' }, cats.map((cat) =>
+            SEC.el('button', {
+              type: 'button',
+              className: `cmd-mini-btn${progCategoryFilter === cat ? ' is-active' : ''}`,
+              text: cat.toUpperCase(),
+              onClick: () => {
+                progCategoryFilter = cat;
+                renderCompanionBody();
+              }
+            })
+          ))
+        );
+
+        const q = progSearchQuery.trim().toLowerCase();
+        const filtered = allProgs.filter((p) => {
+          if (progCategoryFilter !== 'ALL' && p.category !== progCategoryFilter) return false;
+          if (q && !`${p.name} ${p.key} ${p.category}`.toLowerCase().includes(q)) return false;
+          return true;
+        });
+
+        const grid = SEC.el('div', { className: 'cmd-programs-grid' });
+        const frag = document.createDocumentFragment();
+        filtered.slice(0, 90).forEach((p) => {
+          frag.appendChild(
+            SEC.el('div', { className: 'cmd-prog-card' }, [
+              SEC.el('span', { className: 'cmd-prog-card__cat', text: p.category }),
+              SEC.el('span', { className: 'cmd-prog-card__name', text: p.name }),
+              SEC.el('button', {
+                type: 'button',
+                className: 'cmd-mini-btn cmd-mini-btn--ok',
+                text: '▶ LAUNCH',
+                onClick: () => launchHostApp(p.key)
+              })
+            ])
+          );
+        });
+        grid.appendChild(frag);
+        deckBodyEl.appendChild(grid);
+        return;
+      }
+
+      // TAB 9: CYBERDECK SETTINGS STUDIO (THEME, FONT SIZE, FONT TEXT, FONT COLORS, OPACITY, CURSOR, ECO & LAYOUT!)
+      if (activeDeckTab === 'settings') {
+        deckBodyEl.appendChild(
+          SEC.el('div', { className: 'cmd-deck-toolbar' }, [
+            SEC.el('span', { className: 'cmd-deck-sec-lbl', text: '⚙ CYBERDECK TERMINAL CONFIGURATION STUDIO (INSTANT APPLY)' }),
+            SEC.el('button', {
+              type: 'button',
+              className: 'cmd-mini-btn cmd-mini-btn--amber',
+              text: '↻ RESET DEFAULTS',
+              onClick: () => {
+                deckPrefs = { ...DEFAULT_DECK_PREFS };
+                saveDeckPrefs();
+                applyDeckPrefsToDom();
+                renderCompanionBody();
+                renderBottomDockCards();
+                printLine('[CONFIG] Cyberdeck settings restored to factory defaults.', 'ok');
+              }
+            })
+          ])
+        );
+
+        // 1. Cyberdeck Theme Selector (8 Built-in Themes)
+        deckBodyEl.appendChild(SEC.el('div', { className: 'cmd-deck-sec-lbl', text: '01 // TERMINAL DECK THEME PRESETS' }));
+        const themeGrid = SEC.el('div', { className: 'cmd-theme-grid' }, Object.entries(DECK_THEMES).map(([id, t]) => {
+          const dot = SEC.el('span', { className: 'cmd-swatch-dot' });
+          dot.style.backgroundColor = t.accent;
+          return SEC.el('button', {
+            type: 'button',
+            className: `cmd-theme-btn${deckPrefs.theme === id ? ' is-active' : ''}`,
+            onClick: () => {
+              deckPrefs.theme = id;
+              deckPrefs.accentColor = t.accent;
+              deckPrefs.fontColor = t.fg;
+              saveDeckPrefs();
+              applyDeckPrefsToDom();
+              renderCompanionBody();
+              renderBottomDockCards();
+              playDeckSfx('tty-exec');
+            }
+          }, [
+            dot,
+            SEC.el('span', { text: t.name })
+          ]);
+        }));
+        deckBodyEl.appendChild(themeGrid);
+
+        // 2. Typography & Color Controls
+        const fontSizeValLbl = SEC.el('strong', { text: `${deckPrefs.fontSize}px` });
+        const fontSizeRange = SEC.el('input', {
+          type: 'range',
+          id: 'cmd-set-fontsize',
+          min: '10',
+          max: '18',
+          step: '1',
+          value: String(deckPrefs.fontSize),
+          onInput: (e) => {
+            deckPrefs.fontSize = Number(e.target.value);
+            fontSizeValLbl.textContent = `${deckPrefs.fontSize}px`;
+            saveDeckPrefs();
+            applyDeckPrefsToDom();
+            renderBottomDockCards();
+          }
+        });
+
+        const fontSelect = SEC.el('select', {
+          id: 'cmd-set-fontfamily',
+          className: 'cmd-setting-select',
+          onChange: (e) => {
+            deckPrefs.fontFamily = e.target.value;
+            saveDeckPrefs();
+            applyDeckPrefsToDom();
+          }
+        }, Object.entries(DECK_FONTS).map(([k, f]) => {
+          const opt = SEC.el('option', { value: k, text: f.label });
+          if (deckPrefs.fontFamily === k) opt.selected = true;
+          return opt;
+        }));
+
+        const fontColorPicker = SEC.el('input', {
+          type: 'color',
+          id: 'cmd-set-fontcolor',
+          value: deckPrefs.fontColor,
+          onInput: (e) => {
+            deckPrefs.fontColor = e.target.value;
+            saveDeckPrefs();
+            applyDeckPrefsToDom();
+          }
+        });
+
+        const accentColorPicker = SEC.el('input', {
+          type: 'color',
+          id: 'cmd-set-accentcolor',
+          value: deckPrefs.accentColor,
+          onInput: (e) => {
+            deckPrefs.accentColor = e.target.value;
+            saveDeckPrefs();
+            applyDeckPrefsToDom();
+          }
+        });
+
+        const opacityValLbl = SEC.el('strong', { text: `${deckPrefs.opacity}%` });
+        const opacityRange = SEC.el('input', {
+          type: 'range',
+          min: '78',
+          max: '100',
+          step: '1',
+          value: String(deckPrefs.opacity),
+          onInput: (e) => {
+            deckPrefs.opacity = Number(e.target.value);
+            opacityValLbl.textContent = `${deckPrefs.opacity}%`;
+            saveDeckPrefs();
+            applyDeckPrefsToDom();
+          }
+        });
+
+        const densitySel = SEC.el('select', {
+          className: 'cmd-setting-select',
+          onChange: (e) => {
+            deckPrefs.density = e.target.value;
+            saveDeckPrefs();
+            applyDeckPrefsToDom();
+          }
+        }, [['compact', 'Compact'], ['normal', 'Normal'], ['relaxed', 'Relaxed']].map(([k, l]) => {
+          const o = SEC.el('option', { value: k, text: l });
+          if (deckPrefs.density === k) o.selected = true;
+          return o;
+        }));
+
+        const cursorSel = SEC.el('select', {
+          className: 'cmd-setting-select',
+          onChange: (e) => {
+            deckPrefs.cursorStyle = e.target.value;
+            saveDeckPrefs();
+            applyDeckPrefsToDom();
+          }
+        }, [['block', 'Block ▋'], ['underline', 'Underline _'], ['beam', 'Beam |']].map(([k, l]) => {
+          const o = SEC.el('option', { value: k, text: l });
+          if (deckPrefs.cursorStyle === k) o.selected = true;
+          return o;
+        }));
+
+        const makeToggle = (label, key) =>
+          SEC.el('div', { className: 'cmd-setting-row' }, [
+            SEC.el('span', { text: label }),
+            SEC.el('button', {
+              type: 'button',
+              className: `cmd-mini-btn${deckPrefs[key] ? ' cmd-mini-btn--ok is-active' : ''}`,
+              text: deckPrefs[key] ? 'ON' : 'OFF',
+              onClick: () => {
+                deckPrefs[key] = !deckPrefs[key];
+                saveDeckPrefs();
+                applyDeckPrefsToDom();
+                renderCompanionBody();
+                renderBottomDockCards();
+              }
+            })
+          ]);
+
+        deckBodyEl.appendChild(
+          SEC.el('div', { className: 'cmd-settings-grid' }, [
+            SEC.el('div', { className: 'cmd-deck-card' }, [
+              SEC.el('div', { className: 'cmd-deck-sec-lbl', text: '02 // FONT TEXT, SIZE & COLORS' }),
+              SEC.el('div', { className: 'cmd-setting-row' }, [SEC.el('span', { text: 'Font Size' }), fontSizeRange, fontSizeValLbl]),
+              SEC.el('div', { className: 'cmd-setting-row' }, [SEC.el('span', { text: 'Font Text (Typeface)' }), fontSelect]),
+              SEC.el('div', { className: 'cmd-setting-row' }, [SEC.el('span', { text: 'Font Color (Custom)' }), fontColorPicker]),
+              SEC.el('div', { className: 'cmd-swatch-row' }, DECK_COLOR_SWATCHES.map((hex) => {
+                const sw = SEC.el('button', {
+                  type: 'button',
+                  className: `cmd-swatch-btn${deckPrefs.fontColor.toLowerCase() === hex.toLowerCase() ? ' is-active' : ''}`,
+                  title: `Font color ${hex}`,
+                  onClick: () => {
+                    deckPrefs.fontColor = hex;
+                    saveDeckPrefs();
+                    applyDeckPrefsToDom();
+                    renderCompanionBody();
+                  }
+                });
+                sw.style.backgroundColor = hex;
+                return sw;
+              })),
+              SEC.el('div', { className: 'cmd-setting-row' }, [SEC.el('span', { text: 'HUD Accent Glow' }), accentColorPicker])
+            ]),
+            SEC.el('div', { className: 'cmd-deck-card' }, [
+              SEC.el('div', { className: 'cmd-deck-sec-lbl', text: '03 // PERFORMANCE, LAYOUT & VISUAL FX' }),
+              SEC.el('div', { className: 'cmd-setting-row' }, [SEC.el('span', { text: 'Panel Opacity' }), opacityRange, opacityValLbl]),
+              SEC.el('div', { className: 'cmd-setting-row' }, [SEC.el('span', { text: 'Line Density' }), densitySel]),
+              SEC.el('div', { className: 'cmd-setting-row' }, [SEC.el('span', { text: 'Terminal Cursor' }), cursorSel]),
+              makeToggle('Eco Lightning Speed (Pause BG Canvas)', 'ecoMode'),
+              makeToggle('CRT Retro Scanline Overlay', 'crtOverlay'),
+              makeToggle('Terminal Keystroke & Alert Audio SFX', 'sfx'),
+              makeToggle('Auto-Scroll Terminal Buffer', 'autoScroll'),
+              makeToggle('Left Hardware & Launcher Rail', 'showLeftRail'),
+              makeToggle('Bottom Live Telemetry Dock', 'showBottomDock')
+            ])
+          ])
+        );
+
+        // 4. Real Mechanical Gaming Keyboard RGB Visual Lighting Customizer
+        const kbdSpeedLbl = SEC.el('strong', { text: `${Number(deckPrefs.kbdRgbSpeed).toFixed(1)}x` });
+        const kbdSpeedRange = SEC.el('input', {
+          type: 'range',
+          id: 'cmd-set-kbd-speed',
+          min: '0.4',
+          max: '2.5',
+          step: '0.1',
+          value: String(deckPrefs.kbdRgbSpeed),
+          onInput: (e) => {
+            deckPrefs.kbdRgbSpeed = Number(e.target.value);
+            kbdSpeedLbl.textContent = `${deckPrefs.kbdRgbSpeed.toFixed(1)}x`;
+            saveDeckPrefs();
+          }
+        });
+
+        const kbdBrightLbl = SEC.el('strong', { text: `${deckPrefs.kbdRgbBrightness}%` });
+        const kbdBrightRange = SEC.el('input', {
+          type: 'range',
+          id: 'cmd-set-kbd-bright',
+          min: '30',
+          max: '100',
+          step: '2',
+          value: String(deckPrefs.kbdRgbBrightness),
+          onInput: (e) => {
+            deckPrefs.kbdRgbBrightness = Number(e.target.value);
+            kbdBrightLbl.textContent = `${deckPrefs.kbdRgbBrightness}%`;
+            saveDeckPrefs();
+            applyDeckLayoutToDom();
+          }
+        });
+
+        const kbdColor1In = SEC.el('input', {
+          type: 'color',
+          id: 'cmd-set-kbd-c1',
+          value: deckPrefs.kbdRgbColor1,
+          onInput: (e) => {
+            deckPrefs.kbdRgbColor1 = e.target.value;
+            saveDeckPrefs();
+          }
+        });
+
+        const kbdColor2In = SEC.el('input', {
+          type: 'color',
+          id: 'cmd-set-kbd-c2',
+          value: deckPrefs.kbdRgbColor2,
+          onInput: (e) => {
+            deckPrefs.kbdRgbColor2 = e.target.value;
+            saveDeckPrefs();
+          }
+        });
+
+        const kbdStyleSel = SEC.el('select', {
+          id: 'cmd-set-kbd-style',
+          className: 'cmd-setting-select',
+          onChange: (e) => {
+            deckPrefs.kbdRgbStyle = e.target.value;
+            saveDeckPrefs();
+            applyDeckLayoutToDom();
+          }
+        }, [['aura', 'Mechanical Keycap Aura Rim'], ['full', 'Full Backlit Translucent Keys']].map(([k, l]) => {
+          const o = SEC.el('option', { value: k, text: l });
+          if (deckPrefs.kbdRgbStyle === k) o.selected = true;
+          return o;
+        }));
+
+        deckBodyEl.appendChild(
+          SEC.el('div', { className: 'cmd-deck-card' }, [
+            SEC.el('div', { className: 'cmd-deck-toolbar' }, [
+              SEC.el('span', { className: 'cmd-deck-sec-lbl', text: '04 // MECHANICAL GAMING RGB KEYBOARD LIGHTING ENGINE' }),
+              SEC.el('button', {
+                type: 'button',
+                id: 'cmd-set-preview-kbd-btn',
+                className: 'cmd-mini-btn cmd-mini-btn--ok',
+                text: kbdVisible ? '⌨ FOCUS RGB KEYBOARD' : '⌨ OPEN & PREVIEW RGB KEYBOARD',
+                onClick: () => toggleFloatingKeyboard(true)
+              })
+            ]),
+            SEC.el('div', { className: 'cmd-theme-grid' }, Object.entries(KBD_RGB_MODES).map(([modeId, modeLbl]) =>
+              SEC.el('button', {
+                type: 'button',
+                className: `cmd-theme-btn${deckPrefs.kbdRgbMode === modeId ? ' is-active' : ''}`,
+                text: modeLbl,
+                onClick: () => {
+                  deckPrefs.kbdRgbMode = modeId;
+                  saveDeckPrefs();
+                  applyDeckLayoutToDom();
+                  if (kbdVisible) startKbdRgbLoop();
+                  renderCompanionBody();
+                  playDeckSfx('tty-exec');
+                }
+              })
+            )),
+            SEC.el('div', { className: 'cmd-action-row' }, KBD_RGB_PRESETS.map((pr) =>
+              SEC.el('button', {
+                type: 'button',
+                className: 'cmd-mini-btn',
+                text: `✦ ${pr.name}`,
+                onClick: () => {
+                  deckPrefs.kbdRgbMode = pr.mode;
+                  deckPrefs.kbdRgbColor1 = pr.c1;
+                  deckPrefs.kbdRgbColor2 = pr.c2;
+                  saveDeckPrefs();
+                  applyDeckLayoutToDom();
+                  if (kbdVisible) startKbdRgbLoop();
+                  renderCompanionBody();
+                  playDeckSfx('tty-auth-ok');
+                }
+              })
+            )),
+            SEC.el('div', { className: 'cmd-settings-grid' }, [
+              SEC.el('div', { className: 'cmd-deck-card' }, [
+                SEC.el('div', { className: 'cmd-setting-row' }, [SEC.el('span', { text: 'Primary RGB Color' }), kbdColor1In]),
+                SEC.el('div', { className: 'cmd-setting-row' }, [SEC.el('span', { text: 'Secondary RGB Color' }), kbdColor2In]),
+                SEC.el('div', { className: 'cmd-setting-row' }, [SEC.el('span', { text: 'Keycap Lighting Style' }), kbdStyleSel])
+              ]),
+              SEC.el('div', { className: 'cmd-deck-card' }, [
+                SEC.el('div', { className: 'cmd-setting-row' }, [SEC.el('span', { text: 'RGB Wave Speed' }), kbdSpeedRange, kbdSpeedLbl]),
+                SEC.el('div', { className: 'cmd-setting-row' }, [SEC.el('span', { text: 'LED Brightness / Glow' }), kbdBrightRange, kbdBrightLbl]),
+                makeToggle('Reactive Keypress Shockwave Ripple', 'kbdRgbRipple')
+              ])
+            ])
+          ])
+        );
+        return;
+      }
+
+      // TAB 3: REAL MAIN COMPUTER DIRECTORY EXPLORER
+      if (activeDeckTab === 'files') {
+        const fsInfo = hostAuthState.fsData;
+        deckBodyEl.appendChild(
+          SEC.el('div', { className: 'cmd-deck-toolbar' }, [
+            SEC.el('span', { className: 'cmd-deck-sec-lbl', text: fsInfo ? `HOST DIRECTORY // ${fsInfo.dir}` : 'MAIN COMPUTER DIRECTORY EXPLORER' }),
+            SEC.el('div', { className: 'cmd-action-row' }, [
+              ...(fsInfo && fsInfo.parent ? [SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: '⬆ UP', onClick: () => fetchHostDirectory(fsInfo.parent) })] : []),
+              ...(hostAuthState.authenticated ? [
+                SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: '↻ REFRESH', onClick: () => fetchHostDirectory(hostAuthState.cwd) }),
+                SEC.el('button', { type: 'button', className: 'cmd-mini-btn cmd-mini-btn--ok', text: 'OPEN EXPLORER', onClick: () => launchHostApp('explorer') })
+              ] : [])
+            ])
+          ])
+        );
+
+        if (!hostAuthState.authenticated) {
+          deckBodyEl.appendChild(
+            SEC.el('div', { className: 'cmd-deck-card' }, [
+              SEC.el('div', { className: 'cmd-deck-empty', text: 'Main-computer filesystem explorer is locked for public visitors. Authenticate via AUTH HOST on localhost to browse real PC drives & directories.' })
+            ])
+          );
+          return;
+        }
+
+        if (fsInfo && Array.isArray(fsInfo.drives) && fsInfo.drives.length) {
+          deckBodyEl.appendChild(
+            SEC.el('div', { className: 'cmd-action-row' }, fsInfo.drives.map((drv) =>
+              SEC.el('button', {
+                type: 'button',
+                className: `cmd-mini-btn${fsInfo.dir.toUpperCase().startsWith(drv.toUpperCase()) ? ' is-active' : ''}`,
+                text: `💾 ${drv}`,
+                onClick: () => fetchHostDirectory(drv)
+              })
+            ))
+          );
+        }
+
+        if (!fsInfo) {
+          deckBodyEl.appendChild(SEC.el('div', { className: 'cmd-deck-empty', text: 'Loading host directory entries...' }));
+          return;
+        }
+
+        const listEl = SEC.el('div', { className: 'cmd-fs-list' });
+        fsInfo.entries.forEach((ent) => {
+          const sizeTxt = ent.isDir
+            ? '<DIR>'
+            : ent.size >= 1048576
+            ? `${(ent.size / 1048576).toFixed(1)} MB`
+            : ent.size >= 1024
+            ? `${(ent.size / 1024).toFixed(1)} KB`
+            : `${ent.size} B`;
+          listEl.appendChild(
+            SEC.el('button', {
+              type: 'button',
+              className: `cmd-fs-row${ent.isDir ? ' is-dir' : ''}`,
+              onClick: () => {
+                if (ent.isDir) {
+                  fetchHostDirectory(ent.fullPath);
+                } else {
+                  runHostShellCommand('powershell', `Get-Item -LiteralPath "${ent.fullPath.replace(/"/g, '')}" | Select-Object Name,Length,LastWriteTime,FullName | Format-List`);
+                }
+              }
+            }, [
+              SEC.el('span', { className: 'cmd-fs-name', text: `${ent.isDir ? '📁 ' : '📄 '}${ent.name}` }),
+              SEC.el('span', { className: 'cmd-fs-meta', text: `${sizeTxt}  •  ${ent.mtime || ''}` })
+            ])
+          );
+        });
+        deckBodyEl.appendChild(listEl);
+        return;
+      }
+
+      // TAB 4: FULL NETWORK / IP TELEMETRY
+      if (activeDeckTab === 'network') {
+        const net = global.FS_HOLO ? global.FS_HOLO.getNetworkState() : { viewerIp: '127.0.0.1', githubIp: '185.199.108.153' };
+        deckBodyEl.appendChild(SEC.el('div', { className: 'cmd-deck-sec-lbl', text: 'LIVE NETWORK & IP TELEMETRY MATRIX' }));
+        deckBodyEl.appendChild(
+          SEC.el('div', { className: 'cmd-deck-card' }, [
+            kv('CLIENT VIEWER IP', `${net.viewerIp} (${net.viewerDevice || 'WORKSTATION'})`),
+            kv('UPSTREAM DOMAIN', `FuturisticSoftwares.github.io -> ${net.githubIp}`),
+            kv('LOCAL SERVER', 'http://127.0.0.1:8765 (TLS-Ready / CSP Enforced)'),
+            kv('ONLINE STATUS', navigator.onLine ? 'ONLINE // LIVE TELEMETRY ACTIVE' : 'OFFLINE')
+          ])
+        );
+        const nics = hostAuthState.sysinfo?.networkInterfaces || [];
+        if (nics.length) {
+          deckBodyEl.appendChild(SEC.el('div', { className: 'cmd-deck-sec-lbl', text: `HOST WORKSTATION NETWORK INTERFACES (${nics.length})` }));
+          const nicCard = SEC.el('div', { className: 'cmd-deck-card' });
+          nics.forEach((n) => nicCard.appendChild(kv(`${n.name}${n.internal ? ' (LO)' : ''}`, `${n.address} / ${n.netmask} • MAC ${n.mac}`)));
+          deckBodyEl.appendChild(nicCard);
+        }
+        return;
+      }
+
+      // TAB 5: ALL 322 LIVE 3D SATELLITES
+      if (activeDeckTab === 'satellites') {
+        const liveSats = Array.isArray(cachedSatFeed) ? cachedSatFeed : [];
+        const fallbackSats = global.FS_HOLO && global.FS_HOLO.getSatellites ? global.FS_HOLO.getSatellites() : [];
+        deckBodyEl.appendChild(
+          SEC.el('div', { className: 'cmd-deck-toolbar' }, [
+            SEC.el('span', { className: 'cmd-deck-sec-lbl', text: `LIVE 3D ORBITAL SATELLITES (${liveSats.length || fallbackSats.length} TRACKED)` }),
+            SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: '↻ SYNC', onClick: fetchSatellitesForDeck })
+          ])
+        );
+        const list = SEC.el('div', { className: 'cmd-data-list' });
+        if (liveSats.length) {
+          liveSats.slice(0, 80).forEach((s) => {
+            list.appendChild(
+              SEC.el('div', { className: 'cmd-data-row' }, [
+                SEC.el('strong', { text: `${s.name} [NORAD ${s.norad}]` }),
+                SEC.el('span', { text: `${String(s.cat || 'ORB').toUpperCase()} • ${s.agency || 'Space'} • INC ${Number(s.inc || 0).toFixed(1)}° • MM ${Number(s.mm || 0).toFixed(2)} rev/d` })
+              ])
+            );
+          });
+        } else if (fallbackSats.length) {
+          fallbackSats.forEach((s) => list.appendChild(SEC.el('div', { className: 'cmd-data-row' }, [SEC.el('strong', { text: s })])));
+        } else {
+          list.appendChild(SEC.el('div', { className: 'cmd-deck-empty', text: 'Syncing live CelesTrak orbital telemetry...' }));
+        }
+        deckBodyEl.appendChild(list);
+        return;
+      }
+
+      // TAB 6: REAL-TIME GLOBAL CYBER THREATS (ALL 109+ LIVE ATTACKS)
+      if (activeDeckTab === 'threats') {
+        const atks = Array.isArray(cachedThreatFeed?.liveAttacks) ? cachedThreatFeed.liveAttacks : [];
+        deckBodyEl.appendChild(
+          SEC.el('div', { className: 'cmd-deck-toolbar' }, [
+            SEC.el('span', { className: 'cmd-deck-sec-lbl', text: `REAL-TIME LIVE CYBER ATTACKS (${atks.length} ACTIVE IOCs)` }),
+            SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: '↻ SYNC', onClick: fetchThreatsForDeck })
+          ])
+        );
+        const list = SEC.el('div', { className: 'cmd-data-list' });
+        if (atks.length) {
+          atks.slice(0, 60).forEach((a) => {
+            const portsTxt = Array.isArray(a.srcPorts) && a.srcPorts.length ? ` • PORTS: ${a.srcPorts.slice(0, 5).join(',')}` : '';
+            const cveTxt = Array.isArray(a.srcVulns) && a.srcVulns.length ? ` • CVEs: ${a.srcVulns.slice(0, 2).join(',')}` : '';
+            list.appendChild(
+              SEC.el('div', { className: 'cmd-data-row cmd-data-row--danger' }, [
+                SEC.el('strong', { text: `[${String(a.attackType || 'ATK').toUpperCase()}] ${a.srcIp} (${a.srcCountry}) -> ${a.dstName}` }),
+                SEC.el('span', { text: `ISP: ${a.srcIsp} • OS/STACK: ${a.srcOsServer || 'Passive'}${portsTxt}${cveTxt}` }),
+                SEC.el('span', { text: `VECTOR: ${a.vector} [${a.mitreId || 'LIVE'}] • TARGET: ${a.dstWebsite}` })
+              ])
+            );
+          });
+        } else {
+          list.appendChild(SEC.el('div', { className: 'cmd-deck-empty', text: 'Syncing live SANS DShield, Blocklist.de, Feodo C2, PhishStats & Ransomware.live...' }));
+        }
+        deckBodyEl.appendChild(list);
+        return;
+      }
+
+      // TAB 7: LIVE URL SECURITY SCAN & ZERO-LEAK AUDIT
+      if (activeDeckTab === 'scan') {
+        const checks = SEC.runDiagnostics();
+        if (lastScanResult) {
+          const sHost = lastScanResult.hostname || lastScanResult.host || lastScanResult.target || '';
+          const sIp = lastScanResult.network?.primaryIp || lastScanResult.ip || 'N/A';
+          const sStatus = lastScanResult.httpStatus ?? lastScanResult.statusCode ?? 'N/A';
+          const sSrv = lastScanResult.headers?.server || lastScanResult.fingerprint?.webServer || lastScanResult.server || 'Undisclosed';
+          const sIsp = lastScanResult.network?.isp || lastScanResult.isp || 'N/A';
+          const sLoc = lastScanResult.network?.realLocationLabel || [lastScanResult.network?.city, lastScanResult.network?.country].filter(Boolean).join(', ') || lastScanResult.location || 'N/A';
+          deckBodyEl.appendChild(SEC.el('div', { className: 'cmd-deck-sec-lbl', text: `PASSIVE URL SECURITY SCAN // ${sHost}` }));
+          if (lastScanResult.loading) {
+            deckBodyEl.appendChild(SEC.el('div', { className: 'cmd-deck-empty', text: `Scanning ${lastScanResult.target} (DNS, TLS, HTTP headers, misconfigurations)...` }));
+          } else if (lastScanResult.error) {
+            deckBodyEl.appendChild(SEC.el('div', { className: 'cmd-deck-empty', text: lastScanResult.error }));
+          } else {
+            deckBodyEl.appendChild(
+              SEC.el('div', { className: 'cmd-deck-card' }, [
+                kv('TARGET / IP', `${sHost} (${sIp})`),
+                kv('SECURITY GRADE', `${lastScanResult.grade || 'N/A'} (Score ${lastScanResult.score ?? 'N/A'}/100)`),
+                kv('HTTP / SERVER', `${sStatus} • ${sSrv}`),
+                kv('ISP / LOCATION', `${sIsp} • ${sLoc}`),
+                kv('TLS ISSUER', lastScanResult.tls?.issuerOrg || 'N/A')
+              ])
+            );
+          }
+        }
+        deckBodyEl.appendChild(SEC.el('div', { className: 'cmd-deck-sec-lbl', text: `BROWSER ZERO-LEAK SECURITY MATRIX (${checks.length} CHECKS)` }));
+        const auditCard = SEC.el('div', { className: 'cmd-deck-card' });
+        checks.forEach((c) => auditCard.appendChild(kv(`[${c.status}] ${c.name}`, c.detail)));
+        deckBodyEl.appendChild(auditCard);
+      }
+    }
+
+    function playBootBanner() {
+      if (bootPlayed) return;
+      bootPlayed = true;
+      playHudSfx('tty-boot');
+      streamLines([
+        ['FuturisticSoftwares :: FS-OS // TERMINAL REV 3.0 initialized.', 'ok'],
+        ['Operator: Team White Hat', 'sys'],
+        ['> Terminal Access..', 'access'],
+        ['Type "help" or select a quick directive below.', 'dim']
+      ], 95);
+    }
+
+    function getActiveProjects() {
+      if (Array.isArray(CMS.niches)) return CMS.niches;
+      return global.FS_PROJECTS || [];
+    }
+
+    const VIRTUAL_FILES = {
+      'README.md': [
+        '# FUTURISTICSOFTWARES // FS-OS AGENTIC CYBERDECK REV 3.0',
+        'Operator : Team White Hat | Founder & Owner : Cabin Castle (PinoyUnknown)',
+        'Security : Zero-Trust Localhost Bridge, Strict CSP, AES-256-GCM Guard',
+        'Modules  : Dual-Pane Telemetry Deck, Host PowerShell/CMD Bridge, Real Directory Explorer'
+      ],
+      'manifest.txt': [
+        'KERNEL   : FS-OS 6.8.12-whitehat-x86_64 #1 SMP PREEMPT_DYNAMIC',
+        'BRIDGE   : Localhost-Only Admin Vault Session + CSRF Protected Host Exec',
+        'FEEDS    : SANS DShield, Feodo C2, PhishStats, Ransomware.live, HIBP, CISA KEV, CelesTrak'
+      ],
+      'security.conf': [
+        'CSP_SCRIPT_SRC = \'self\'',
+        'HOST_DECK_SCOPE = LOOPBACK_127_ONLY + ADMIN_VAULT_2FA',
+        'ZERO_LEAK_AUDIT = ENFORCED'
+      ],
+      'status.log': [
+        '[OK] holo-engine.js      — 3D Earth + 322 live CelesTrak satellites online',
+        '[OK] world-ops.js        — God\'s Eye OSINT + JPL J2000 Solar System active',
+        '[OK] hud-shell.js        — Dual-Pane Agentic Cyberdeck Terminal ready'
+      ]
+    };
+
+    inputEl.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowUp') {
+        if (cmdHistory.length) {
+          e.preventDefault();
+          historyIdx = Math.max(0, historyIdx === -1 ? cmdHistory.length - 1 : historyIdx - 1);
+          inputEl.value = cmdHistory[historyIdx];
+        }
+        return;
+      }
+      if (e.key === 'ArrowDown') {
+        if (cmdHistory.length && historyIdx !== -1) {
+          e.preventDefault();
+          if (historyIdx < cmdHistory.length - 1) {
+            historyIdx += 1;
+            inputEl.value = cmdHistory[historyIdx];
+          } else {
+            historyIdx = -1;
+            inputEl.value = '';
+          }
+        }
+        return;
+      }
+      if (e.key === 'Tab' && terminalUnlocked) {
+        e.preventDefault();
+        const cur = inputEl.value.trim().toLowerCase();
+        if (!cur) return;
+        const match = UNLOCKED_AUTOCOMPLETE.find((c) => c.startsWith(cur));
+        if (match) {
+          inputEl.value = match;
+          playHudSfx('tty-key');
+        }
+        return;
+      }
+      if (e.key.length === 1 || e.key === 'Backspace') {
+        playHudSfx('tty-key');
+      }
+    });
+
+    async function executeCommand(rawCmd) {
+      const cleaned = SEC.sanitizeText(rawCmd, 280);
+      if (!cleaned) return;
+
+      const normalized = cleaned.toLowerCase().replace(/\s+/g, ' ').trim();
+
+      // Hidden Secret Admin Terminal & WORLD Clearance Gate (SHA-256 verified, masked, never logged or exposed!)
+      if (normalized === 'login' || normalized.startsWith('login ')) {
+        printLine(`${promptPrefixEl.textContent} ********`, 'user');
+        const verified = await verifyTerminalDirective(normalized);
+        if (!verified) {
+          playHudSfx('tty-deny');
+          printLine('[PAM DENIED] Invalid operator credentials. Terminal Deck & WORLD OSINT remain locked.', 'warn');
+          return;
+        }
+        if (terminalUnlocked) {
+          playHudSfx('tty-exec');
+          setCompanionOpen(true);
+          printLine('[TTY0] Admin Cyberdeck & WORLD OSINT session is already active.', 'ok');
+          return;
+        }
+        playHudSfx('tty-auth-ok');
+        terminalUnlocked = true;
+        setTerminalAuthorized(true);
+        syncTerminalLockUi();
+        streamLines([
+          ['[PAM] Verifying operator cyberdeck token ............. [ OK ]', 'sys'],
+          ['[WORLD] God\'s Eye 3D Earth & Cyber OSINT Clearance ... [ UNLOCKED ]', 'ok'],
+          ['[HUD] Spawning Full-Screen 5-Panel Cyberdeck OS ...... [ OK ]', 'sys'],
+          ['[SYS] Probing localhost Admin Vault & PowerShell 7 ... [ OK ]', 'sys'],
+          ['[TTY] Welcome, Team White Hat — Cyberdeck OS & WORLD Unlocked.', 'ok']
+        ], 50, () => {
+          introPlayedThisPage = true;
+          playCyberdeckIntro(() => {
+            setCompanionOpen(true, 'shell');
+            runDeckUpdate(true);
+          }, true);
+        });
+        return;
+      }
+
+      cmdHistory.push(cleaned);
+      if (cmdHistory.length > 50) cmdHistory.shift();
+      historyIdx = -1;
+
+      printLine(`${promptPrefixEl.textContent} ${cleaned}`, 'user');
+
+      const parts = normalized.split(' ');
+      const cmd = parts[0];
+      const arg = parts[1] || '';
+      const restArgs = cleaned.slice(cmd.length).trim();
+
+      if (cmd === 'clear' || cmd === 'cls') {
+        playHudSfx('tty-exec');
+        outputEl.textContent = '';
+        printLine(terminalUnlocked ? 'TTY0 buffer cleared. Companion Deck remains active.' : 'Console buffer cleared. Type "help" for directives.', 'dim');
+        return;
+      }
+
+      if (cmd === 'exit') {
+        playHudSfx('close');
+        closeOverlay(overlay);
+        return;
+      }
+
+      if (cmd === 'status') {
+        playHudSfx('tty-exec');
+        const fps = global.FS_HOLO ? global.FS_HOLO.getFps() : 60;
+        const aes = global.FS_SOURCE_GUARD && global.FS_SOURCE_GUARD.isAesVerified() ? 'AES-256-GCM VERIFIED' : 'AES-256-GCM READY';
+        printLine(`TERMINAL : FS-OS // TERMINAL REV 3.0 (${terminalUnlocked ? 'AGENTIC CYBERDECK ACTIVE' : 'RESTRICTED MODE'})`, 'ok');
+        printLine(`VIEWPORT : ${global.innerWidth}x${global.innerHeight} @ ${fps} FPS`, 'sys');
+        printLine(`CRYPTO   : ${aes} // STRICT CSP ENFORCED`, 'ok');
+        if (terminalUnlocked) {
+          printLine(`HOST PC  : ${hostAuthState.authenticated ? `AUTHENTICATED (${hostAuthState.sysinfo?.hostname || 'LOCALHOST'})` : 'LOCKED (Run "auth" or log into /fs-command-vault)'}`, hostAuthState.authenticated ? 'ok' : 'warn');
+          setCompanionOpen(true, 'sysmon');
+        }
+        return;
+      }
+
+      if (cmd === 'help' && !terminalUnlocked) {
+        playHudSfx('tty-exec');
+        printLine('PUBLIC TERMINAL DIRECTIVES (RESTRICTED TTY0):', 'ok');
+        printLine('  help    — Display available public commands', 'sys');
+        printLine('  status  — Show FS-OS terminal & security status', 'sys');
+        printLine('  clear   — Clear console output buffer', 'sys');
+        printLine('  exit    — Close FS-OS Command Deck drawer', 'sys');
+        printLine('[TTY0 LOCKED] Full Agentic Cyberdeck & Host controls require operator access.', 'warn');
+        return;
+      }
+
+      if (!terminalUnlocked) {
+        playHudSfx('tty-deny');
+        printLine(`[ACCESS RESTRICTED] Command "${cmd}" requires elevated terminal access.`, 'warn');
+        printLine('Type "help" to view public directives or authenticate your operator session.', 'dim');
+        return;
+      }
+
+      // --- DIRECT HOST SHELL MODE & FULL DEVELOPER CLI ROUTER (python, pip, node, npm, npx, git, gh, winget, etc.) ---
+      const DEV_CLI_CMDS = new Set([
+        'python', 'python3', 'py', 'pip', 'pip3', 'node', 'npm', 'npx', 'yarn', 'pnpm',
+        'git', 'gh', 'winget', 'choco', 'dotnet', 'java', 'javac', 'cargo', 'rustc',
+        'go', 'docker', 'wsl', 'curl', 'ssh', 'scp', 'tar', 'where', 'composer', 'php'
+      ]);
+      if (DEV_CLI_CMDS.has(cmd)) {
+        runHostShellCommand('powershell', cleaned);
+        return;
+      }
+      if ((activeShellMode === 'powershell' || activeShellMode === 'cmd') && !['fs-os', 'logout', 'deck', 'auth', 'help', 'update', 'settings', 'config', 'programs', 'apps', 'vdisplay', 'vscreen', 'desktop', 'keyboard', 'kbd', 'dock-kbd', 'reset-layout', 'intro', 'reboot', 'world'].includes(cmd)) {
+        runHostShellCommand(activeShellMode, cleaned);
+        return;
+      }
+
+      // --- SMART AGENTIC NATURAL-LANGUAGE INTENT & UNIVERSAL PROGRAM ROUTER ---
+      if (cmd === 'agent' || /^(open|launch|start|show|check|list|run)\s+/.test(normalized)) {
+        const phrase = cmd === 'agent' ? restArgs.toLowerCase() : normalized;
+        if (/^(open|launch|start)\s+(google\s*browser|chrome|google|browser)(\s+https?:\/\/\S+)?/.test(phrase)) {
+          const urlMatch = cleaned.match(/https?:\/\/\S+/i);
+          printLine('[FS-AGENT] Intent: Launch Desktop Web Browser -> Dispatching Host Launcher...', 'access');
+          launchHostApp('chrome', urlMatch ? urlMatch[0] : 'https://www.google.com');
+          return;
+        }
+        if (/^(launch|start)\s+(powershell|pwsh|cmd)\s+window$/.test(phrase)) {
+          const targetShell = phrase.includes('cmd') ? 'cmd' : 'powershell';
+          printLine(`[FS-AGENT] Intent: Spawn Native ${targetShell.toUpperCase()} Desktop Window...`, 'access');
+          launchHostApp(targetShell);
+          return;
+        }
+        if (/^(open|run|start|launch)\s+(powershell|pwsh)\b(.*)$/.test(phrase)) {
+          const sub = cleaned.replace(/^(agent\s+)?(open|run|start|launch)\s+(powershell|pwsh)\s*/i, '').trim();
+          printLine('[FS-AGENT] Intent: Activating Authentic Windows PowerShell Console Stage...', 'access');
+          enterPowerShellConsole(sub);
+          return;
+        }
+        if (/^(open|run|start|launch)\s+cmd\b(.*)$/.test(phrase)) {
+          const sub = cleaned.replace(/^(agent\s+)?(open|run|start|launch)\s+cmd\s*/i, '').trim();
+          printLine('[FS-AGENT] Intent: Activating Real Windows CMD Console Stage...', 'access');
+          enterCmdConsole(sub);
+          return;
+        }
+        if (/update|upgrade|refresh/.test(phrase)) {
+          runDeckUpdate(false);
+          return;
+        }
+        if (/setting|config|theme|font/.test(phrase)) {
+          printLine('[FS-AGENT] Intent: Opening Cyberdeck Configuration Studio...', 'access');
+          setCompanionOpen(true, 'settings');
+          return;
+        }
+        if (/program|apps|application|software/.test(phrase) && !/^(open|launch|start|run)\s+/.test(phrase)) {
+          printLine('[FS-AGENT] Intent: Loading Host Computer Programs Catalog...', 'access');
+          setCompanionOpen(true, 'programs');
+          if (hostAuthState.authenticated && !hostAuthState.programsData) fetchHostPrograms();
+          return;
+        }
+        if (/files|folder|directory/.test(phrase) && !/^(open|launch|start)\s+(explorer|files|folder)$/.test(phrase)) {
+          printLine('[FS-AGENT] Intent: Mount Real Host Directory Explorer in Center Stage...', 'access');
+          fetchHostDirectory('');
+          return;
+        }
+        if (/cpu|ram|memory|hardware|system|sysmon/.test(phrase)) {
+          printLine('[FS-AGENT] Intent: Open Real-Time Host Hardware Monitor in Center Stage...', 'access');
+          fetchHostSysinfo(true);
+          setCompanionOpen(true, 'sysmon');
+          return;
+        }
+        if (/ip\s*address|network|ifconfig/.test(phrase)) {
+          printLine('[FS-AGENT] Intent: Open Full Network & IP Telemetry Matrix...', 'access');
+          setCompanionOpen(true, 'network');
+          return;
+        }
+        if (/satellite/.test(phrase)) {
+          printLine('[FS-AGENT] Intent: Open Live 322 3D Satellites Telemetry Table...', 'access');
+          setCompanionOpen(true, 'satellites');
+          fetchSatellitesForDeck();
+          return;
+        }
+        if (/threat|attack|cyber/.test(phrase)) {
+          printLine('[FS-AGENT] Intent: Open Real-Time Global Cyber Attacks Matrix...', 'access');
+          setCompanionOpen(true, 'threats');
+          fetchThreatsForDeck();
+          return;
+        }
+        // Universal Localhost Program Launcher: `open <any program>`, `run <any program>`, `start <any program>`, `launch <any program>`
+        if (/^(open|launch|start|run)\s+/.test(phrase)) {
+          const targetProg = cleaned.replace(/^(agent\s+)?(open|launch|start|run)\s+/i, '').trim();
+          if (targetProg) {
+            printLine(`[FS-AGENT] Universal Host Launcher -> "${targetProg}"...`, 'access');
+            launchHostApp(targetProg);
+            return;
+          }
+        }
+      }
+
+      playDeckSfx('tty-exec');
+
+      const routes = {
+        home: 'index.html',
+        landing: 'index.html',
+        gallery: 'gallery.html',
+        projects: 'gallery.html',
+        crafts: 'gallery.html',
+        store: 'store.html',
+        about: 'about.html',
+        security: 'security.html',
+        contact: 'about.html#contact-sector',
+        privacy: 'privacy-policy.html',
+        terms: 'terms.html'
+      };
+
+      if (cmd === 'help') {
+        printLine(`TERMINAL DECK // FS-OS // CYBERDECK v${deckManifest.version || '11.0.0'} DIRECTIVES:`, 'ok');
+        printLine('  [SYSTEM / CFG] update | vdisplay [full|hide] | keyboard / kbd | dock-kbd | reset-layout | intro | settings', 'ok');
+        printLine('  [DEV / SHELL]  python [args] | pip [args] | node [args] | npm [args] | git [args] | gh [args] | powershell | cmd', 'ok');
+        printLine('  [PC PROGRAMS]  programs | apps | open <any-app> | run <any-app> | launch <any-app>', 'sys');
+        printLine('  [FILES / SYS]  files / dir / ls | cd <path> | neofetch / sysmon | ps | top | dmesg', 'sys');
+        printLine('  [TELEMETRY]    ip | ifconfig | netstat | ping | satellites | threats | scan <domain> | audit', 'sys');
+        printLine('  [PLATFORM]     world | incidents | archive | stats | defense | goto <page> | logout', 'sys');
+      } else if (cmd === 'vdisplay' || cmd === 'vscreen' || cmd === 'desktop') {
+        if (arg === 'hide' || arg === 'off' || arg === 'close') {
+          toggleVirtualDisplay(false);
+          printLine('[VIRTUAL DISPLAY] Virtual Screen Display hidden.', 'ok');
+        } else if (arg === 'full' || arg === 'fullscreen') {
+          toggleVirtualDisplay(true, true, true);
+          printLine('[VIRTUAL DISPLAY] Booting CyberDeckOS in FULL SCREEN MODE (13.5s boot sequence)...', 'ok');
+        } else {
+          toggleVirtualDisplay(true, false, true);
+          printLine('[VIRTUAL DISPLAY] Booting CyberDeckOS Virtual Screen Display (13.5s boot sequence)...', 'ok');
+        }
+      } else if (cmd === 'update' || cmd === 'fs-update' || cmd === 'upgrade') {
+        if (['git', 'github', 'npm', 'all', 'full', 'backup'].includes(arg)) {
+          const modeMap = arg === 'github' ? 'git' : arg === 'full' ? 'all' : arg;
+          const targetArg = parts[2] || 'all';
+          runDeckRepoUpdate(modeMap, targetArg);
+        } else {
+          runDeckUpdate(false);
+        }
+      } else if (cmd === 'backup') {
+        runDeckRepoUpdate('backup', arg || 'all');
+      } else if (cmd === 'keyboard' || cmd === 'kbd') {
+        toggleFloatingKeyboard();
+        printLine(`[TOUCH KEYBOARD] Touch-Screen Keyboard ${kbdVisible ? (deckLayout.kbdDocked ? 'DOCKED' : 'FLOATING') : 'HIDDEN'}.`, 'ok');
+      } else if (cmd === 'dock-kbd' || cmd === 'undock-kbd') {
+        toggleKeyboardDock();
+        printLine(`[TOUCH KEYBOARD] Keyboard switched to ${deckLayout.kbdDocked ? 'DOCKED AUTO-FIT' : 'UNDOCKED FLOATING'} mode.`, 'ok');
+      } else if (cmd === 'reset-layout' || cmd === 'layout') {
+        resetDeckLayout();
+      } else if (cmd === 'intro' || cmd === 'reboot') {
+        playCyberdeckIntro(null, true);
+        printLine('[KERNEL] Replaying Futuristic Softwares Cinematic Matrix & 3D Earth Splash...', 'access');
+      } else if (cmd === 'settings' || cmd === 'config') {
+        setCompanionOpen(true, 'settings');
+        printLine('[CONFIG] Cyberdeck Configuration Studio opened in Center Stage.', 'ok');
+      } else if (cmd === 'theme') {
+        const key = arg.toLowerCase();
+        if (!key || !DECK_THEMES[key]) {
+          printLine(`Available Cyberdeck Themes: ${Object.keys(DECK_THEMES).join(', ')}`, 'sys');
+          printLine('Usage: theme matrix-green  (or open "settings")', 'dim');
+        } else {
+          const t = DECK_THEMES[key];
+          deckPrefs.theme = key;
+          deckPrefs.accentColor = t.accent;
+          deckPrefs.fontColor = t.fg;
+          saveDeckPrefs();
+          applyDeckPrefsToDom();
+          renderBottomDockCards();
+          if (activeDeckTab === 'settings') renderCompanionBody();
+          printLine(`[THEME] Applied Cyberdeck theme: ${t.name}.`, 'ok');
+        }
+      } else if (cmd === 'fontsize') {
+        const sz = Number(arg);
+        if (!Number.isFinite(sz) || sz < 10 || sz > 18) {
+          printLine('Usage: fontsize <10..18>  (e.g. fontsize 14)', 'warn');
+        } else {
+          deckPrefs.fontSize = Math.round(sz);
+          saveDeckPrefs();
+          applyDeckPrefsToDom();
+          renderBottomDockCards();
+          if (activeDeckTab === 'settings') renderCompanionBody();
+          printLine(`[FONT] Terminal font size set to ${deckPrefs.fontSize}px.`, 'ok');
+        }
+      } else if (cmd === 'programs' || cmd === 'apps') {
+        setCompanionOpen(true, 'programs');
+        if (hostAuthState.authenticated) {
+          fetchHostPrograms().then((d) => {
+            if (d) printLine(`[PROGRAMS] Indexed ${d.total} real PC applications & Windows tools in Center Stage.`, 'ok');
+          });
+        } else {
+          printLine('[PROGRAMS] Program Launcher opened in Center Stage (AUTH HOST to scan all Windows Start Menu apps).', 'sys');
+        }
+      } else if (cmd === 'fs-os') {
+        activeShellMode = 'fs-os';
+        syncTerminalLockUi();
+        printLine('[SHELL MODE] Returned to FS-OS Agentic console.', 'ok');
+      } else if (cmd === 'deck') {
+        setCompanionOpen(!companionVisible);
+        printLine(`[HUD DECK] Full-Screen Cyberdeck OS ${companionVisible ? 'ACTIVATED' : 'MINIMIZED'}.`, 'ok');
+      } else if (cmd === 'auth') {
+        if (hostAuthState.authenticated) {
+          printLine(`[HOST BRIDGE] Already cryptographically verified on ${hostAuthState.sysinfo?.hostname || 'localhost'}.`, 'ok');
+          setCompanionOpen(true, 'sysmon');
+        } else {
+          hostAuthState.showAuthBox = true;
+          setCompanionOpen(true, 'sysmon');
+          printLine('[HOST AUTH] Enter your Admin Vault credentials in the masked form to unlock real Host PC PowerShell & Program Launcher.', 'access');
+        }
+      } else if (cmd === 'powershell' || cmd === 'pwsh') {
+        enterPowerShellConsole(restArgs);
+      } else if (cmd === 'cmd') {
+        enterCmdConsole(restArgs);
+      } else if (cmd === 'files' || cmd === 'dir') {
+        if (hostAuthState.authenticated) {
+          fetchHostDirectory(restArgs || '');
+        } else {
+          setCompanionOpen(true, 'files');
+          printLine('README.md   manifest.txt   security.conf   status.log  (Authenticate Host Bridge for real PC folders)', 'sys');
+        }
+      } else if (cmd === 'cd') {
+        if (hostAuthState.authenticated) {
+          fetchHostDirectory(restArgs || '');
+        } else {
+          printLine('[HOST BRIDGE REQUIRED] Run "auth" on localhost to navigate real main-computer directories.', 'warn');
+        }
+      } else if (cmd === 'logout') {
+        terminalUnlocked = false;
+        setTerminalAuthorized(false);
+        activeShellMode = 'fs-os';
+        setCompanionOpen(false);
+        syncTerminalLockUi();
+        if (global.FS_WORLD && typeof global.FS_WORLD.close === 'function') global.FS_WORLD.close();
+        printLine('[PAM] Admin Cyberdeck & WORLD OSINT session closed. Returned to restricted guest shell.', 'warn');
+      } else if (cmd === 'neofetch' || cmd === 'sysmon') {
+        setCompanionOpen(true, 'sysmon');
+        if (hostAuthState.authenticated) fetchHostSysinfo(true);
+        const fps = global.FS_HOLO ? global.FS_HOLO.getFps() : 60;
+        const sats = global.FS_HOLO && global.FS_HOLO.getSatellites ? global.FS_HOLO.getSatellites().length : 0;
+        streamLines([
+          ['   ███████╗███████╗      root@fs-os', 'ok'],
+          ['   ██╔════╝██╔════╝      -----------------------------', 'ok'],
+          ['   █████╗  ███████╗      OS       : FS-OS Agentic Cyberdeck Rev 3.0', 'sys'],
+          ['   ██╔══╝  ╚════██║      Operator : Team White Hat', 'sys'],
+          [`   ██║     ███████║      Display  : ${global.innerWidth}x${global.innerHeight} @ ${fps} FPS`, 'sys'],
+          [`   ╚═╝     ╚══════╝      Orbital  : ${sats} Live 3D Satellites`, 'ok'],
+          ['                         Deck     : Full Hardware Telemetry Opened in Companion HUD ->', 'access']
+        ], 24);
+      } else if (cmd === 'uname') {
+        const si = hostAuthState.sysinfo;
+        printLine(si ? `${si.osType} ${si.hostname} ${si.osRelease} ${si.arch}` : 'Linux fs-os 6.8.12-whitehat #1 SMP x86_64 FuturisticSoftwares', 'ok');
+      } else if (cmd === 'whoami') {
+        printLine(hostAuthState.sysinfo ? `${hostAuthState.sysinfo.hostname}\\${hostAuthState.sysinfo.username} (Operator: Team White Hat)` : 'root (Operator: Team White Hat // Owner: Cabin Castle (PinoyUnknown))', 'ok');
+      } else if (cmd === 'id') {
+        printLine('uid=0(root) gid=0(whitehat) groups=0(whitehat),27(osint),44(orbital),108(secops)', 'ok');
+      } else if (cmd === 'pwd') {
+        printLine(hostAuthState.cwd || '/home/whitehat/futuristicsoftwares', 'sys');
+      } else if (cmd === 'ls') {
+        if (hostAuthState.authenticated) {
+          fetchHostDirectory(arg && !arg.startsWith('-') ? restArgs : '');
+        } else if (arg === '-la' || arg === '-l' || arg === '-a') {
+          printLine('total 32', 'dim');
+          printLine('-rw-r--r-- 1 root whitehat  512 README.md', 'ok');
+          printLine('-rw-r--r-- 1 root whitehat  428 manifest.txt', 'sys');
+          printLine('-r-------- 1 root whitehat  264 security.conf', 'warn');
+          printLine('-rw-r--r-- 1 root whitehat  688 status.log', 'sys');
+          setCompanionOpen(true, 'files');
+        } else {
+          printLine('README.md   manifest.txt   security.conf   status.log', 'ok');
+          setCompanionOpen(true, 'files');
+        }
+      } else if (cmd === 'cat') {
+        const fname = Object.keys(VIRTUAL_FILES).find((f) => f.toLowerCase() === arg);
+        if (!fname) {
+          if (hostAuthState.authenticated && restArgs) {
+            runHostShellCommand('powershell', `Get-Content -LiteralPath "${restArgs.replace(/"/g, '')}" -TotalCount 80`);
+          } else {
+            printLine(`cat: ${arg || '<missing operand>'}: No such file. Try: ls`, 'warn');
+          }
+        } else {
+          VIRTUAL_FILES[fname].forEach((ln) => printLine(ln, 'sys'));
+        }
+      } else if (cmd === 'ps' || cmd === 'top') {
+        if (hostAuthState.authenticated) {
+          runHostShellCommand('powershell', 'Get-Process | Sort-Object CPU -Descending | Select-Object -First 15 Name,Id,CPU,WS | Format-Table -AutoSize');
+        } else {
+          setCompanionOpen(true, 'sysmon');
+          printLine('  PID USER      STAT  CPU%  COMMAND', 'ok');
+          printLine('    1 root      Ss     0.4  /sbin/fs-os-init --csp=strict', 'sys');
+          printLine('  104 whitehat  Rl     4.8  /usr/bin/holo-engine --3d-earth', 'sys');
+          printLine('  218 whitehat  Sl     3.2  /usr/bin/world-ops --osint --solar-j2000', 'sys');
+        }
+      } else if (cmd === 'dmesg') {
+        setCompanionOpen(true, 'sysmon');
+        streamLines([
+          ['[    0.000000] FS-OS kernel 6.8.12-whitehat initialized (Strict CSP mode)', 'dim'],
+          ['[    0.214108] crypto: AES-256-GCM WebCrypto hardware acceleration ready', 'ok'],
+          ['[    0.582004] orbital0: CelesTrak 3D LEO/MEO/GEO + JPL J2000 online', 'sys'],
+          ['[    0.941220] bridge0: Zero-Trust Localhost Cyberdeck Guard armed', 'ok']
+        ], 35);
+      } else if (cmd === 'ifconfig' || cmd === 'ip' || cmd === 'ping' || cmd === 'netstat') {
+        setCompanionOpen(true, 'network');
+        if (hostAuthState.authenticated) fetchHostSysinfo(false).then(() => renderCompanionBody());
+        const net = global.FS_HOLO ? global.FS_HOLO.getNetworkState() : { viewerIp: '127.0.0.1', githubIp: '185.199.108.153' };
+        printLine(`VIEWER IP : ${net.viewerIp} (${net.viewerDevice || 'WORKSTATION'})`, 'ok');
+        printLine(`UPSTREAM  : FuturisticSoftwares.github.io -> ${net.githubIp} (TLS 1.3)`, 'sys');
+        printLine('[COMPANION DECK] Full Network / NIC & IP Matrix opened on left stage.', 'access');
+      } else if (cmd === 'satellites') {
+        setCompanionOpen(true, 'satellites');
+        fetchSatellitesForDeck();
+        const sats = global.FS_HOLO && global.FS_HOLO.getSatellites ? global.FS_HOLO.getSatellites() : [];
+        printLine(`TRACKED 3D ORBITAL SATELLITES (${cachedSatFeed?.length || sats.length}) — Full interactive table opened in Companion HUD Deck.`, 'ok');
+        sats.slice(0, 6).forEach((s) => printLine(`  [ORBIT ACTIVE] ${s}`, 'sys'));
+      } else if (cmd === 'threats') {
+        setCompanionOpen(true, 'threats');
+        fetchThreatsForDeck();
+        const vecs = global.FS_HOLO && global.FS_HOLO.getAttackVectors ? global.FS_HOLO.getAttackVectors() : [];
+        printLine(`ACTIVE GLOBAL CYBER THREATS (${cachedThreatFeed?.liveAttacks?.length || vecs.length}) — Full Attacker/Target telemetry opened in Companion HUD Deck.`, 'warn');
+        vecs.slice(0, 6).forEach((v) => printLine(`  [RED ARC] ${v}`, 'warn'));
+      } else if (cmd === 'scan') {
+        if (!restArgs) printLine('Usage: scan <domain-or-url>  (e.g. scan github.com)', 'warn');
+        else runDeckUrlScan(restArgs);
+      } else if (cmd === 'audit' || cmd === 'security') {
+        setCompanionOpen(true, 'scan');
+        const checks = SEC.runDiagnostics();
+        printLine(`SECURITY AUDIT COMPLETE (${checks.length} CHECKS) — Matrix rendered in Companion Deck.`, 'ok');
+        checks.forEach((c) => printLine(`  [${c.status}] ${c.name}`, c.level === 'ok' ? 'ok' : 'warn'));
+      } else if (cmd === 'date') {
+        printLine(`${new Date().toUTCString()} // ISO ${new Date().toISOString()}`, 'ok');
+      } else if (cmd === 'uptime') {
+        const sec = hostAuthState.sysinfo ? hostAuthState.sysinfo.uptimeSec : Math.floor(performance.now() / 1000);
+        printLine(`up ${Math.floor(sec / 3600)}h ${Math.floor((sec % 3600) / 60)}m ${sec % 60}s // operator: Team White Hat`, 'ok');
+      } else if (cmd === 'free') {
+        setCompanionOpen(true, 'sysmon');
+        const si = hostAuthState.sysinfo;
+        printLine(si ? `HOST RAM: ${si.memUsedGb} GB used / ${si.memTotalGb} GB total (${si.memUsedPct}%)` : `Browser Sandbox • Hardware Threads: ${navigator.hardwareConcurrency || 'N/A'}`, 'sys');
+      } else if (cmd === 'df') {
+        if (hostAuthState.authenticated) runHostShellCommand('powershell', 'Get-PSDrive -PSProvider FileSystem | Select-Object Name,@{N="UsedGB";E={[math]::Round($_.Used/1GB,1)}},@{N="FreeGB";E={[math]::Round($_.Free/1GB,1)}} | Format-Table -AutoSize');
+        else printLine('/dev/fs-os0  512M  48M  464M  9%  /  (Authenticate Host Bridge for real disk volumes)', 'sys');
+      } else if (cmd === 'env') {
+        printLine(`USER=${hostAuthState.sysinfo?.username || 'root'}  OPERATOR=Team White Hat  THEME=${uiState.theme}  BRIDGE=${hostAuthState.authenticated ? 'LIVE' : 'LOCKED'}`, 'sys');
+      } else if (cmd === 'history') {
+        cmdHistory.slice(-15).forEach((h, i) => printLine(`  ${String(i + 1).padStart(2, ' ')}  ${h}`, 'dim'));
+      } else if (cmd === 'echo') {
+        printLine(restArgs || '', 'sys');
+      } else if (cmd === 'base64') {
+        if (!restArgs) printLine('Usage: base64 <text>', 'warn');
+        else {
+          try { printLine(btoa(unescape(encodeURIComponent(restArgs))), 'ok'); }
+          catch (_e) { printLine('Unable to Base64 encode input.', 'warn'); }
+        }
+      } else if (cmd === 'sha256') {
+        if (!restArgs) printLine('Usage: sha256 <text-to-hash>', 'warn');
+        else if (global.crypto && global.crypto.subtle) {
+          global.crypto.subtle.digest('SHA-256', new TextEncoder().encode(restArgs)).then((buf) => {
+            const hex = Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+            printLine(`SHA-256: ${hex}`, 'ok');
+          });
+        }
+      } else if (cmd === 'world') {
+        closeOverlay(overlay);
+        if (global.FS_WORLD) global.FS_WORLD.open();
+      } else if (cmd === 'incidents') {
+        closeOverlay(overlay);
+        if (global.FS_WORLD) {
+          global.FS_WORLD.open();
+          setTimeout(() => { const b = document.getElementById('world-incidents-btn'); if (b) b.click(); }, 320);
+        }
+      } else if (cmd === 'archive') {
+        closeOverlay(overlay);
+        if (global.FS_WORLD) {
+          global.FS_WORLD.open();
+          setTimeout(() => { const b = document.getElementById('world-archive-btn'); if (b) b.click(); }, 320);
+        }
+      } else if (cmd === 'stats') {
+        closeOverlay(overlay);
+        if (global.FS_TELEMETRY) global.FS_TELEMETRY.toggleStatsDrawer(true);
+      } else if (cmd === 'defense') {
+        closeOverlay(overlay);
+        if (global.FS_TELEMETRY) global.FS_TELEMETRY.toggleDefenseDrawer(true);
+      } else if (cmd === 'biodata') {
+        const bio = (CMS && CMS.bioData) || { fullName: 'Cabin Castle (PinoyUnknown)', alias: 'White Hat Developer', unit: 'Team White Hat', role: 'Full-Stack Web, Software & Mobile Architect' };
+        printLine(`BIO SUBJECT: ${bio.fullName} (${bio.alias}) • ${bio.unit}`, 'ok');
+        printLine(`ROLE:        ${bio.role}`, 'sys');
+      } else if (cmd === 'device') {
+        setCompanionOpen(true, 'sysmon');
+        printLine(`SCREEN: ${global.innerWidth}x${global.innerHeight} (DPR ${global.devicePixelRatio || 1}) • CORES: ${navigator.hardwareConcurrency || 'N/A'}`, 'ok');
+      } else if (cmd === 'projects' || cmd === 'templates' || cmd === 'graphics' || cmd === 'mobile' || cmd === 'softwares') {
+        const allItems = getActiveProjects();
+        const items = cmd === 'projects' ? allItems : allItems.filter((p) => cmd === 'softwares' ? (p.category === 'softwares' || p.category === 'desktop') : p.category === cmd);
+        printLine(`MATCHING ${cmd.toUpperCase()} (${items.length}):`, 'ok');
+        items.forEach((p) => printLine(`  ${p.code} :: ${p.title} [${p.status}]`, 'sys'));
+      } else if (cmd === 'store') {
+        const stores = (global.FS_STORE && global.FS_STORE.storefronts) || [];
+        printLine(`VERIFIED STOREFRONTS (${stores.length}):`, 'ok');
+        stores.forEach((s) => printLine(`  ${s.badge} :: ${s.name}`, 'sys'));
+      } else if (cmd === 'goto' && routes[arg]) {
+        printLine(`Routing to sector [${arg.toUpperCase()}]...`, 'ok');
+        setTimeout(() => { global.location.href = routes[arg]; }, 220);
+      } else if (routes[cmd]) {
+        printLine(`Routing to sector [${cmd.toUpperCase()}]...`, 'ok');
+        setTimeout(() => { global.location.href = routes[cmd]; }, 220);
+      } else {
+        playHudSfx('tty-deny');
+        printLine(`fs-sh: ${cmd}: command not found. Type "help", "powershell <cmd>", "open google browser", or "agent <task>".`, 'warn');
+      }
+    }
+
+    const form = SEC.el('form', {
+      className: 'cmd-form cmd-form--linux',
+      onSubmit: (e) => {
+        e.preventDefault();
+        executeCommand(inputEl.value);
+        inputEl.value = '';
+      }
+    }, [
+      promptPrefixEl,
+      inputEl,
+      SEC.el('span', { className: 'cmd-cursor-blink', 'aria-hidden': 'true' }),
+      SEC.el('button', { type: 'submit', className: 'cmd-run-btn', text: '↵' })
+    ]);
+
+    const mainArrangeWrap = buildPanelArrangeControls('main', true);
+    const mainTitleBar = SEC.el('div', { className: 'hud-window__titlebar hud-window__titlebar--linux cmd-panel-drag-handle' }, [
+      SEC.el('div', { className: 'hud-window__titlegroup' }, [
+        diodeEl,
+        SEC.el('span', { id: 'cmd-win-title', text: 'FS-OS // INTERACTIVE COMMAND DECK' }),
+        authBadgeEl
+      ]),
+      SEC.el('div', { className: 'cmd-head-actions' }, [
+        mainArrangeWrap,
+        deckToggleBtn,
+        SEC.el('button', {
+          type: 'button',
+          className: 'hud-window__close',
+          text: 'ESC',
+          onClick: () => closeOverlay(overlay)
+        })
+      ])
+    ]);
+
+    const mainWin = SEC.el('div', {
+      id: 'hud-cmd-main-win',
+      className: 'hud-window hud-window--cmd-drawer',
+      role: 'dialog',
+      'aria-modal': 'true',
+      'aria-labelledby': 'cmd-win-title'
+    }, [
+      mainTitleBar,
+      SEC.el('div', { className: 'hud-window__body hud-window__body--linux' }, [
+        shellModeBar,
+        outputEl,
+        form,
+        chipsWrap
+      ])
+    ]);
+
+    // --- Pre-Access Cinematic Text-Flashing + Realistic Rotating 3D Earth Map + Vertical Matrix Falling White-Words Splash (13.5s) ---
+    let bootIntroTimer = 0;
+    let bootProgressTimer = 0;
+    let bootLogTimers = [];
+    let bootRafId = 0;
+    let splashEarthImg = null;
+    let splashCloudImg = null;
+    let splashSpecImg = null;
+    const MATRIX_WHITE_WORDS = [
+      'Futuristic Softwares',
+      'Team White Hat Dev',
+      'White Hat Dev',
+      'PinoyUnknown',
+      '127.0.0.1'
+    ];
+
+    function ensureSplashEarthTextures() {
+      if (!splashEarthImg) {
+        splashEarthImg = new Image();
+        splashEarthImg.src = 'assets/img/earth-realistic.jpg';
+      }
+      if (!splashCloudImg) {
+        splashCloudImg = new Image();
+        splashCloudImg.src = 'assets/img/earth-clouds.png';
+      }
+      if (!splashSpecImg) {
+        splashSpecImg = new Image();
+        splashSpecImg.src = 'assets/img/earth-specular.jpg';
+      }
+    }
+
+    function stopBootSplashResources() {
+      if (bootIntroTimer) { clearTimeout(bootIntroTimer); bootIntroTimer = 0; }
+      if (bootProgressTimer) { clearInterval(bootProgressTimer); bootProgressTimer = 0; }
+      bootLogTimers.forEach((tId) => clearTimeout(tId));
+      bootLogTimers = [];
+      if (bootRafId) { global.cancelAnimationFrame(bootRafId); bootRafId = 0; }
+      if (global.FS_HOLO && typeof global.FS_HOLO.setSplashMode === 'function') {
+        global.FS_HOLO.setSplashMode(false);
+      }
+      const existing = document.getElementById('hud-cmd-boot-intro');
+      if (existing) existing.remove();
+    }
+
+    function playCyberdeckIntro(onDone, forcePlay) {
+      if (!forcePlay && deckPrefs.ecoMode) {
+        if (typeof onDone === 'function') onDone();
+        return;
+      }
+      stopBootSplashResources();
+      ensureSplashEarthTextures();
+      if (global.FS_HOLO && typeof global.FS_HOLO.setSplashMode === 'function') {
+        global.FS_HOLO.setSplashMode(true);
+      }
+      playDeckSfx('tty-boot');
+
+      const bootCanvas = SEC.el('canvas', {
+        id: 'cmd-boot-canvas',
+        className: 'cmd-boot-canvas',
+        'aria-hidden': 'true'
+      });
+      const pctLabel = SEC.el('span', { text: '0% // 13.5s' });
+      const progFill = SEC.el('div', { className: 'cmd-boot-progress-fill' });
+      const logBox = SEC.el('div', { className: 'cmd-boot-log' });
+      const enterBtn = SEC.el('button', {
+        type: 'button',
+        id: 'cmd-boot-enter-btn',
+        className: 'cmd-mini-btn cmd-mini-btn--ok',
+        text: 'ENTER CYBERDECK ⟫',
+        onClick: () => finishIntro()
+      });
+
+      const verTag = deckManifest.version || '11.0.0';
+      const introEl = SEC.el('div', {
+        id: 'hud-cmd-boot-intro',
+        className: 'cmd-boot-intro',
+        role: 'dialog',
+        'aria-label': 'Futuristic Softwares Terminal Deck Initialization Splash'
+      }, [
+        bootCanvas,
+        SEC.el('div', { className: 'cmd-boot-scanlines', 'aria-hidden': 'true' }),
+        SEC.el('div', { className: 'cmd-boot-hero' }, [
+          SEC.el('div', { className: 'cmd-boot-hero__top' }, [
+            SEC.el('div', { className: 'cmd-boot-badge', text: `◈ FS-OS // CYBERDECK v${verTag} // MATRIX 3D EARTH BOOT` }),
+            SEC.el('div', { className: 'cmd-boot-flash-main', text: 'FUTURISTIC SOFTWARES' }),
+            SEC.el('div', { className: 'cmd-boot-sub', text: 'TERMINALDEC // FS-OS // CYBERDECK UI' }),
+            SEC.el('div', { className: 'cmd-boot-links' }, [
+              SEC.el('a', {
+                className: 'cmd-boot-link',
+                href: 'https://github.com/FuturisticSoftwares',
+                target: '_blank',
+                rel: 'noopener noreferrer',
+                text: 'https://github.com/FuturisticSoftwares'
+              }),
+              SEC.el('a', {
+                className: 'cmd-boot-link',
+                href: 'https://www.instagram.com/pinoyunknown',
+                target: '_blank',
+                rel: 'noopener noreferrer',
+                text: 'https://www.instagram.com/pinoyunknown'
+              })
+            ])
+          ]),
+          SEC.el('div', { className: 'cmd-boot-hero__bottom' }, [
+            SEC.el('div', { className: 'cmd-boot-progress-wrap' }, [
+              SEC.el('div', { className: 'cmd-boot-progress-meta' }, [
+                SEC.el('span', { text: 'INITIALIZING MODULAR HUD PANELS, VIRTUAL DISPLAY & 3D EARTH' }),
+                pctLabel
+              ]),
+              SEC.el('div', { className: 'cmd-boot-progress-track' }, [progFill])
+            ]),
+            logBox,
+            SEC.el('div', { className: 'cmd-boot-actions' }, [enterBtn])
+          ])
+        ])
+      ]);
+      overlay.appendChild(introEl);
+
+      // Animated Full-Screen Sci-Fi Canvas: Photorealistic Rotating 3D Earth Map + Vertical Matrix Falling Rain + Vertical Bright WHITE Randomized Words!
+      const ctx = bootCanvas.getContext('2d');
+      let cw = Math.max(640, global.innerWidth);
+      let ch = Math.max(400, global.innerHeight);
+      bootCanvas.width = cw;
+      bootCanvas.height = ch;
+
+      const matrixGlyphs = '01アイウエオカキクケコサシスセソタチツテトナニヌネノABCDEF789#$%@*';
+      const colSpacing = 22;
+      const colCount = Math.max(28, Math.floor(cw / colSpacing));
+      const rainCols = Array.from({ length: colCount }, (_, i) => ({
+        x: i * colSpacing + 8,
+        y: Math.random() * (ch + 320) - 240,
+        speed: 4.4 + Math.random() * 6.4,
+        len: 14 + Math.floor(Math.random() * 14),
+        tint: i % 3 === 0 ? '56, 236, 255' : '46, 242, 164'
+      }));
+
+      // High-Speed Dedicated VERTICAL Bright WHITE Randomized Word Falling Columns (Top-to-Bottom Matrix Rain!)
+      const whiteColCount = Math.max(16, Math.min(26, Math.floor(cw / 64)));
+      const verticalWordCols = Array.from({ length: whiteColCount }, (_, idx) => {
+        const laneX = ((idx + 0.5) / whiteColCount) * cw;
+        const pick = MATRIX_WHITE_WORDS[idx % MATRIX_WHITE_WORDS.length];
+        return {
+          x: Math.max(14, Math.min(cw - 18, Math.round(laneX))),
+          y: Math.random() * (ch + 380) - 180,
+          speed: 3.8 + Math.random() * 4.6,
+          word: pick,
+          step: 17
+        };
+      });
+
+      const stars = Array.from({ length: 120 }, () => ({
+        x: Math.random() * cw,
+        y: Math.random() * ch,
+        r: 0.7 + Math.random() * 1.5,
+        a: 0.35 + Math.random() * 0.65
+      }));
+
+      let earthRot = 0;
+      let lastSplashTs = 0;
+      const drawSplashFrame = (ts) => {
+        if (!introEl.isConnected) { bootRafId = 0; return; }
+        bootRafId = global.requestAnimationFrame(drawSplashFrame);
+        if (ts - lastSplashTs < 16) return; // Full silky 60 FPS high-speed Matrix & Live 3D Earth!
+        lastSplashTs = ts;
+        earthRot += 0.0042;
+
+        if (bootCanvas.width !== global.innerWidth || bootCanvas.height !== global.innerHeight) {
+          cw = Math.max(640, global.innerWidth);
+          ch = Math.max(400, global.innerHeight);
+          bootCanvas.width = cw;
+          bootCanvas.height = ch;
+        }
+
+        // 1. Deep Space Backdrop
+        const bgGrad = ctx.createRadialGradient(cw * 0.5, ch * 0.5, 40, cw * 0.5, ch * 0.5, Math.max(cw, ch) * 0.76);
+        bgGrad.addColorStop(0, '#041225');
+        bgGrad.addColorStop(0.55, '#020813');
+        bgGrad.addColorStop(1, '#010308');
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, cw, ch);
+
+        // 2. High-Speed Vertical Matrix Falling Text Rain (Background Emerald & Cyan Columns)
+        ctx.font = '600 13px "JetBrains Mono", Consolas, monospace';
+        ctx.textAlign = 'center';
+        for (let i = 0; i < rainCols.length; i += 1) {
+          const c = rainCols[i];
+          c.y += c.speed * 2.15;
+          if (c.y - c.len * 15 > ch) {
+            c.y = -Math.random() * 120;
+            c.speed = 4.4 + Math.random() * 6.4;
+          }
+          for (let j = 0; j < c.len; j += 1) {
+            const gy = c.y - j * 15;
+            if (gy < -15 || gy > ch + 15) continue;
+            const alpha = j === 0 ? 0.92 : Math.max(0.06, (1 - j / c.len) * 0.46);
+            ctx.fillStyle = j === 0 ? 'rgba(215, 255, 240, 0.94)' : `rgba(${c.tint}, ${alpha.toFixed(2)})`;
+            const chIdx = (Math.floor(ts * 0.045) + i * 7 + j * 13) % matrixGlyphs.length;
+            ctx.fillText(matrixGlyphs[chIdx], c.x, gy);
+          }
+        }
+
+        // 3. LIVE MAIN-WEBSITE REAL 3D SATELLITE EARTH + REAL NETWORK TOPOLOGY + 322 SATELLITES + REAL-TIME ANIMATED RED-LINE CYBER ATTACKS!
+        const liveHoloCanvas = document.getElementById('holo-bg-canvas');
+        if (liveHoloCanvas && liveHoloCanvas.width > 0 && liveHoloCanvas.height > 0) {
+          ctx.drawImage(liveHoloCanvas, 0, 0, cw, ch);
+        } else {
+          // Fallback only if holo-bg-canvas is absent on a standalone page
+          const cx = cw * 0.5;
+          const cy = ch * 0.5;
+          const earthR = Math.min(cw, ch) * 0.4;
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(cx, cy, earthR, 0, Math.PI * 2);
+          ctx.clip();
+          ctx.fillStyle = '#08274a';
+          ctx.fillRect(cx - earthR, cy - earthR, earthR * 2, earthR * 2);
+          if (splashEarthImg && splashEarthImg.complete && splashEarthImg.naturalWidth > 0) {
+            const mapW = earthR * 4.0;
+            const mapH = earthR * 2.02;
+            const scrollX = ((earthRot * earthR * 1.45) % mapW);
+            ctx.drawImage(splashEarthImg, cx - earthR - scrollX, cy - earthR, mapW, mapH);
+            ctx.drawImage(splashEarthImg, cx - earthR - scrollX + mapW, cy - earthR, mapW, mapH);
+          }
+          ctx.restore();
+        }
+
+        // 4. HIGH-SPEED VERTICAL MATRIX FALLING WHITE WORDS ("Futuristic Softwares", "Team White Hat Dev", "White Hat Dev", "PinoyUnknown", "127.0.0.1")
+        ctx.save();
+        ctx.font = '700 14px "JetBrains Mono", Consolas, monospace';
+        ctx.textAlign = 'center';
+        ctx.shadowColor = 'rgba(255, 255, 255, 0.96)';
+        ctx.shadowBlur = 9;
+        for (let i = 0; i < verticalWordCols.length; i += 1) {
+          const wc = verticalWordCols[i];
+          const wLen = wc.word.length;
+          wc.y += wc.speed * 2.25;
+          if (wc.y - wLen * wc.step > ch + 24) {
+            wc.y = -24 - Math.random() * 140;
+            wc.word = MATRIX_WHITE_WORDS[Math.floor(Math.random() * MATRIX_WHITE_WORDS.length)];
+            wc.speed = 3.8 + Math.random() * 4.6;
+          }
+          for (let ci = 0; ci < wLen; ci += 1) {
+            const chChar = wc.word[ci];
+            if (chChar === ' ') continue;
+            const charY = wc.y - (wLen - 1 - ci) * wc.step;
+            if (charY < -20 || charY > ch + 20) continue;
+            const isLead = ci === wLen - 1;
+            const fade = isLead ? 1 : (0.58 + (ci / Math.max(1, wLen - 1)) * 0.4);
+            ctx.fillStyle = `rgba(255, 255, 255, ${fade.toFixed(2)})`;
+            ctx.fillText(chChar, wc.x, charY);
+          }
+        }
+        ctx.restore();
+        ctx.textAlign = 'left';
+      };
+      bootRafId = global.requestAnimationFrame(drawSplashFrame);
+
+      const bootLogs = [
+        '[OK] MATRIX VERTICAL STREAM ONLINE // NODE 127.0.0.1 // TEAM WHITE HAT DEV',
+        '[OK] RENDERING PHOTOREALISTIC ROTATING 3D EARTH & 322 LIVE ORBITAL SATELLITES',
+        '[OK] LINKING HOST UTF-8 POWERSHELL $PROFILE & MODULAR DRAG/RESIZE HUD GRID',
+        '[OK] ARMING MECHANICAL GAMING RGB KEYBOARD LIGHTING MATRIX ENGINE',
+        '[OK] MOUNTING OPTIONAL FULL-SCREEN VIRTUAL SCREEN DISPLAY DESKTOP',
+        '[OK] CLEARANCE VERIFIED — ENTERING TERMINAL DECK // FS-OS // CYBERDECK UI'
+      ];
+      bootLogs.forEach((ln, idx) => {
+        const tId = setTimeout(() => {
+          if (introEl.isConnected) {
+            logBox.appendChild(SEC.el('div', { text: ln }));
+            while (logBox.children.length > 4) logBox.removeChild(logBox.firstChild);
+            playDeckSfx('tty-key');
+          }
+        }, idx * 2050);
+        bootLogTimers.push(tId);
+      });
+
+      const totalMs = 13500;
+      const startTs = performance.now();
+      bootProgressTimer = setInterval(() => {
+        if (!introEl.isConnected) return;
+        const elapsed = performance.now() - startTs;
+        const pct = Math.min(100, Math.round((elapsed / totalMs) * 100));
+        const remSec = Math.max(0, (totalMs - elapsed) / 1000).toFixed(1);
+        progFill.style.width = `${pct}%`;
+        pctLabel.textContent = `${pct}% // ${remSec}s`;
+      }, 60);
+
+      let finished = false;
+      function finishIntro() {
+        if (finished) return;
+        finished = true;
+        if (bootIntroTimer) { clearTimeout(bootIntroTimer); bootIntroTimer = 0; }
+        if (bootProgressTimer) { clearInterval(bootProgressTimer); bootProgressTimer = 0; }
+        bootLogTimers.forEach((tId) => clearTimeout(tId));
+        bootLogTimers = [];
+        progFill.style.width = '100%';
+        pctLabel.textContent = '100% // READY';
+        introEl.classList.add('is-leaving');
+        setTimeout(() => {
+          stopBootSplashResources();
+        }, 380);
+        if (typeof onDone === 'function') onDone();
+      }
+      bootIntroTimer = setTimeout(finishIntro, totalMs);
+    }
+
+    // --- Toggleable Draggable Floating Touch-Screen Sci-Fi Keyboard (eDEX-Style Reactive!) ---
+    let kbdVisible = false;
+    let kbdShift = false;
+    let kbdCaps = false;
+    let lastFocusedInput = inputEl;
+    const kbdTargetLbl = SEC.el('span', { text: 'TARGET: MAIN TERMINAL' });
+    const kbdRowsWrap = SEC.el('div', { className: 'cmd-kbd-rows' });
+    const kbdKeyEls = new Map();
+
+    inputEl.addEventListener('focus', () => {
+      lastFocusedInput = inputEl;
+      syncKbdTargetLabel();
+    });
+
+    function syncKbdTargetLabel() {
+      const target = getKbdTargetInput();
+      const psLabel = hostAuthState.pwshState?.shellLabel || 'POWERSHELL';
+      kbdTargetLbl.textContent = target && target.id === 'cmd-pwsh-direct-input'
+        ? `TARGET: ${consoleSubMode === 'cmd' ? 'WINDOWS CMD' : psLabel.toUpperCase()}`
+        : 'TARGET: MAIN TERMINAL';
+    }
+
+    function getKbdTargetInput() {
+      if (lastFocusedInput && lastFocusedInput.isConnected && !lastFocusedInput.disabled) {
+        return lastFocusedInput;
+      }
+      const psIn = document.getElementById('cmd-pwsh-direct-input');
+      if (activeDeckTab === 'shell' && psIn && psIn.isConnected) return psIn;
+      return inputEl;
+    }
+
+    const KBD_SHIFT_MAP = {
+      '`': '~', '1': '!', '2': '@', '3': '#', '4': '$', '5': '%', '6': '^', '7': '&', '8': '*', '9': '(', '0': ')',
+      '-': '_', '=': '+', '[': '{', ']': '}', '\\': '|', ';': ':', '\'': '"', ',': '<', '.': '>', '/': '?'
+    };
+
+    function pressVirtualKey(code) {
+      playDeckSfx('tty-key');
+      const target = getKbdTargetInput();
+      if (!target) return;
+      target.focus();
+
+      if (code === 'ESC') { toggleFloatingKeyboard(false); return; }
+      if (code === 'SHIFT') { kbdShift = !kbdShift; renderFloatingKeyboardRows(); return; }
+      if (code === 'CAPS') { kbdCaps = !kbdCaps; renderFloatingKeyboardRows(); return; }
+      if (code === 'PWSH') { enterPowerShellConsole(''); return; }
+      if (code === 'UPDATE') { runDeckUpdate(false); return; }
+      if (code === 'FILES') { fetchHostDirectory(''); return; }
+      if (code === 'CLEAR') { executeCommand('clear'); return; }
+      if (code === 'CTRL+C') { target.value = ''; return; }
+      if (code === 'TAB') {
+        const cur = target.value.trim().toLowerCase();
+        const m = UNLOCKED_AUTOCOMPLETE.find((c) => c.startsWith(cur));
+        if (m) target.value = m;
+        return;
+      }
+      if (code === 'UP' || code === 'DOWN') {
+        if (target === inputEl && cmdHistory.length) {
+          if (code === 'UP') historyIdx = Math.max(0, historyIdx === -1 ? cmdHistory.length - 1 : historyIdx - 1);
+          else historyIdx = historyIdx < cmdHistory.length - 1 ? historyIdx + 1 : -1;
+          target.value = historyIdx === -1 ? '' : cmdHistory[historyIdx];
+        }
+        return;
+      }
+      if (code === 'LEFT' || code === 'RIGHT' || code === 'HOME' || code === 'END') {
+        const curPos = target.selectionStart ?? target.value.length;
+        const nextPos = code === 'HOME' ? 0 : code === 'END' ? target.value.length : Math.max(0, Math.min(target.value.length, curPos + (code === 'LEFT' ? -1 : 1)));
+        target.setSelectionRange(nextPos, nextPos);
+        return;
+      }
+      if (code === 'ENTER') {
+        const val = target.value;
+        target.value = '';
+        if (target.id === 'cmd-pwsh-direct-input') {
+          runHostShellCommand(consoleSubMode === 'cmd' ? 'cmd' : 'powershell', val);
+        } else {
+          executeCommand(val);
+        }
+        return;
+      }
+
+      const start = target.selectionStart ?? target.value.length;
+      const end = target.selectionEnd ?? target.value.length;
+      if (code === 'BKSP') {
+        if (start !== end) {
+          target.value = target.value.slice(0, start) + target.value.slice(end);
+          target.setSelectionRange(start, start);
+        } else if (start > 0) {
+          target.value = target.value.slice(0, start - 1) + target.value.slice(start);
+          target.setSelectionRange(start - 1, start - 1);
+        }
+        return;
+      }
+
+      let ch = code === 'SPACE' ? ' ' : code;
+      if (/^[a-z]$/.test(ch)) {
+        ch = (kbdShift !== kbdCaps) ? ch.toUpperCase() : ch;
+      } else if (kbdShift && KBD_SHIFT_MAP[ch]) {
+        ch = KBD_SHIFT_MAP[ch];
+      }
+      target.value = target.value.slice(0, start) + ch + target.value.slice(end);
+      target.setSelectionRange(start + ch.length, start + ch.length);
+      if (kbdShift) {
+        kbdShift = false;
+        renderFloatingKeyboardRows();
+      }
+    }
+
+    const kbdKeyMatrix = [];
+    const activeKbdRipples = [];
+    let kbdRgbRafId = 0;
+    let lastKbdRgbTs = 0;
+
+    function triggerKbdRipple(row, col, btn) {
+      if (btn) {
+        btn.classList.add('is-lit');
+        setTimeout(() => btn.classList.remove('is-lit'), 160);
+      }
+      if (deckPrefs.kbdRgbRipple || deckPrefs.kbdRgbMode === 'reactive-ripple') {
+        activeKbdRipples.push({ row, col, born: performance.now() });
+        if (activeKbdRipples.length > 10) activeKbdRipples.shift();
+      }
+    }
+
+    function stopKbdRgbLoop() {
+      if (kbdRgbRafId) {
+        global.cancelAnimationFrame(kbdRgbRafId);
+        kbdRgbRafId = 0;
+      }
+    }
+
+    function startKbdRgbLoop() {
+      if (!kbdVisible || !overlay || !overlay.classList.contains('is-open')) {
+        stopKbdRgbLoop();
+        return;
+      }
+      if (kbdRgbRafId) return;
+      const drawRgbFrame = (ts) => {
+        if (!kbdVisible || !overlay.classList.contains('is-open')) {
+          kbdRgbRafId = 0;
+          return;
+        }
+        kbdRgbRafId = global.requestAnimationFrame(drawRgbFrame);
+        if (document.hidden || (ts - lastKbdRgbTs) < 42) return; // Smooth ~24 FPS mechanical RGB matrix!
+        lastKbdRgbTs = ts;
+
+        const mode = deckPrefs.kbdRgbMode || 'rainbow-wave';
+        const speed = Number(deckPrefs.kbdRgbSpeed) || 1.2;
+        const bright = Math.max(0.3, Math.min(1, (Number(deckPrefs.kbdRgbBrightness) || 90) / 100));
+        const c1 = hexToRgbArray(deckPrefs.kbdRgbColor1 || '#38ecff');
+        const c2 = hexToRgbArray(deckPrefs.kbdRgbColor2 || '#2ef2a4');
+        const t = (ts * 0.001) * speed;
+
+        // Prune expired shockwave ripples (>780ms)
+        const now = performance.now();
+        while (activeKbdRipples.length && (now - activeKbdRipples[0].born) > 780) {
+          activeKbdRipples.shift();
+        }
+
+        const mixRgb = (a, b, f) => {
+          const k = Math.max(0, Math.min(1, f));
+          return [
+            Math.round(a[0] + (b[0] - a[0]) * k),
+            Math.round(a[1] + (b[1] - a[1]) * k),
+            Math.round(a[2] + (b[2] - a[2]) * k)
+          ];
+        };
+
+        for (let i = 0; i < kbdKeyMatrix.length; i += 1) {
+          const km = kbdKeyMatrix[i];
+          let rgb = c1;
+          let intensity = 0.35;
+
+          if (mode === 'off') {
+            rgb = c1;
+            intensity = 0.08;
+          } else if (mode === 'rainbow-wave') {
+            const hue = (km.col * 24 + km.row * 14 - t * 135) % 360;
+            rgb = hslToRgbArray(hue, 94, 58);
+            intensity = 0.44 + 0.14 * Math.sin(t * 2.8 + km.col * 0.45);
+          } else if (mode === 'breathing') {
+            const wave = 0.5 + 0.5 * Math.sin(t * 2.2);
+            rgb = mixRgb(c1, c2, 0.5 + 0.5 * Math.sin(t * 1.1 + km.col * 0.15));
+            intensity = 0.14 + wave * 0.58;
+          } else if (mode === 'matrix-rain') {
+            const dropY = ((t * 4.4 + km.col * 1.37) % 8.5) - 1.5;
+            const dist = dropY - km.row;
+            if (dist >= 0 && dist < 2.8) {
+              const tail = 1 - dist / 2.8;
+              rgb = dist < 0.65 ? [225, 255, 240] : mixRgb(c2, c1, tail * 0.4);
+              intensity = 0.25 + tail * 0.68;
+            } else {
+              rgb = c2;
+              intensity = 0.1;
+            }
+          } else if (mode === 'cyber-plasma') {
+            const p = Math.sin(km.col * 0.45 + t * 2.4) + Math.cos(km.row * 0.72 - t * 1.9) + Math.sin((km.col + km.row) * 0.35 + t * 1.4);
+            const norm = 0.5 + p / 6;
+            rgb = mixRgb(c1, c2, norm);
+            intensity = 0.22 + norm * 0.52;
+          } else if (mode === 'starlight') {
+            const spark = Math.pow(0.5 + 0.5 * Math.sin(t * 2.6 + km.phase), 5);
+            rgb = mixRgb(c1, c2, spark);
+            intensity = 0.12 + spark * 0.72;
+          } else if (mode === 'reactive-ripple') {
+            rgb = mixRgb(c1, c2, km.col / 14);
+            intensity = 0.16;
+          } else {
+            // static-rgb
+            rgb = mixRgb(c1, c2, km.col / 14);
+            intensity = 0.42;
+          }
+
+          // Superimpose real-time radial keypress shockwave ripples!
+          if (activeKbdRipples.length && mode !== 'off') {
+            for (let r = 0; r < activeKbdRipples.length; r += 1) {
+              const rip = activeKbdRipples[r];
+              const ageSec = (now - rip.born) / 1000;
+              const radius = ageSec * 16.5;
+              const dist = Math.hypot((km.row - rip.row) * 1.35, km.col - rip.col);
+              const band = Math.max(0, 1 - Math.abs(dist - radius) / 2.35);
+              if (band > 0.05) {
+                const fade = Math.max(0, 1 - ageSec / 0.78);
+                const boost = band * fade;
+                rgb = mixRgb(rgb, [255, 255, 255], boost * 0.72);
+                intensity = Math.min(0.95, intensity + boost * 0.78);
+              }
+            }
+          }
+
+          const alpha = Math.max(0.06, Math.min(0.85, intensity * bright));
+          const borderA = Math.max(0.24, Math.min(1, (0.35 + intensity * 0.65) * bright));
+          const glowPx = Math.round(4 + alpha * 18);
+          km.btn.style.setProperty('--key-rgb', `${rgb[0]}, ${rgb[1]}, ${rgb[2]}`);
+          km.btn.style.setProperty('--key-alpha', alpha.toFixed(2));
+          km.btn.style.setProperty('--key-border-a', borderA.toFixed(2));
+          km.btn.style.setProperty('--key-glow-px', `${glowPx}px`);
+        }
+      };
+      kbdRgbRafId = global.requestAnimationFrame(drawRgbFrame);
+    }
+
+    function renderFloatingKeyboardRows() {
+      kbdRowsWrap.textContent = '';
+      kbdKeyEls.clear();
+      kbdKeyMatrix.length = 0;
+      const rows = [
+        {
+          fn: true,
+          keys: [
+            ['ESC', 'ESC'], ['TAB', 'TAB'], ['UP', '↑'], ['DOWN', '↓'], ['LEFT', '←'], ['RIGHT', '→'],
+            ['HOME', 'HOME'], ['END', 'END'], ['CTRL+C', 'CTRL+C'], ['PWSH', 'PWSH'], ['UPDATE', 'UPDATE'], ['FILES', 'FILES'], ['CLEAR', 'CLEAR']
+          ]
+        },
+        { keys: [['`'], ['1'], ['2'], ['3'], ['4'], ['5'], ['6'], ['7'], ['8'], ['9'], ['0'], ['-'], ['='], ['BKSP', '⌫ BKSP', 'wide']] },
+        { keys: [['TAB', 'TAB', 'wide'], ['q'], ['w'], ['e'], ['r'], ['t'], ['y'], ['u'], ['i'], ['o'], ['p'], ['['], [']'], ['\\']] },
+        { keys: [['CAPS', 'CAPS', 'wide'], ['a'], ['s'], ['d'], ['f'], ['g'], ['h'], ['j'], ['k'], ['l'], [';'], ['\''], ['ENTER', '↵ ENTER', 'xwide']] },
+        { keys: [['SHIFT', '⇧ SHIFT', 'wide'], ['z'], ['x'], ['c'], ['v'], ['b'], ['n'], ['m'], [','], ['.'], ['/'], ['|'], ['SHIFT', 'SHIFT ⇧', 'wide']] },
+        { keys: [['~', '~'], ['-', '-'], ['SPACE', 'SPACE', 'space'], [':', ':'], ['\\', '\\'], ['/', '/']] }
+      ];
+
+      const frag = document.createDocumentFragment();
+      rows.forEach((r, rowIdx) => {
+        const rowEl = SEC.el('div', { className: 'cmd-kbd-row' });
+        r.keys.forEach((item, colIdx) => {
+          const code = item[0];
+          let lbl = item[1] || code;
+          if (!item[1]) {
+            if (/^[a-z]$/.test(code)) lbl = (kbdShift !== kbdCaps) ? code.toUpperCase() : code;
+            else if (kbdShift && KBD_SHIFT_MAP[code]) lbl = KBD_SHIFT_MAP[code];
+          }
+          const sizeCls = item[2] ? ` cmd-kbd-key--${item[2]}` : '';
+          const fnCls = r.fn ? ' cmd-kbd-key--fn' : '';
+          const okCls = code === 'ENTER' ? ' cmd-kbd-key--ok' : '';
+          const actCls = (code === 'SHIFT' && kbdShift) || (code === 'CAPS' && kbdCaps) ? ' cmd-kbd-key--active' : '';
+          const btn = SEC.el('button', {
+            type: 'button',
+            className: `cmd-kbd-key${fnCls}${sizeCls}${okCls}${actCls}`,
+            text: lbl,
+            onMouseDown: (ev) => { ev.preventDefault(); },
+            onClick: () => {
+              triggerKbdRipple(rowIdx, colIdx, btn);
+              pressVirtualKey(code);
+            }
+          });
+          const keyEntry = { btn, code: code.toLowerCase(), row: rowIdx, col: colIdx, phase: (rowIdx * 5.7 + colIdx * 3.1) % (Math.PI * 2) };
+          kbdKeyMatrix.push(keyEntry);
+          kbdKeyEls.set(code.toLowerCase(), keyEntry);
+          rowEl.appendChild(btn);
+        });
+        frag.appendChild(rowEl);
+      });
+      kbdRowsWrap.appendChild(frag);
+      if (kbdVisible) startKbdRgbLoop();
+    }
+
+    const kbdDockBtn = SEC.el('button', {
+      type: 'button',
+      id: 'cmd-kbd-dock-btn',
+      className: 'cmd-mini-btn cmd-mini-btn--ok',
+      text: deckLayout.kbdDocked ? '⬈ UNDOCK' : '⬋ DOCK',
+      title: 'Auto-Fit Dock Keyboard at Bottom or Detach into Free-Floating Magnetic Keyboard',
+      onClick: () => toggleKeyboardDock()
+    });
+
+    const kbdHeadEl = SEC.el('div', { className: 'cmd-kbd-head cmd-panel-drag-handle' }, [
+      SEC.el('div', { className: 'hud-window__titlegroup' }, [
+        SEC.el('span', { className: 'hud-diode hud-diode--emerald' }),
+        SEC.el('span', { text: '⌨ MECHANICAL RGB KEYBOARD (DRAG & MAGNETIC SNAP)' }),
+        kbdTargetLbl
+      ]),
+      SEC.el('div', { className: 'cmd-action-row' }, [
+        kbdDockBtn,
+        SEC.el('button', {
+          type: 'button',
+          className: 'cmd-mini-btn',
+          text: 'CENTER',
+          onClick: () => {
+            if (deckLayout.kbdDocked) toggleKeyboardDock();
+            delete deckLayout.pos.kbd;
+            saveDeckLayout();
+            floatingKbdEl.style.left = '50%';
+            floatingKbdEl.style.top = '';
+            floatingKbdEl.style.bottom = '0.65rem';
+            floatingKbdEl.style.width = '';
+            floatingKbdEl.style.height = '';
+            floatingKbdEl.style.transform = 'translateX(-50%)';
+          }
+        }),
+        SEC.el('button', {
+          type: 'button',
+          className: 'cmd-mini-btn cmd-mini-btn--amber',
+          text: 'HIDE ×',
+          onClick: () => toggleFloatingKeyboard(false)
+        })
+      ])
+    ]);
+
+    const floatingKbdEl = SEC.el('aside', {
+      id: 'hud-cmd-keyboard',
+      className: 'cmd-floating-kbd is-hidden',
+      'aria-label': 'Dockable, Resizable Mechanical Gaming RGB Cyberdeck Keyboard'
+    }, [kbdHeadEl, kbdRowsWrap]);
+
+    // Fixed-Alignment Auto-Dock Drop-Zone Target Preview + Magnetic Seam Alignment Guides
+    const dropZoneLblEl = SEC.el('span', { className: 'cmd-dropzone-preview__lbl', text: '⬋ SNAP & AUTO-FIT DOCK' });
+    const dropZoneEl = SEC.el('div', { className: 'cmd-dropzone-preview', 'aria-hidden': 'true' }, [dropZoneLblEl]);
+    const snapGuideV = SEC.el('div', { className: 'cmd-snap-guide cmd-snap-guide--v', 'aria-hidden': 'true' });
+    const snapGuideH = SEC.el('div', { className: 'cmd-snap-guide cmd-snap-guide--h', 'aria-hidden': 'true' });
+    let activeDropSlot = null;
+    const allManagedPanels = {
+      rail: leftRailEl,
+      center: companionWin,
+      main: mainWin,
+      bottom: bottomDockEl,
+      kbd: floatingKbdEl
+    };
+
+    function clearMagneticVisuals() {
+      snapGuideV.classList.remove('is-visible');
+      snapGuideH.classList.remove('is-visible');
+      dropZoneEl.classList.remove('is-visible');
+      Object.values(allManagedPanels).forEach((el) => {
+        if (!el) return;
+        el.classList.remove('is-drop-target', 'is-dragging-panel');
+      });
+      activeDropSlot = null;
+    }
+
+    function computeMagneticSnap(panelKey, candX, candY, w, h) {
+      const SNAP_PX = 20;
+      const SEAM = 6;
+      const topBound = vDisplayFull && panelKey === 'kbd'
+        ? 40
+        : (topBarEl && topBarEl.offsetHeight ? topBarEl.getBoundingClientRect().bottom + SEAM : 54);
+      const maxX = Math.max(SEAM, global.innerWidth - w - SEAM);
+      const maxY = Math.max(topBound, global.innerHeight - h - SEAM);
+      let bestX = Math.max(SEAM, Math.min(maxX, candX));
+      let bestDx = SNAP_PX + 1;
+      let guideX = null;
+      let bestY = Math.max(topBound, Math.min(maxY, candY));
+      let bestDy = SNAP_PX + 1;
+      let guideY = null;
+
+      const testX = (snapVal, guidePos) => {
+        const clamped = Math.max(SEAM, Math.min(maxX, snapVal));
+        const d = Math.abs(candX - clamped);
+        if (d < bestDx) { bestDx = d; bestX = clamped; guideX = guidePos; }
+      };
+      const testY = (snapVal, guidePos) => {
+        const clamped = Math.max(topBound, Math.min(maxY, snapVal));
+        const d = Math.abs(candY - clamped);
+        if (d < bestDy) { bestDy = d; bestY = clamped; guideY = guidePos; }
+      };
+
+      // 1. Magnetize to Viewport & Topbar / Taskbar Boundaries
+      testX(SEAM, SEAM);
+      testX(global.innerWidth - w - SEAM, global.innerWidth - SEAM);
+      testX(Math.round((global.innerWidth - w) / 2), Math.round(global.innerWidth / 2));
+      testY(topBound, topBound);
+      testY(global.innerHeight - h - SEAM, global.innerHeight - SEAM);
+
+      // 2. Magnetize to Every Other Visible Cyberdeck HUD Panel Drawer
+      Object.entries(allManagedPanels).forEach(([otherKey, otherEl]) => {
+        if (otherKey === panelKey || !otherEl || otherEl.classList.contains('is-hidden')) return;
+        const r = otherEl.getBoundingClientRect();
+        if (r.width < 40 || r.height < 40) return;
+        testX(r.right + SEAM, r.right + SEAM * 0.5);
+        testX(r.left - w - SEAM, r.left - SEAM * 0.5);
+        testX(r.left, r.left);
+        testX(r.right - w, r.right);
+        testY(r.bottom + SEAM, r.bottom + SEAM * 0.5);
+        testY(r.top - h - SEAM, r.top - SEAM * 0.5);
+        testY(r.top, r.top);
+        testY(r.bottom - h, r.bottom);
+      });
+
+      // 3. When Floating Keyboard is Used Over Virtual Screen Display, Magnetize to Virtual OS Windows & Monitor Edges Too!
+      if (panelKey === 'kbd' && vDisplayVisible && vDesktopEl) {
+        const dr = vDesktopEl.getBoundingClientRect();
+        if (dr.width > 120 && dr.height > 120) {
+          testX(dr.left + SEAM, dr.left + SEAM);
+          testX(dr.right - w - SEAM, dr.right - SEAM);
+          testX(Math.round(dr.left + (dr.width - w) / 2), Math.round(dr.left + dr.width / 2));
+          testY(dr.bottom - h - SEAM, dr.bottom - SEAM);
+          testY(dr.top + SEAM, dr.top + SEAM);
+        }
+        vOpenWindows.forEach((wObj) => {
+          if (!wObj || wObj.minimized || !wObj.el || !wObj.el.isConnected) return;
+          const wr = wObj.el.getBoundingClientRect();
+          if (wr.width < 80 || wr.height < 60) return;
+          testX(wr.left, wr.left);
+          testX(wr.right - w, wr.right);
+          testX(wr.right + SEAM, wr.right + SEAM * 0.5);
+          testX(wr.left - w - SEAM, wr.left - SEAM * 0.5);
+          testY(wr.bottom + SEAM, wr.bottom + SEAM * 0.5);
+          testY(wr.top - h - SEAM, wr.top - SEAM * 0.5);
+          testY(wr.bottom - h, wr.bottom);
+        });
+      }
+
+      return { x: bestX, y: bestY, guideX, guideY };
+    }
+
+    function computeFixedDropZone(panelKey, clientX, clientY) {
+      const topY = topBarEl && topBarEl.offsetHeight ? Math.round(topBarEl.getBoundingClientRect().bottom + 6) : 56;
+      const vw = global.innerWidth;
+      const vh = global.innerHeight;
+      const dockH = (deckPrefs.showBottomDock && !deckLayout.undocked.bottom && bottomDockEl.offsetHeight) ? bottomDockEl.offsetHeight + 8 : 0;
+      const mainH = Math.max(220, vh - topY - dockH - 10);
+      const mainTop = (deckPrefs.showBottomDock && deckLayout.bottomDockPos === 'top' && !deckLayout.undocked.bottom)
+        ? topY + dockH
+        : topY;
+
+      if (['rail', 'center', 'main'].includes(panelKey)) {
+        const pct = clientX / Math.max(1, vw);
+        const slotIdx = pct < 0.28 ? 0 : pct > 0.72 ? 2 : 1;
+        const leftW = Math.min(280, Math.round(vw * 0.24));
+        const rightW = Math.min(440, Math.round(vw * 0.30));
+        const centerW = Math.max(260, vw - leftW - rightW - 24);
+        const rect = slotIdx === 0
+          ? { left: 6, top: mainTop, width: leftW, height: mainH }
+          : slotIdx === 2
+          ? { left: vw - rightW - 6, top: mainTop, width: rightW, height: mainH }
+          : { left: leftW + 12, top: mainTop, width: centerW, height: mainH };
+        const label = slotIdx === 0
+          ? '⬋ SNAP & AUTO-FIT DOCK → LEFT SLOT'
+          : slotIdx === 2
+          ? '⬋ SNAP & AUTO-FIT DOCK → RIGHT SLOT'
+          : '⬋ SNAP & AUTO-FIT DOCK → CENTER STAGE';
+        return { kind: 'col', slotIdx, rect, label };
+      }
+
+      if (panelKey === 'bottom') {
+        const isTop = clientY < topY + Math.max(180, (vh - topY) * 0.42);
+        const stripH = 116;
+        return {
+          kind: 'bottom',
+          pos: isTop ? 'top' : 'bottom',
+          rect: { left: 6, top: isTop ? topY : vh - stripH - 6, width: vw - 12, height: stripH },
+          label: isTop ? '⬋ SNAP & AUTO-FIT DOCK → TOP TELEMETRY STRIP' : '⬋ SNAP & AUTO-FIT DOCK → BOTTOM TELEMETRY STRIP'
+        };
+      }
+
+      if (panelKey === 'kbd' && companionVisible && !vDisplayFull && clientY > vh - 110) {
+        return {
+          kind: 'kbd-bottom',
+          rect: { left: 6, top: vh - 226, width: vw - 12, height: 220 },
+          label: '⬋ SNAP & AUTO-FIT DOCK KEYBOARD → BOTTOM DOCK'
+        };
+      }
+      return null;
+    }
+
+    // Universal Magnetic Pointer Dragging + Fixed-Alignment Auto-Fit Snap-Docking on Drop!
+    function wireModularPanelDrag(panelKey, panelEl, handleEl) {
+      let dragState = null;
+      const isFloatingNow = () => (panelKey === 'kbd' ? !deckLayout.kbdDocked : Boolean(companionVisible && deckLayout.undocked[panelKey]));
+
+      panelEl.addEventListener('pointerdown', () => {
+        if (isFloatingNow()) {
+          panelEl.style.zIndex = (panelKey === 'kbd' && vDisplayFull) ? '9620' : String(++floatingPanelZ);
+        }
+      });
+      // Save custom resized width/height whenever user finishes resizing floating keyboard
+      panelEl.addEventListener('pointerup', () => {
+        if (!isFloatingNow() || dragState) return;
+        const r = panelEl.getBoundingClientRect();
+        if (r.width >= 200 && r.height >= 120) {
+          deckLayout.pos[panelKey] = {
+            left: Math.max(6, Math.min(global.innerWidth - Math.round(r.width) - 6, Math.round(r.left))),
+            top: Math.max(46, Math.min(global.innerHeight - Math.round(r.height) - 6, Math.round(r.top))),
+            width: Math.round(r.width),
+            height: Math.round(r.height)
+          };
+          saveDeckLayout();
+        }
+      });
+
+      handleEl.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('button, input, select, a')) return;
+        if (!companionVisible && panelKey !== 'kbd') return;
+        const r = panelEl.getBoundingClientRect();
+        dragState = {
+          startX: e.clientX,
+          startY: e.clientY,
+          dx: e.clientX - r.left,
+          dy: e.clientY - r.top,
+          w: r.width,
+          h: r.height,
+          floating: isFloatingNow(),
+          moved: false,
+          initRect: r
+        };
+        if (dragState.floating) {
+          panelEl.style.zIndex = (panelKey === 'kbd' && vDisplayFull) ? '9620' : String(++floatingPanelZ);
+          panelEl.style.left = `${r.left}px`;
+          panelEl.style.top = `${r.top}px`;
+          panelEl.style.bottom = 'auto';
+          panelEl.style.transform = 'none';
+        }
+        try { handleEl.setPointerCapture(e.pointerId); } catch (_e) { /* ignore */ }
+      });
+      handleEl.addEventListener('pointermove', (e) => {
+        if (!dragState) return;
+        if (!dragState.moved) {
+          const dist = Math.hypot(e.clientX - dragState.startX, e.clientY - dragState.startY);
+          if (dist < 14) return;
+          dragState.moved = true;
+          if (!dragState.floating) {
+            dragState.floating = true;
+            if (panelKey === 'kbd') {
+              deckLayout.kbdDocked = false;
+            } else {
+              deckLayout.undocked[panelKey] = true;
+            }
+            const fw = Math.round(Math.min(global.innerWidth * 0.44, dragState.initRect.width));
+            const fh = Math.round(Math.min(global.innerHeight * 0.62, dragState.initRect.height));
+            dragState.w = fw;
+            dragState.h = fh;
+            dragState.dx = Math.min(dragState.dx, fw - 40);
+            deckLayout.pos[panelKey] = {
+              left: Math.round(dragState.initRect.left),
+              top: Math.round(dragState.initRect.top),
+              width: fw,
+              height: fh
+            };
+            applyDeckLayoutToDom();
+            panelEl.style.zIndex = (panelKey === 'kbd' && vDisplayFull) ? '9620' : String(++floatingPanelZ);
+          }
+          panelEl.classList.add('is-dragging-panel');
+        }
+
+        const wNow = dragState.w || panelEl.offsetWidth;
+        const hNow = dragState.h || panelEl.offsetHeight;
+        const rawX = e.clientX - dragState.dx;
+        const rawY = e.clientY - dragState.dy;
+        const snapped = computeMagneticSnap(panelKey, rawX, rawY, wNow, hNow);
+        panelEl.style.left = `${Math.round(snapped.x)}px`;
+        panelEl.style.top = `${Math.round(snapped.y)}px`;
+
+        if (snapped.guideX !== null) {
+          snapGuideV.style.left = `${Math.round(snapped.guideX)}px`;
+          snapGuideV.classList.add('is-visible');
+        } else {
+          snapGuideV.classList.remove('is-visible');
+        }
+        if (snapped.guideY !== null) {
+          snapGuideH.style.top = `${Math.round(snapped.guideY)}px`;
+          snapGuideH.classList.add('is-visible');
+        } else {
+          snapGuideH.classList.remove('is-visible');
+        }
+
+        // Show Live Fixed-Alignment Auto-Fit Drop-Zone Preview so User Sees Exact Pixel-Locked Alignment Before Dropping!
+        const zone = computeFixedDropZone(panelKey, e.clientX, e.clientY);
+        activeDropSlot = zone;
+        if (zone) {
+          dropZoneEl.style.left = `${Math.round(zone.rect.left)}px`;
+          dropZoneEl.style.top = `${Math.round(zone.rect.top)}px`;
+          dropZoneEl.style.width = `${Math.round(zone.rect.width)}px`;
+          dropZoneEl.style.height = `${Math.round(zone.rect.height)}px`;
+          dropZoneLblEl.textContent = zone.label;
+          dropZoneEl.classList.add('is-visible');
+        } else {
+          dropZoneEl.classList.remove('is-visible');
+        }
+      });
+      const stopDrag = () => {
+        if (!dragState) return;
+        const didMove = dragState.moved;
+        const slot = activeDropSlot;
+        dragState = null;
+        clearMagneticVisuals();
+        if (!didMove) return;
+
+        // ALWAYS Auto-Fit, Snap & Dock HUD Panel Drawers (rail, center, main, bottom) into Crisp Fixed Alignment After Dropping!
+        if (['rail', 'center', 'main'].includes(panelKey)) {
+          const targetIdx = slot && slot.kind === 'col' ? slot.slotIdx : deckLayout.colOrder.indexOf(panelKey);
+          const filtered = deckLayout.colOrder.filter((k) => k !== panelKey);
+          const clampedIdx = Math.max(0, Math.min(filtered.length, targetIdx));
+          filtered.splice(clampedIdx, 0, panelKey);
+          deckLayout.colOrder = filtered;
+          deckLayout.undocked[panelKey] = false;
+          delete deckLayout.pos[panelKey];
+          saveDeckLayout();
+          applyDeckLayoutToDom();
+          playDeckSfx('tty-auth-ok');
+          return;
+        }
+
+        if (panelKey === 'bottom') {
+          deckLayout.bottomDockPos = (slot && slot.kind === 'bottom') ? slot.pos : deckLayout.bottomDockPos;
+          deckLayout.undocked.bottom = false;
+          delete deckLayout.pos.bottom;
+          saveDeckLayout();
+          applyDeckLayoutToDom();
+          playDeckSfx('tty-auth-ok');
+          return;
+        }
+
+        // Floating Keyboard: Snap-Dock Flush to Bottom if Dropped in Bottom Zone, Otherwise Clamp Strictly & Magnetize!
+        if (panelKey === 'kbd' && slot && slot.kind === 'kbd-bottom') {
+          deckLayout.kbdDocked = true;
+          deckLayout.kbdDockPos = 'bottom';
+          delete deckLayout.pos.kbd;
+          saveDeckLayout();
+          applyDeckLayoutToDom();
+          playDeckSfx('tty-auth-ok');
+          return;
+        }
+
+        const r = panelEl.getBoundingClientRect();
+        const clampedL = Math.max(6, Math.min(global.innerWidth - Math.round(r.width) - 6, Math.round(r.left)));
+        const clampedT = Math.max(40, Math.min(global.innerHeight - Math.round(r.height) - 6, Math.round(r.top)));
+        panelEl.style.left = `${clampedL}px`;
+        panelEl.style.top = `${clampedT}px`;
+        deckLayout.pos[panelKey] = {
+          left: clampedL,
+          top: clampedT,
+          width: Math.round(r.width),
+          height: Math.round(r.height)
+        };
+        saveDeckLayout();
+      };
+      handleEl.addEventListener('pointerup', stopDrag);
+      handleEl.addEventListener('pointercancel', stopDrag);
+    }
+
+    wireModularPanelDrag('rail', leftRailEl, railHeadEl);
+    wireModularPanelDrag('center', companionWin, companionDragBar);
+    wireModularPanelDrag('main', mainWin, mainTitleBar);
+    wireModularPanelDrag('bottom', bottomDockEl, bottomDockBar);
+    wireModularPanelDrag('kbd', floatingKbdEl, kbdHeadEl);
+
+    global.addEventListener('resize', () => {
+      if (companionVisible && overlay.classList.contains('is-open')) {
+        applyDeckLayoutToDom();
+        if (vDisplayVisible) applyVDisplayConfigToDom();
+      }
+    });
+
+    // Reactive physical-keyboard key highlight + Mechanical RGB Shockwave Ripple!
+    global.addEventListener('keydown', (e) => {
+      if (!kbdVisible || !overlay.classList.contains('is-open')) return;
+      const k = e.key === ' ' ? 'space' : e.key === 'Backspace' ? 'bksp' : e.key === 'Enter' ? 'enter' : e.key.toLowerCase();
+      const entry = kbdKeyEls.get(k);
+      if (entry) {
+        triggerKbdRipple(entry.row, entry.col, entry.btn);
+      }
+    });
+
+    function toggleFloatingKeyboard(force) {
+      kbdVisible = typeof force === 'boolean' ? force : !kbdVisible;
+      floatingKbdEl.classList.toggle('is-hidden', !kbdVisible);
+      topKbdBtn.classList.toggle('is-active', kbdVisible);
+      applyDeckLayoutToDom();
+      if (kbdVisible) {
+        renderFloatingKeyboardRows();
+        syncKbdTargetLabel();
+        startKbdRgbLoop();
+        if (!deckLayout.kbdDocked) {
+          floatingKbdEl.style.zIndex = vDisplayFull ? '9620' : String(++floatingPanelZ);
+        }
+        playDeckSfx('open');
+      } else {
+        stopKbdRgbLoop();
+        playDeckSfx('close');
+      }
+    }
+
+    // --- FS-OS VIRTUAL SCREEN DISPLAY (CyberDeckOS Debian KDE Prototype • Full Mode • Real 3D WORLD • Custom MP4/PNG/JPG BG • Conky HUD • Linux Boot • Resolution & Tray) ---
+    let vDisplayVisible = false;
+    let vDisplayFull = false;
+    let vDisplayInitDone = false;
+    let vOsBootPlayed = false;
+    let vBootTimers = [];
+    let vBootProgressTimer = 0;
+    let vWinZ = 15;
+    let vWinCascade = 0;
+    let vStartMenuOpen = false;
+    let vBgStudioOpen = false;
+    let vVolPopOpen = false;
+    let vNetPopOpen = false;
+    const vOpenWindows = new Map();
+    const V_WALLS = ['nebula', 'matrix', 'orbital', 'stealth'];
+    let vWallIdx = 0;
+
+    // Persistent Virtual Display Resolution & Visual Adjustments (fs_vdisplay_cfg_v11)
+    const VDISP_CFG_KEY = 'fs_vdisplay_cfg_v11';
+    const VDISP_RESOLUTIONS = [
+      { id: 'auto', label: 'AUTO (Native Fit)', w: 0, h: 0 },
+      { id: '2560x1440', label: '2560 × 1440 (QHD 16:9)', w: 2560, h: 1440 },
+      { id: '1920x1080', label: '1920 × 1080 (Full HD)', w: 1920, h: 1080 },
+      { id: '1600x900', label: '1600 × 900 (HD+ 16:9)', w: 1600, h: 900 },
+      { id: '1366x768', label: '1366 × 768 (Laptop)', w: 1366, h: 768 },
+      { id: '1280x720', label: '1280 × 720 (HD 720p)', w: 1280, h: 720 }
+    ];
+    function loadVDispCfg() {
+      const def = { resolution: 'auto', scale: 100, brightness: 100, contrast: 100, nightLight: false, showConky: true };
+      try {
+        const raw = global.localStorage && global.localStorage.getItem(VDISP_CFG_KEY);
+        if (!raw) return def;
+        const p = JSON.parse(raw);
+        return {
+          resolution: VDISP_RESOLUTIONS.some((r) => r.id === p.resolution) ? p.resolution : 'auto',
+          scale: Math.max(80, Math.min(120, Number(p.scale) || 100)),
+          brightness: Math.max(60, Math.min(120, Number(p.brightness) || 100)),
+          contrast: Math.max(85, Math.min(120, Number(p.contrast) || 100)),
+          nightLight: Boolean(p.nightLight),
+          showConky: p.showConky !== false
+        };
+      } catch (_e) {
+        return def;
+      }
+    }
+    let vDispCfg = loadVDispCfg();
+    function saveVDispCfg() {
+      try {
+        if (global.localStorage) global.localStorage.setItem(VDISP_CFG_KEY, JSON.stringify(vDispCfg));
+      } catch (_e) { /* ignore */ }
+    }
+
+    // Persistent IndexedDB Custom Virtual Screen Background Media (Supports Looping .mp4/.webm Video & .png/.jpg/.jpeg/.webp/.gif Images!)
+    const VBG_DB_NAME = 'fs_vdisplay_bg_v10';
+    const VBG_STORE = 'media';
+    let vBgObjectUrl = '';
+    let vBgVideoEl = null;
+    let vBgState = { kind: '', name: '', opacity: 95, fit: 'cover', paused: false };
+
+    function openVBgDb() {
+      return new Promise((resolve, reject) => {
+        if (!global.indexedDB) { reject(new Error('IndexedDB unavailable')); return; }
+        const req = global.indexedDB.open(VBG_DB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(VBG_STORE)) db.createObjectStore(VBG_STORE);
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error || new Error('DB open failed'));
+      });
+    }
+
+    async function saveVBgRecord(record) {
+      try {
+        const db = await openVBgDb();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(VBG_STORE, 'readwrite');
+          tx.objectStore(VBG_STORE).put(record, 'active');
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+        db.close();
+      } catch (_e) { /* fallback in-memory only */ }
+    }
+
+    async function clearVBgRecord() {
+      try {
+        const db = await openVBgDb();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(VBG_STORE, 'readwrite');
+          tx.objectStore(VBG_STORE).delete('active');
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+        db.close();
+      } catch (_e) { /* ignore */ }
+    }
+
+    async function loadVBgRecord() {
+      try {
+        const db = await openVBgDb();
+        const rec = await new Promise((resolve, reject) => {
+          const tx = db.transaction(VBG_STORE, 'readonly');
+          const req = tx.objectStore(VBG_STORE).get('active');
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => reject(req.error);
+        });
+        db.close();
+        return rec;
+      } catch (_e) {
+        return null;
+      }
+    }
+
+    const vBgLayerEl = SEC.el('div', { id: 'cmd-vscreen-bg-layer', className: 'cmd-vscreen-bg-layer is-empty', 'aria-hidden': 'true' });
+    const vBgStatusLbl = SEC.el('div', { className: 'cmd-kv-v', text: 'Preset: Nebula Grid (Upload .mp4, .png, .jpg, .jpeg)' });
+    const vBgPlayPauseBtn = SEC.el('button', {
+      type: 'button',
+      className: 'cmd-mini-btn',
+      text: '⏸ PAUSE VIDEO',
+      hidden: true,
+      onClick: () => {
+        if (!vBgVideoEl) return;
+        if (vBgVideoEl.paused) {
+          vBgVideoEl.play().catch(() => {});
+          vBgState.paused = false;
+          vBgPlayPauseBtn.textContent = '⏸ PAUSE VIDEO';
+        } else {
+          vBgVideoEl.pause();
+          vBgState.paused = true;
+          vBgPlayPauseBtn.textContent = '▶ PLAY VIDEO';
+        }
+      }
+    });
+
+    function applyVBgMediaDom(blob, meta) {
+      if (vBgObjectUrl) {
+        try { URL.revokeObjectURL(vBgObjectUrl); } catch (_e) { /* ignore */ }
+        vBgObjectUrl = '';
+      }
+      vBgVideoEl = null;
+      vBgLayerEl.textContent = '';
+
+      if (!blob || !meta || !meta.kind) {
+        vBgState = { kind: '', name: '', opacity: vBgState.opacity, fit: vBgState.fit, paused: false };
+        vBgLayerEl.classList.add('is-empty');
+        if (vDesktopEl) vDesktopEl.classList.remove('has-custom-bg');
+        vBgPlayPauseBtn.setAttribute('hidden', '');
+        vBgStatusLbl.textContent = `Preset: ${V_WALLS[vWallIdx].toUpperCase()} (Upload .mp4, .png, .jpg, .jpeg)`;
+        return;
+      }
+
+      vBgState = {
+        kind: meta.kind,
+        name: meta.name || 'Custom Background',
+        opacity: Math.max(25, Math.min(100, Number(meta.opacity) || vBgState.opacity || 95)),
+        fit: meta.fit === 'contain' ? 'contain' : 'cover',
+        paused: false
+      };
+      if (vBgOpRange) vBgOpRange.value = String(vBgState.opacity);
+      if (vBgOpValLbl) vBgOpValLbl.textContent = `${vBgState.opacity}%`;
+      vBgObjectUrl = URL.createObjectURL(blob);
+      const fitCls = vBgState.fit === 'contain' ? ' is-contain' : '';
+
+      let mediaNode;
+      if (vBgState.kind === 'video') {
+        mediaNode = document.createElement('video');
+        mediaNode.className = `cmd-vscreen-bg-media${fitCls}`;
+        mediaNode.muted = true;
+        mediaNode.defaultMuted = true;
+        mediaNode.loop = true;
+        mediaNode.autoplay = true;
+        mediaNode.playsInline = true;
+        mediaNode.preload = 'auto';
+        mediaNode.setAttribute('muted', '');
+        mediaNode.setAttribute('loop', '');
+        mediaNode.setAttribute('autoplay', '');
+        mediaNode.setAttribute('playsinline', '');
+        mediaNode.addEventListener('loadeddata', () => {
+          mediaNode.muted = true;
+          mediaNode.play().catch(() => {});
+        });
+        mediaNode.addEventListener('error', () => {
+          vBgStatusLbl.textContent = `Video codec warning: ${vBgState.name} (try H.264 .mp4 or .webm)`;
+        });
+        mediaNode.src = vBgObjectUrl;
+        mediaNode.load();
+        mediaNode.play().catch(() => {});
+        vBgVideoEl = mediaNode;
+        vBgPlayPauseBtn.removeAttribute('hidden');
+        vBgPlayPauseBtn.textContent = '⏸ PAUSE VIDEO';
+      } else {
+        mediaNode = document.createElement('img');
+        mediaNode.className = `cmd-vscreen-bg-media${fitCls}`;
+        mediaNode.alt = '';
+        mediaNode.decoding = 'async';
+        mediaNode.addEventListener('error', () => {
+          vBgStatusLbl.textContent = `Image decode error: ${vBgState.name}`;
+        });
+        mediaNode.src = vBgObjectUrl;
+        vBgPlayPauseBtn.setAttribute('hidden', '');
+      }
+      mediaNode.style.setProperty('--vbg-opacity', String((vBgState.opacity / 100).toFixed(2)));
+      vBgLayerEl.appendChild(mediaNode);
+      vBgLayerEl.appendChild(SEC.el('div', { className: 'cmd-vscreen-bg-scrim' }));
+      vBgLayerEl.classList.remove('is-empty');
+      if (vDesktopEl) vDesktopEl.classList.add('has-custom-bg');
+      vBgStatusLbl.textContent = `${vBgState.kind === 'video' ? '🎬 LOOPING VIDEO ACTIVE' : '🖼 IMAGE ACTIVE'}: ${vBgState.name}`;
+    }
+
+    async function handleVBgFileSelected(file) {
+      if (!file) return;
+      const lower = String(file.name || '').toLowerCase();
+      const mime = String(file.type || '').toLowerCase();
+      const isVideo = mime.startsWith('video/') || /\.(mp4|webm|ogg)$/i.test(lower);
+      const isImage = mime.startsWith('image/') || /\.(png|jpe?g|webp|gif)$/i.test(lower);
+      if (!isVideo && !isImage) {
+        showToast('Unsupported file. Choose .mp4, .webm, .png, .jpg, .jpeg, .webp, or .gif');
+        return;
+      }
+      if (file.size > 160 * 1024 * 1024) {
+        showToast('Background media file must be 160 MB or smaller.');
+        return;
+      }
+      const meta = {
+        kind: isVideo ? 'video' : 'image',
+        mime: mime || (isVideo ? 'video/mp4' : 'image/png'),
+        name: cleanStrSafe(file.name, 70),
+        opacity: vBgState.opacity,
+        fit: vBgState.fit
+      };
+      applyVBgMediaDom(file, meta);
+      await saveVBgRecord({ blob: file, ...meta });
+      playDeckSfx('tty-auth-ok');
+      showToast(`Virtual Screen ${isVideo ? 'Looping Video' : 'Image'} Background Applied!`);
+    }
+
+    function cleanStrSafe(s, maxLen) {
+      return String(s || '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, maxLen || 80);
+    }
+
+    // Restore persisted IndexedDB Virtual Screen Background Media cleanly on initialization
+    loadVBgRecord().then((rec) => {
+      if (rec && rec.blob) {
+        applyVBgMediaDom(rec.blob, rec);
+      }
+    });
+
+    const vBgFileInput = SEC.el('input', {
+      type: 'file',
+      id: 'cmd-vbg-file-input',
+      className: 'cmd-vbg-file-input',
+      accept: '.mp4,.webm,.png,.jpg,.jpeg,.webp,.gif,video/mp4,video/webm,image/png,image/jpeg,image/webp,image/gif'
+    });
+    vBgFileInput.addEventListener('change', () => {
+      const f = vBgFileInput.files && vBgFileInput.files[0];
+      if (f) handleVBgFileSelected(f);
+      vBgFileInput.value = '';
+    });
+
+    const vBgOpValLbl = SEC.el('strong', { text: `${vBgState.opacity}%` });
+    const vBgOpRange = SEC.el('input', {
+      type: 'range',
+      min: '25',
+      max: '100',
+      step: '5',
+      value: String(vBgState.opacity),
+      onInput: async (e) => {
+        vBgState.opacity = Number(e.target.value);
+        vBgOpValLbl.textContent = `${vBgState.opacity}%`;
+        const m = vBgLayerEl.querySelector('.cmd-vscreen-bg-media');
+        if (m) m.style.setProperty('--vbg-opacity', String((vBgState.opacity / 100).toFixed(2)));
+        const existing = await loadVBgRecord();
+        if (existing && existing.blob) await saveVBgRecord({ ...existing, opacity: vBgState.opacity });
+      }
+    });
+
+    const vBgStudioEl = SEC.el('div', { id: 'cmd-vbg-studio', className: 'cmd-vbg-studio is-hidden' }, [
+      SEC.el('div', { className: 'cmd-deck-toolbar' }, [
+        SEC.el('span', { className: 'cmd-deck-sec-lbl', text: '🖼 VIRTUAL SCREEN BACKGROUND STUDIO' }),
+        SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: '×', onClick: () => { vBgStudioOpen = false; vBgStudioEl.classList.add('is-hidden'); } })
+      ]),
+      vBgStatusLbl,
+      vBgFileInput,
+      SEC.el('div', { className: 'cmd-action-row' }, [
+        SEC.el('button', {
+          type: 'button',
+          id: 'cmd-vbg-upload-btn',
+          className: 'cmd-mini-btn cmd-mini-btn--ok',
+          text: '⬆ UPLOAD IMAGE / LOOPING .MP4',
+          onClick: () => vBgFileInput.click()
+        }),
+        vBgPlayPauseBtn
+      ]),
+      SEC.el('div', { className: 'cmd-setting-row' }, [
+        SEC.el('span', { text: 'Background Brightness' }),
+        vBgOpRange,
+        vBgOpValLbl
+      ]),
+      SEC.el('div', { className: 'cmd-action-row' }, [
+        SEC.el('button', {
+          type: 'button',
+          className: 'cmd-mini-btn',
+          text: '⊡ FILL / COVER',
+          onClick: async () => {
+            vBgState.fit = 'cover';
+            const m = vBgLayerEl.querySelector('.cmd-vscreen-bg-media');
+            if (m) m.classList.remove('is-contain');
+            const ex = await loadVBgRecord();
+            if (ex && ex.blob) await saveVBgRecord({ ...ex, fit: 'cover' });
+          }
+        }),
+        SEC.el('button', {
+          type: 'button',
+          className: 'cmd-mini-btn',
+          text: '▭ FIT / CONTAIN',
+          onClick: async () => {
+            vBgState.fit = 'contain';
+            const m = vBgLayerEl.querySelector('.cmd-vscreen-bg-media');
+            if (m) m.classList.add('is-contain');
+            const ex = await loadVBgRecord();
+            if (ex && ex.blob) await saveVBgRecord({ ...ex, fit: 'contain' });
+          }
+        }),
+        SEC.el('button', {
+          type: 'button',
+          id: 'cmd-vbg-clear-btn',
+          className: 'cmd-mini-btn cmd-mini-btn--amber',
+          text: '✕ REMOVE MEDIA',
+          onClick: async () => {
+            await clearVBgRecord();
+            applyVBgMediaDom(null, null);
+            playDeckSfx('close');
+          }
+        })
+      ]),
+      SEC.el('div', { className: 'cmd-deck-sec-lbl', text: 'BUILT-IN SCI-FI WALLPAPER PRESETS' }),
+      SEC.el('div', { className: 'cmd-action-row' }, V_WALLS.map((wName, idx) =>
+        SEC.el('button', {
+          type: 'button',
+          className: 'cmd-mini-btn',
+          text: wName.toUpperCase(),
+          onClick: async () => {
+            vWallIdx = idx;
+            vDesktopEl.dataset.vwall = wName;
+            await clearVBgRecord();
+            applyVBgMediaDom(null, null);
+            playDeckSfx('tty-key');
+          }
+        })
+      ))
+    ]);
+
+    // Safe arithmetic expression parser for Built-in Sci-Calc (ZERO eval / ZERO Function!)
+    function safeCalcEval(exprRaw) {
+      const cleaned = String(exprRaw || '').replace(/\s+/g, '');
+      if (!cleaned || !/^[0-9+\-*/().%]+$/.test(cleaned)) return NaN;
+      const tokens = cleaned.match(/\d+(?:\.\d+)?|[+\-*/()%]/g);
+      if (!tokens) return NaN;
+      let pos = 0;
+      const parseExpr = () => {
+        let left = parseTerm();
+        while (tokens[pos] === '+' || tokens[pos] === '-') {
+          const op = tokens[pos++];
+          const right = parseTerm();
+          left = op === '+' ? left + right : left - right;
+        }
+        return left;
+      };
+      const parseTerm = () => {
+        let left = parseFactor();
+        while (tokens[pos] === '*' || tokens[pos] === '/' || tokens[pos] === '%') {
+          const op = tokens[pos++];
+          const right = parseFactor();
+          left = op === '*' ? left * right : op === '/' ? (right === 0 ? NaN : left / right) : left % right;
+        }
+        return left;
+      };
+      const parseFactor = () => {
+        if (tokens[pos] === '-') { pos += 1; return -parseFactor(); }
+        if (tokens[pos] === '+') { pos += 1; return parseFactor(); }
+        if (tokens[pos] === '(') {
+          pos += 1;
+          const v = parseExpr();
+          if (tokens[pos] === ')') pos += 1;
+          return v;
+        }
+        const num = Number(tokens[pos++]);
+        return Number.isFinite(num) ? num : NaN;
+      };
+      const val = parseExpr();
+      return pos === tokens.length && Number.isFinite(val) ? val : NaN;
+    }
+
+    // --- Realistic Tactical Wireframe Vector SVG HUD Icons (Zero Generic Emoji / Zero AI Clipart) ---
+    function buildHudSvgIcon(id, sizeCls, toneCls) {
+      const ns = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(ns, 'svg');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('aria-hidden', 'true');
+
+      const add = (tag, attrs) => {
+        const node = document.createElementNS(ns, tag);
+        Object.entries(attrs).forEach(([k, v]) => node.setAttribute(k, String(v)));
+        svg.appendChild(node);
+      };
+
+      // Corner HUD framing brackets for authentic tactical silhouette
+      const addBrackets = () => {
+        add('path', { d: 'M2 6V2h4M18 2h4v4M22 18v4h-4M6 22H2v-4', 'stroke-opacity': '0.55', 'stroke-width': '1.2' });
+      };
+
+      if (id === 'vworld') {
+        add('circle', { cx: 12, cy: 12, r: 8 });
+        add('ellipse', { cx: 12, cy: 12, rx: 3.6, ry: 8 });
+        add('path', { d: 'M4.5 9.2h15M4.5 14.8h15M12 2v2M12 20v2M2 12h2M20 12h2' });
+        add('ellipse', { cx: 12, cy: 12, rx: 10.5, ry: 3.6, transform: 'rotate(-24 12 12)', 'stroke-dasharray': '3 2' });
+      } else if (id === 'vpwsh') {
+        addBrackets();
+        add('path', { d: 'M6.5 8.5L10.8 12 6.5 15.5M12 15.5h5.5', 'stroke-width': '1.9' });
+      } else if (id === 'vfiles') {
+        add('path', { d: 'M3 6.5h6l2 2h10v10.5H3z' });
+        add('path', { d: 'M7 13h10M7 16h6', 'stroke-opacity': '0.75' });
+      } else if (id === 'vapps') {
+        add('rect', { x: 3.5, y: 3.5, width: 6.5, height: 6.5 });
+        add('rect', { x: 14, y: 3.5, width: 6.5, height: 6.5 });
+        add('rect', { x: 3.5, y: 14, width: 6.5, height: 6.5 });
+        add('polygon', { points: '14,14 20.5,17.25 14,20.5' });
+      } else if (id === 'vweb') {
+        add('circle', { cx: 12, cy: 12, r: 9, 'stroke-dasharray': '4 2' });
+        add('circle', { cx: 12, cy: 12, r: 5.2 });
+        add('path', { d: 'M12 12l6.2-6.2M12 3v3M12 18v3M3 12h3M18 12h3' });
+        add('circle', { cx: 15.5, cy: 8.5, r: 1.4, fill: 'currentColor' });
+      } else if (id === 'vpad') {
+        add('path', { d: 'M5 3h10l4 4v14H5z' });
+        add('path', { d: 'M15 3v4h4M8 11h8M8 14.5h8M8 18h5' });
+      } else if (id === 'vcalc') {
+        add('rect', { x: 4, y: 3, width: 16, height: 18 });
+        add('rect', { x: 6.5, y: 5.5, width: 11, height: 3.5 });
+        add('path', { d: 'M7.5 12.5h2M11 12.5h2M14.5 12.5h2M7.5 15.5h2M11 15.5h2M14.5 15.5h2M7.5 18.5h5.5M14.5 18.5h2' });
+      } else if (id === 'vtaskmgr') {
+        addBrackets();
+        add('path', { d: 'M3.5 13h4l2-5.5 3.2 9.5 2.3-5h5.5', 'stroke-width': '1.8' });
+      } else if (id === 'vhud-sysmon') {
+        add('circle', { cx: 12, cy: 12, r: 8.5, 'stroke-dasharray': '38 16' });
+        add('circle', { cx: 12, cy: 12, r: 4.5, 'stroke-opacity': '0.55' });
+        add('path', { d: 'M12 12l4.8-4.2' });
+        add('circle', { cx: 12, cy: 12, r: 1.4, fill: 'currentColor' });
+      } else if (id === 'vhud-threats') {
+        add('polygon', { points: '12,2.5 20.5,7 20.5,16.5 12,21.5 3.5,16.5 3.5,7' });
+        add('path', { d: 'M12 7.5v5.5M12 15.8v1.2M7.5 12h9', 'stroke-width': '1.7' });
+      } else if (id === 'vhud-sats') {
+        add('rect', { x: 9.5, y: 9.5, width: 5, height: 5 });
+        add('rect', { x: 2.5, y: 6.5, width: 4.8, height: 4.8 });
+        add('rect', { x: 16.7, y: 12.7, width: 4.8, height: 4.8 });
+        add('path', { d: 'M7.3 9l2.2 1.8M14.5 13.2l2.2 1.8M5 18.5a7 7 0 0 1 6.5-2.5' });
+      } else if (id === 'vhud-security') {
+        add('path', { d: 'M12 2.5L4.5 5.8v6.2c0 4.8 3.2 8.2 7.5 9.5 4.3-1.3 7.5-4.7 7.5-9.5V5.8z' });
+        add('rect', { x: 9.2, y: 11, width: 5.6, height: 4.5 });
+        add('path', { d: 'M10.4 11V9.2a1.6 1.6 0 0 1 3.2 0V11' });
+      } else if (id === 'vstart') {
+        add('polygon', { points: '12,2 21,7 21,17 12,22 3,17 3,7' });
+        add('circle', { cx: 12, cy: 12, r: 3 });
+      } else if (id === 'vbg') {
+        add('rect', { x: 3, y: 4.5, width: 18, height: 15 });
+        add('path', { d: 'M3 16l5-5 4 4 3-3 6 5' });
+        add('circle', { cx: 8.5, cy: 8.5, r: 1.4 });
+      } else if (id === 'vlock') {
+        add('rect', { x: 5.5, y: 10.5, width: 13, height: 9.5 });
+        add('path', { d: 'M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3M12 14v2.5' });
+      } else if (id === 'vdisplay-cfg') {
+        add('rect', { x: 2.5, y: 4, width: 19, height: 12.5 });
+        add('path', { d: 'M9 20h6M12 16.5V20M6 8h5M6 11h8' });
+      } else if (id === 'vwifi') {
+        add('path', { d: 'M3.5 9.5a12 12 0 0 1 17 0M6.8 13a7.5 7.5 0 0 1 10.4 0M10 16.5a3 3 0 0 1 4 0' });
+        add('circle', { cx: 12, cy: 19.5, r: 1, fill: 'currentColor' });
+      } else if (id === 'vvol') {
+        add('polygon', { points: '4,10 8.5,10 13,6 13,18 8.5,14 4,14' });
+        add('path', { d: 'M16 9a4.5 4.5 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11' });
+      } else {
+        addBrackets();
+        add('circle', { cx: 12, cy: 12, r: 4 });
+      }
+
+      const cls = `cmd-hud-ico${sizeCls ? ` cmd-hud-ico--${sizeCls}` : ''}${toneCls ? ` cmd-hud-ico--${toneCls}` : ''}`;
+      return SEC.el('span', { className: cls }, [svg]);
+    }
+
+    const vTaskbarPillsEl = SEC.el('div', { className: 'cmd-vtaskbar__left' });
+    const vStartBtn = SEC.el('button', {
+      type: 'button',
+      id: 'cmd-vstart-btn',
+      className: 'cmd-vstart-btn',
+      onClick: (e) => {
+        e.stopPropagation();
+        vStartMenuOpen = !vStartMenuOpen;
+        vStartMenuEl.classList.toggle('is-hidden', !vStartMenuOpen);
+        vStartBtn.classList.toggle('is-active', vStartMenuOpen);
+      }
+    }, [buildHudSvgIcon('vstart', 'sm', ''), SEC.el('span', { text: 'FS-OS' })]);
+    const vTrayStatsEl = SEC.el('span', { text: 'CPU --% • RAM --%' });
+    const vTrayDateEl = SEC.el('span', { text: '--/--/----' });
+    const vTrayClockEl = SEC.el('span', { text: '--:--:--' });
+    const vTrayVolPctLbl = SEC.el('span', { text: `${Math.round((uiState.sfxVolume || 0.72) * 100)}%` });
+    const vTrayNetLbl = SEC.el('span', { text: navigator.onLine ? 'WI-FI LIVE' : 'OFFLINE' });
+
+    const vVolRange = SEC.el('input', {
+      type: 'range',
+      id: 'cmd-vtray-vol-range',
+      min: '0',
+      max: '100',
+      step: '2',
+      value: String(Math.round((uiState.sfxVolume || 0.72) * 100)),
+      onInput: (e) => {
+        const pct = Number(e.target.value);
+        uiState.sfxVolume = pct / 100;
+        if (pct === 0) {
+          uiState.sfxProfile = 'muted';
+          vTrayVolPctLbl.textContent = 'MUTE';
+        } else {
+          if (uiState.sfxProfile === 'muted') uiState.sfxProfile = 'loud';
+          vTrayVolPctLbl.textContent = `${pct}%`;
+        }
+        vVolRangeValLbl.textContent = `${pct}%`;
+      }
+    });
+    const vVolRangeValLbl = SEC.el('strong', { text: `${Math.round((uiState.sfxVolume || 0.72) * 100)}%` });
+    const vTrayVolPopEl = SEC.el('div', { id: 'cmd-vtray-vol-pop', className: 'cmd-vtray-pop is-hidden' }, [
+      SEC.el('div', { className: 'cmd-deck-toolbar' }, [
+        SEC.el('span', { className: 'cmd-deck-sec-lbl', text: 'AUDIO & SFX VOLUME MIXER' }),
+        SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: '×', onClick: () => { vVolPopOpen = false; vTrayVolPopEl.classList.add('is-hidden'); } })
+      ]),
+      SEC.el('div', { className: 'cmd-setting-row' }, [SEC.el('span', { text: 'Master Volume' }), vVolRange, vVolRangeValLbl]),
+      SEC.el('div', { className: 'cmd-action-row' }, [
+        SEC.el('button', {
+          type: 'button',
+          className: 'cmd-mini-btn',
+          text: 'MUTE / UNMUTE',
+          onClick: () => {
+            if (uiState.sfxProfile === 'muted') {
+              uiState.sfxProfile = 'loud';
+              if (uiState.sfxVolume <= 0) uiState.sfxVolume = 0.72;
+              vVolRange.value = String(Math.round(uiState.sfxVolume * 100));
+              vVolRangeValLbl.textContent = `${Math.round(uiState.sfxVolume * 100)}%`;
+              vTrayVolPctLbl.textContent = `${Math.round(uiState.sfxVolume * 100)}%`;
+              playHudSfx('tty-auth-ok');
+            } else {
+              uiState.sfxProfile = 'muted';
+              vTrayVolPctLbl.textContent = 'MUTE';
+            }
+          }
+        }),
+        SEC.el('button', { type: 'button', className: 'cmd-mini-btn cmd-mini-btn--ok', text: 'TEST SFX', onClick: () => playHudSfx('tty-auth-ok') })
+      ])
+    ]);
+
+    const vTrayNetBodyEl = SEC.el('div', { className: 'cmd-deck-card' });
+    const vTrayNetPopEl = SEC.el('div', { id: 'cmd-vtray-net-pop', className: 'cmd-vtray-pop is-hidden' }, [
+      SEC.el('div', { className: 'cmd-deck-toolbar' }, [
+        SEC.el('span', { className: 'cmd-deck-sec-lbl', text: 'WI-FI / NETWORK & ISP TELEMETRY' }),
+        SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: '×', onClick: () => { vNetPopOpen = false; vTrayNetPopEl.classList.add('is-hidden'); } })
+      ]),
+      vTrayNetBodyEl
+    ]);
+
+    function renderVNetPopContent() {
+      vTrayNetBodyEl.textContent = '';
+      const addKv = (k, v) => vTrayNetBodyEl.appendChild(SEC.el('div', { className: 'cmd-kv-row' }, [
+        SEC.el('span', { className: 'cmd-kv-k', text: k }),
+        SEC.el('span', { className: 'cmd-kv-v', text: String(v ?? 'N/A') })
+      ]));
+      const net = global.FS_HOLO ? global.FS_HOLO.getNetworkState() : { viewerIp: '127.0.0.1', githubIp: '185.199.108.153' };
+      const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+      addKv('STATUS', navigator.onLine ? `ONLINE (${conn?.effectiveType ? conn.effectiveType.toUpperCase() : 'BROADBAND'})` : 'OFFLINE');
+      addKv('CLIENT IP', `${net.viewerIp || '127.0.0.1'}`);
+      addKv('ISP / ROUTE', net.viewerIsp || (lastScanResult?.network?.isp) || 'Localhost / Direct ISP');
+      addKv('UPSTREAM', `FuturisticSoftwares -> ${net.githubIp || '185.199.108.153'}`);
+      const nics = hostAuthState.sysinfo?.networkInterfaces || [];
+      nics.filter((n) => !n.internal).slice(0, 3).forEach((n) => {
+        addKv(n.name.toUpperCase(), `${n.address} • ${n.mac}`);
+      });
+    }
+
+    const vTrayNetBtn = SEC.el('button', {
+      type: 'button',
+      id: 'cmd-vtray-net-btn',
+      className: 'cmd-vtray-btn',
+      title: 'Inspect Wi-Fi, Network Interfaces, IP Address & ISP',
+      onClick: (e) => {
+        e.stopPropagation();
+        vVolPopOpen = false; vTrayVolPopEl.classList.add('is-hidden');
+        vNetPopOpen = !vNetPopOpen;
+        if (vNetPopOpen) renderVNetPopContent();
+        vTrayNetPopEl.classList.toggle('is-hidden', !vNetPopOpen);
+        playDeckSfx('tty-key');
+      }
+    }, [buildHudSvgIcon('vwifi', 'sm', 'emerald'), vTrayNetLbl]);
+
+    const vTrayVolBtn = SEC.el('button', {
+      type: 'button',
+      id: 'cmd-vtray-vol-btn',
+      className: 'cmd-vtray-btn',
+      title: 'Adjust CyberDeckOS Audio & Sound FX Volume',
+      onClick: (e) => {
+        e.stopPropagation();
+        vNetPopOpen = false; vTrayNetPopEl.classList.add('is-hidden');
+        vVolPopOpen = !vVolPopOpen;
+        vTrayVolPopEl.classList.toggle('is-hidden', !vVolPopOpen);
+        playDeckSfx('tty-key');
+      }
+    }, [buildHudSvgIcon('vvol', 'sm', ''), vTrayVolPctLbl]);
+
+    const vBezelResBtn = SEC.el('button', {
+      type: 'button',
+      id: 'cmd-vscreen-res-btn',
+      className: 'cmd-mini-btn',
+      text: 'RES: AUTO',
+      title: 'Configure Virtual Screen Display Resolution, Scale, Brightness & Conky HUD',
+      onClick: () => launchVirtualApp('vdisplay-cfg')
+    });
+
+    const vBezelFullBtn = SEC.el('button', {
+      type: 'button',
+      id: 'cmd-vscreen-full-btn',
+      className: 'cmd-mini-btn cmd-mini-btn--ok',
+      text: '⛶ FULL MODE',
+      title: 'Expand Virtual Screen Display to Full Screen Mode',
+      onClick: () => setVDisplayFullscreen(!vDisplayFull)
+    });
+
+    const vSnapPreviewEl = SEC.el('div', { className: 'cmd-vsnap-preview', 'aria-hidden': 'true' });
+    const vLockTimeEl = SEC.el('div', { className: 'cmd-vlock-time', text: '00:00:00' });
+    const vLockScreenEl = SEC.el('div', { id: 'cmd-vlock-screen', className: 'cmd-vlock-screen is-hidden' }, [
+      buildHudSvgIcon('vlock', 'lg', 'emerald'),
+      vLockTimeEl,
+      SEC.el('div', { className: 'cmd-deck-sec-lbl', text: 'CYBERDECK OS // VIRTUAL SCREEN STANDBY LOCK' }),
+      SEC.el('button', {
+        type: 'button',
+        className: 'cmd-mini-btn cmd-mini-btn--ok',
+        text: 'UNLOCK CYBERDECK OS ⟫',
+        onClick: () => { vLockScreenEl.classList.add('is-hidden'); playDeckSfx('tty-auth-ok'); }
+      })
+    ]);
+
+    // Authentic Right-Side Transparent Conky Telemetry HUD Panel (Live System, CPU, RAM, Wi-Fi/IP/ISP, Satellites & Threats!)
+    const vConkyClock = SEC.el('div', { className: 'cmd-vconky__clock', text: '--:--:--' });
+    const vConkyDate = SEC.el('div', { className: 'cmd-vconky__date', text: 'CYBERDECK OS // SYNCING...' });
+    const vConkyHostVal = SEC.el('span', { className: 'cmd-vconky__v', text: 'PINOYUNKNOWN' });
+    const vConkyKernelVal = SEC.el('span', { className: 'cmd-vconky__v', text: 'FS-OS CyberDeckOS 6.12' });
+    const vConkyUpVal = SEC.el('span', { className: 'cmd-vconky__v', text: 'ONLINE' });
+    const vConkyCpuVal = SEC.el('span', { className: 'cmd-vconky__v', text: '--%' });
+    const vConkyCpuFill = SEC.el('div', { className: 'cmd-vconky__bar-fill' });
+    const vConkyRamVal = SEC.el('span', { className: 'cmd-vconky__v', text: '--%' });
+    const vConkyRamFill = SEC.el('div', { className: 'cmd-vconky__bar-fill cmd-vconky__bar-fill--ram' });
+    const vConkyWifiVal = SEC.el('span', { className: 'cmd-vconky__v', text: 'ONLINE' });
+    const vConkyLanIpVal = SEC.el('span', { className: 'cmd-vconky__v', text: '127.0.0.1' });
+    const vConkyIspVal = SEC.el('span', { className: 'cmd-vconky__v', text: 'DIRECT / LOCAL' });
+    const vConkySatsVal = SEC.el('span', { className: 'cmd-vconky__v', text: '322 LIVE' });
+    const vConkyIocsVal = SEC.el('span', { className: 'cmd-vconky__v', text: '109+ IOCs' });
+    const vConkyResVal = SEC.el('span', { className: 'cmd-vconky__v', text: 'AUTO' });
+
+    const conkyRow = (k, valNode) => SEC.el('div', { className: 'cmd-vconky__row' }, [
+      SEC.el('span', { className: 'cmd-vconky__k', text: k }),
+      valNode
+    ]);
+
+    const vConkyEl = SEC.el('aside', { id: 'cmd-vconky', className: 'cmd-vconky', 'aria-label': 'Conky Live System Telemetry Overlay' }, [
+      vConkyClock,
+      vConkyDate,
+      SEC.el('div', { className: 'cmd-vconky__sec', text: 'SYSTEM // CYBERDECK OS' }),
+      conkyRow('HOST', vConkyHostVal),
+      conkyRow('OS', vConkyKernelVal),
+      conkyRow('UPTIME', vConkyUpVal),
+      conkyRow('DISPLAY', vConkyResVal),
+      SEC.el('div', { className: 'cmd-vconky__sec', text: 'PROCESSOR & MEMORY' }),
+      conkyRow('CPU LOAD', vConkyCpuVal),
+      SEC.el('div', { className: 'cmd-vconky__bar' }, [vConkyCpuFill]),
+      conkyRow('MEMORY', vConkyRamVal),
+      SEC.el('div', { className: 'cmd-vconky__bar' }, [vConkyRamFill]),
+      SEC.el('div', { className: 'cmd-vconky__sec', text: 'WI-FI & NETWORK' }),
+      conkyRow('LINK', vConkyWifiVal),
+      conkyRow('IP ADDR', vConkyLanIpVal),
+      conkyRow('ISP', vConkyIspVal),
+      SEC.el('div', { className: 'cmd-vconky__sec', text: 'ORBITAL & OSINT' }),
+      conkyRow('SATELLITES', vConkySatsVal),
+      conkyRow('CYBER IOCs', vConkyIocsVal)
+    ]);
+
+    // Linux / Debian KDE CyberDeckOS Authentic Booting Sequence Overlay
+    const vBootLogEl = SEC.el('div', { className: 'cmd-vboot-log' });
+    const vBootFillEl = SEC.el('div', { className: 'cmd-vboot-fill' });
+    const vBootPctEl = SEC.el('span', { text: '0%' });
+    let vBootDoneCb = null;
+    function finishVirtualOsBoot() {
+      vBootTimers.forEach((t) => clearTimeout(t));
+      vBootTimers = [];
+      if (vBootProgressTimer) { clearInterval(vBootProgressTimer); vBootProgressTimer = 0; }
+      vBootFillEl.style.width = '100%';
+      vBootPctEl.textContent = '100% // READY';
+      vBootOverlayEl.classList.add('is-hidden');
+      const cb = vBootDoneCb;
+      vBootDoneCb = null;
+      if (typeof cb === 'function') cb();
+    }
+    const vBootOverlayEl = SEC.el('div', { id: 'cmd-vboot-overlay', className: 'cmd-vboot-overlay is-hidden' }, [
+      SEC.el('div', { className: 'cmd-vboot-head' }, [
+        SEC.el('div', {}, [
+          SEC.el('div', { className: 'cmd-vboot-title', text: 'FUTURISTIC SOFTWARES // CYBERDECK OS v11.0.0' }),
+          SEC.el('div', { className: 'cmd-vboot-sub', text: 'FS-OS VIRTUAL SCREEN DISPLAY // LINUX KERNEL 6.12-CYBERDECK' })
+        ]),
+        SEC.el('button', { type: 'button', id: 'cmd-vboot-skip-btn', className: 'cmd-mini-btn cmd-mini-btn--ok', text: 'SKIP BOOT ⟫', onClick: () => finishVirtualOsBoot() })
+      ]),
+      vBootLogEl,
+      SEC.el('div', { className: 'cmd-vboot-foot' }, [
+        SEC.el('div', { className: 'cmd-vboot-track' }, [vBootFillEl]),
+        vBootPctEl
+      ])
+    ]);
+
+    function playVirtualOsBoot(force, onComplete) {
+      if (!force && vOsBootPlayed) {
+        if (typeof onComplete === 'function') onComplete();
+        return;
+      }
+      vOsBootPlayed = true;
+      vBootTimers.forEach((t) => clearTimeout(t));
+      vBootTimers = [];
+      if (vBootProgressTimer) { clearInterval(vBootProgressTimer); vBootProgressTimer = 0; }
+      vBootLogEl.textContent = '';
+      vBootFillEl.style.width = '0%';
+      vBootPctEl.textContent = '0% // 13.5s';
+      vBootDoneCb = onComplete || null;
+      vBootOverlayEl.classList.remove('is-hidden');
+      playDeckSfx('tty-boot');
+
+      const bootSteps = [
+        ['[    0.000000] GRUB2 // Loading Linux 6.12.14-cyberdeck-amd64 (FS-OS CyberDeckOS)...', false],
+        ['[    0.412804] Linux version 6.12.14-cyberdeck-amd64 (team-white-hat@FuturisticSoftwares) #1 SMP PREEMPT_DYNAMIC', false],
+        ['[  OK  ]', 'Reached target Local Encrypted Volumes & AES-256-GCM Source Integrity Shield.'],
+        ['[  OK  ]', 'Mounted Virtual RootFS (/dev/cyberdeck0) & Persistent IndexedDB Media Vault (.mp4/.png/.jpg).'],
+        ['[  OK  ]', 'Started systemd-udevd Kernel Device Manager & Multi-Resolution Display Controller.'],
+        ['[  OK  ]', 'Initialized GPU WebGL Surface & Adaptive Display Scaling (1280x720 .. 2560x1440).'],
+        ['[  OK  ]', 'Started NetworkManager — Wi-Fi / Ethernet NICs, Viewer IP & ISP Telemetry Active.'],
+        ['[  OK  ]', 'Started PipeWire Cybernetic Sound FX & Master Volume Mixer Daemon.'],
+        ['[  OK  ]', 'Started Conky Real-Time Desktop Telemetry HUD (Clock / CPU / RAM / Wi-Fi / IP / ISP).'],
+        ['[  OK  ]', 'Synchronized 322 Live CelesTrak 3D Orbital Satellites & JPL J2000 Solar Ephemeris.'],
+        ['[  OK  ]', 'Loaded Real-Time Global Cyber Warfare Feeds (SANS DShield, Feodo C2, PhishStats, Ransomware.live).'],
+        ['[  OK  ]', 'Initialized MapLibre Real 3D Spherical Earth Globe & All GOD\'S EYE OSINT Tools.'],
+        ['[  OK  ]', 'Mounted Localhost Host Bridge CLI Runtime: PowerShell 7, Python 3, pip, Node.js, npm & Git.'],
+        ['[  OK  ]', 'Verified GitHub & npm Auto-Backup Repo Sync Engine (TerminalDeck & TerminalDeck-WebUI).'],
+        ['[  OK  ]', 'Loaded Borderless Tactical Vector SVG HUD Desktop Icons & Aero-Snap Window Compositor.'],
+        ['[  OK  ]', 'Armed Mechanical RGB Touch Keyboard Cross-Screen Magnetic Docking Service.'],
+        ['[  OK  ]', 'Started CyberDeckOS Desktop Compositor — Graphical Virtual Display Target Reached.'],
+        ['[  OK  ]', 'Welcome, Team White Hat // CyberDeckOS Virtual Display Monitor-01 Ready.']
+      ];
+
+      const totalBootMs = 13500;
+      const stepDelay = Math.floor((totalBootMs - 900) / bootSteps.length);
+      const startBootTs = performance.now();
+
+      vBootProgressTimer = setInterval(() => {
+        if (vBootOverlayEl.classList.contains('is-hidden')) {
+          clearInterval(vBootProgressTimer);
+          vBootProgressTimer = 0;
+          return;
+        }
+        const elapsed = performance.now() - startBootTs;
+        const pct = Math.min(100, Math.round((elapsed / totalBootMs) * 100));
+        const remSec = Math.max(0, (totalBootMs - elapsed) / 1000).toFixed(1);
+        vBootFillEl.style.width = `${pct}%`;
+        vBootPctEl.textContent = `${pct}% // ${remSec}s`;
+      }, 65);
+
+      bootSteps.forEach((step, idx) => {
+        const tid = setTimeout(() => {
+          if (step[1] === false) {
+            vBootLogEl.appendChild(SEC.el('div', { className: 'cmd-vboot-ln', text: step[0] }));
+          } else {
+            vBootLogEl.appendChild(SEC.el('div', { className: 'cmd-vboot-ln' }, [
+              SEC.el('span', { className: 'cmd-vboot-ok', text: step[0] }),
+              SEC.el('span', { text: step[1] })
+            ]));
+          }
+          vBootLogEl.scrollTop = vBootLogEl.scrollHeight;
+          playDeckSfx('tty-key');
+        }, idx * stepDelay);
+        vBootTimers.push(tid);
+      });
+      vBootTimers.push(setTimeout(() => {
+        playDeckSfx('tty-auth-ok');
+        finishVirtualOsBoot();
+      }, totalBootMs));
+    }
+
+    const vDesktopEl = SEC.el('div', { className: 'cmd-vscreen-desktop', dataset: { vwall: 'nebula' } }, [
+      vBgLayerEl,
+      vSnapPreviewEl,
+      vConkyEl,
+      SEC.el('div', { className: 'cmd-vscreen-watermark' }, [
+        SEC.el('div', { text: `CYBERDECK OS // FS-OS VIRTUAL MONITOR-01 // v${deckManifest.version || '11.0.0'}` }),
+        SEC.el('div', { text: 'RIGHT-CLICK DESKTOP FOR OS MENU • DRAG WINDOWS TO EDGES TO MAGNETIC-SNAP' })
+      ])
+    ]);
+    const vStageEl = SEC.el('div', { className: 'cmd-vscreen-stage' }, [vDesktopEl]);
+
+    function applyVDisplayConfigToDom() {
+      const resObj = VDISP_RESOLUTIONS.find((r) => r.id === vDispCfg.resolution) || VDISP_RESOLUTIONS[0];
+      vBezelResBtn.textContent = `RES: ${resObj.id.toUpperCase()}`;
+      vConkyResVal.textContent = resObj.id === 'auto'
+        ? `${Math.round(vDesktopEl.offsetWidth || global.innerWidth)}×${Math.round(vDesktopEl.offsetHeight || global.innerHeight)}`
+        : `${resObj.id} (${vDispCfg.scale}%)`;
+      vConkyEl.classList.toggle('is-hidden', !vDispCfg.showConky);
+
+      const filters = [
+        `brightness(${vDispCfg.brightness}%)`,
+        `contrast(${vDispCfg.contrast}%)`
+      ];
+      if (vDispCfg.nightLight) filters.push('sepia(24%) saturate(112%)');
+      vDesktopEl.style.filter = filters.join(' ');
+      vDesktopEl.style.fontSize = `${vDispCfg.scale}%`;
+
+      if (resObj.w > 0 && resObj.h > 0 && vStageEl) {
+        const sr = vStageEl.getBoundingClientRect();
+        const availW = Math.max(480, sr.width || global.innerWidth - 16);
+        const availH = Math.max(300, sr.height || global.innerHeight - 90);
+        const aspect = resObj.w / resObj.h;
+        let targetW = availW;
+        let targetH = Math.round(targetW / aspect);
+        if (targetH > availH) {
+          targetH = availH;
+          targetW = Math.round(targetH * aspect);
+        }
+        vStageEl.classList.add('has-fixed-res');
+        vDesktopEl.style.width = `${targetW}px`;
+        vDesktopEl.style.height = `${targetH}px`;
+      } else {
+        vStageEl.classList.remove('has-fixed-res');
+        vDesktopEl.style.width = '100%';
+        vDesktopEl.style.height = '100%';
+      }
+      if (vOpenWindows.has('vworld') && global.FS_WORLD && typeof global.FS_WORLD.resize === 'function') {
+        setTimeout(() => global.FS_WORLD.resize(), 90);
+      }
+    }
+
+    const V_APP_DEFS = [
+      { id: 'vworld', tone: 'emerald', label: 'WORLD 3D', cat: 'hud', w: 980, h: 580 },
+      { id: 'vpwsh', tone: 'emerald', label: 'PowerShell', cat: 'app', w: 640, h: 400 },
+      { id: 'vfiles', tone: '', label: 'File System', cat: 'app', w: 500, h: 340 },
+      { id: 'vapps', tone: '', label: 'PC Programs', cat: 'app', w: 500, h: 340 },
+      { id: 'vweb', tone: '', label: 'Net Scanner', cat: 'app', w: 520, h: 360 },
+      { id: 'vpad', tone: '', label: 'CyberPad', cat: 'app', w: 460, h: 320 },
+      { id: 'vcalc', tone: 'amber', label: 'Sci-Calc', cat: 'app', w: 310, h: 365 },
+      { id: 'vtaskmgr', tone: 'emerald', label: 'Task Mgr', cat: 'app', w: 490, h: 340 },
+      { id: 'vdisplay-cfg', tone: 'amber', label: 'Display Res', cat: 'app', w: 470, h: 390 },
+      { id: 'vhud-sysmon', tone: '', label: 'SysMon HUD', cat: 'hud', w: 460, h: 320 },
+      { id: 'vhud-threats', tone: 'danger', label: 'Threats HUD', cat: 'hud', w: 520, h: 340 },
+      { id: 'vhud-sats', tone: '', label: 'Sats HUD', cat: 'hud', w: 480, h: 330 },
+      { id: 'vhud-security', tone: 'emerald', label: 'Shield HUD', cat: 'hud', w: 460, h: 320 }
+    ];
+
+    const V_WORLD_TOOLS = [
+      { tool: 'warfare', mode: 'cyber-warfare-dark', label: 'Cyber Warfare 3D' },
+      { tool: 'incidents', mode: 'satellite-3d', label: 'Live Incidents' },
+      { tool: 'gov', mode: 'satellite-3d', label: 'Live Sites / Gov' },
+      { tool: 'archive', mode: 'satellite-3d', label: 'Cyber Archive' },
+      { tool: 'search', mode: 'satellite-3d', label: 'Global OSINT Search' },
+      { tool: 'scanner', mode: 'satellite-3d', label: 'Deep URL Scanner' },
+      { tool: 'analytics', mode: 'satellite-3d', label: 'Threat Analytics' },
+      { tool: 'reports', mode: 'satellite-3d', label: 'Incident Reports' },
+      { tool: 'layers', mode: 'satellite-3d', label: 'OSINT Map Layers' }
+    ];
+
+    let pendingVWorldOpts = null;
+    function launchVirtualWorldTool(toolId, mapMode) {
+      pendingVWorldOpts = { mode: mapMode || 'satellite-3d', tool: toolId || '' };
+      if (vOpenWindows.has('vworld')) {
+        const w = launchVirtualApp('vworld');
+        if (global.FS_WORLD && typeof global.FS_WORLD.openEmbeddedWorldTool === 'function' && toolId) {
+          setTimeout(() => global.FS_WORLD.openEmbeddedWorldTool(toolId), 120);
+        }
+        return w;
+      }
+      return launchVirtualApp('vworld');
+    }
+
+    const vDesktopIconsEl = SEC.el('div', { className: 'cmd-vdesktop-icons' }, V_APP_DEFS.map((app) =>
+      SEC.el('button', {
+        type: 'button',
+        className: 'cmd-vicon',
+        dataset: { vicon: app.id },
+        title: `Launch ${app.label} inside FS-OS Virtual Screen Display`,
+        onClick: () => launchVirtualApp(app.id)
+      }, [
+        buildHudSvgIcon(app.id, '', app.tone),
+        SEC.el('span', { className: 'cmd-vicon__lbl', text: app.label })
+      ])
+    ));
+    vDesktopEl.appendChild(vDesktopIconsEl);
+
+    function tileVirtualWindows() {
+      const openList = Array.from(vOpenWindows.values()).filter((w) => !w.minimized);
+      if (!openList.length) return;
+      const dRect = vDesktopEl.getBoundingClientRect();
+      const deskW = Math.max(460, dRect.width || 760);
+      const deskH = Math.max(300, dRect.height || 460);
+      const leftPad = 100;
+      const availW = Math.max(320, deskW - leftPad - 10);
+      const cols = openList.length === 1 ? 1 : 2;
+      const rows = Math.ceil(openList.length / cols);
+      const cw = Math.floor((availW - (cols - 1) * 8) / cols);
+      const ch = Math.floor((deskH - 16 - (rows - 1) * 8) / rows);
+      openList.forEach((w, idx) => {
+        w.maximized = false;
+        w.el.classList.remove('is-maximized');
+        const col = idx % cols;
+        const row = Math.floor(idx / cols);
+        w.el.style.left = `${leftPad + col * (cw + 8)}px`;
+        w.el.style.top = `${8 + row * (ch + 8)}px`;
+        w.el.style.width = `${cw}px`;
+        w.el.style.height = `${ch}px`;
+        if (w.id === 'vworld' && global.FS_WORLD && typeof global.FS_WORLD.resize === 'function') {
+          setTimeout(() => global.FS_WORLD.resize(), 80);
+        }
+      });
+      playDeckSfx('tty-exec');
+    }
+
+    function minimizeAllVirtualWindows() {
+      vOpenWindows.forEach((w) => {
+        w.minimized = true;
+        w.el.classList.add('is-minimized');
+      });
+      renderVTaskbarPills();
+      playDeckSfx('close');
+    }
+
+    // Real Virtual OS Right-Click Desktop Context Menu (With ALL WORLD Tools, Display Resolution, Conky & Linux Reboot!)
+    const vCtxMenuEl = SEC.el('div', { id: 'cmd-vctx-menu', className: 'cmd-vctx-menu is-hidden' }, [
+      SEC.el('button', { type: 'button', className: 'cmd-vctx-item', onClick: () => { vCtxMenuEl.classList.add('is-hidden'); launchVirtualWorldTool('', 'satellite-3d'); } }, [buildHudSvgIcon('vworld', 'sm', 'emerald'), SEC.el('span', { text: 'Open WORLD 3D (Real 3D Earth)' })]),
+      SEC.el('button', { type: 'button', className: 'cmd-vctx-item', onClick: () => { vCtxMenuEl.classList.add('is-hidden'); launchVirtualWorldTool('warfare', 'cyber-warfare-dark'); } }, [buildHudSvgIcon('vhud-threats', 'sm', 'danger'), SEC.el('span', { text: 'WORLD: Live Cyber Warfare' })]),
+      SEC.el('button', { type: 'button', className: 'cmd-vctx-item', onClick: () => { vCtxMenuEl.classList.add('is-hidden'); launchVirtualWorldTool('incidents', 'satellite-3d'); } }, [buildHudSvgIcon('vweb', 'sm', 'amber'), SEC.el('span', { text: 'WORLD: Live Incidents & Gov' })]),
+      SEC.el('button', { type: 'button', className: 'cmd-vctx-item', onClick: () => { vCtxMenuEl.classList.add('is-hidden'); launchVirtualApp('vpwsh'); } }, [buildHudSvgIcon('vpwsh', 'sm', 'emerald'), SEC.el('span', { text: 'New PowerShell / Python / Git CLI' })]),
+      SEC.el('button', { type: 'button', className: 'cmd-vctx-item', onClick: () => { vCtxMenuEl.classList.add('is-hidden'); launchVirtualApp('vtaskmgr'); } }, [buildHudSvgIcon('vtaskmgr', 'sm', 'emerald'), SEC.el('span', { text: 'Open OS Task Manager' })]),
+      SEC.el('div', { className: 'cmd-vctx-sep' }),
+      SEC.el('button', { type: 'button', className: 'cmd-vctx-item', onClick: () => { vCtxMenuEl.classList.add('is-hidden'); launchVirtualApp('vdisplay-cfg'); } }, [buildHudSvgIcon('vdisplay-cfg', 'sm', 'amber'), SEC.el('span', { text: 'Display Resolution & Adjustments' })]),
+      SEC.el('button', { type: 'button', className: 'cmd-vctx-item', onClick: () => { vCtxMenuEl.classList.add('is-hidden'); vBgStudioOpen = true; vBgStudioEl.classList.remove('is-hidden'); } }, [buildHudSvgIcon('vbg', 'sm', ''), SEC.el('span', { text: 'Change Background (.MP4 / .PNG / .JPG)' })]),
+      SEC.el('button', { type: 'button', className: 'cmd-vctx-item', onClick: () => { vCtxMenuEl.classList.add('is-hidden'); vDispCfg.showConky = !vDispCfg.showConky; saveVDispCfg(); applyVDisplayConfigToDom(); } }, [buildHudSvgIcon('vhud-sysmon', 'sm', ''), SEC.el('span', { text: 'Toggle Right-Side Conky HUD' })]),
+      SEC.el('button', { type: 'button', className: 'cmd-vctx-item', onClick: () => { vCtxMenuEl.classList.add('is-hidden'); tileVirtualWindows(); } }, [buildHudSvgIcon('vapps', 'sm', ''), SEC.el('span', { text: 'Tile Windows Side-by-Side' })]),
+      SEC.el('button', { type: 'button', className: 'cmd-vctx-item', onClick: () => { vCtxMenuEl.classList.add('is-hidden'); minimizeAllVirtualWindows(); } }, [buildHudSvgIcon('vfiles', 'sm', ''), SEC.el('span', { text: 'Show Desktop (Minimize All)' })]),
+      SEC.el('div', { className: 'cmd-vctx-sep' }),
+      SEC.el('button', { type: 'button', className: 'cmd-vctx-item', onClick: () => { vCtxMenuEl.classList.add('is-hidden'); setVDisplayFullscreen(!vDisplayFull); } }, [buildHudSvgIcon('vstart', 'sm', ''), SEC.el('span', { text: 'Toggle Full Screen Monitor' })]),
+      SEC.el('button', { type: 'button', className: 'cmd-vctx-item', onClick: () => { vCtxMenuEl.classList.add('is-hidden'); playVirtualOsBoot(true); } }, [buildHudSvgIcon('vstart', 'sm', 'emerald'), SEC.el('span', { text: 'Reboot CyberDeckOS (Linux Boot)' })]),
+      SEC.el('button', { type: 'button', className: 'cmd-vctx-item', onClick: () => { vCtxMenuEl.classList.add('is-hidden'); vLockScreenEl.classList.remove('is-hidden'); } }, [buildHudSvgIcon('vlock', 'sm', 'amber'), SEC.el('span', { text: 'Lock Virtual OS Screen' })])
+    ]);
+    vDesktopEl.appendChild(vCtxMenuEl);
+
+    vDesktopEl.addEventListener('contextmenu', (e) => {
+      if (e.target.closest('.cmd-vwin')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const dr = vDesktopEl.getBoundingClientRect();
+      const mx = Math.max(8, Math.min(dr.width - 240, e.clientX - dr.left));
+      const my = Math.max(8, Math.min(dr.height - 340, e.clientY - dr.top));
+      vCtxMenuEl.style.left = `${Math.round(mx)}px`;
+      vCtxMenuEl.style.top = `${Math.round(my)}px`;
+      vCtxMenuEl.classList.remove('is-hidden');
+      playDeckSfx('tty-key');
+    });
+
+    const vStartMenuEl = SEC.el('div', { className: 'cmd-vstart-menu is-hidden' }, [
+      SEC.el('div', { className: 'cmd-deck-sec-lbl', text: 'CYBERDECK OS APPLICATIONS & DEV CLI' }),
+      SEC.el('div', { className: 'cmd-vstart-grid' }, V_APP_DEFS.filter((a) => a.cat === 'app').map((a) =>
+        SEC.el('button', {
+          type: 'button',
+          className: 'cmd-mini-btn',
+          onClick: () => { vStartMenuOpen = false; vStartMenuEl.classList.add('is-hidden'); vStartBtn.classList.remove('is-active'); launchVirtualApp(a.id); }
+        }, [buildHudSvgIcon(a.id, 'sm', a.tone), SEC.el('span', { text: ` ${a.label}` })])
+      )),
+      SEC.el('div', { className: 'cmd-deck-sec-lbl', text: 'WORLD 3D // ALL OSINT & CYBER WARFARE TOOLS' }),
+      SEC.el('div', { className: 'cmd-vstart-grid' }, V_WORLD_TOOLS.map((wt) =>
+        SEC.el('button', {
+          type: 'button',
+          className: 'cmd-mini-btn cmd-mini-btn--ok',
+          onClick: () => { vStartMenuOpen = false; vStartMenuEl.classList.add('is-hidden'); vStartBtn.classList.remove('is-active'); launchVirtualWorldTool(wt.tool, wt.mode); }
+        }, [buildHudSvgIcon('vworld', 'sm', 'emerald'), SEC.el('span', { text: ` ${wt.label}` })])
+      )),
+      SEC.el('div', { className: 'cmd-deck-sec-lbl', text: 'LIVE TELEMETRY HUD PANEL DRAWERS' }),
+      SEC.el('div', { className: 'cmd-vstart-grid' }, V_APP_DEFS.filter((a) => a.cat === 'hud').map((a) =>
+        SEC.el('button', {
+          type: 'button',
+          className: 'cmd-mini-btn',
+          onClick: () => { vStartMenuOpen = false; vStartMenuEl.classList.add('is-hidden'); vStartBtn.classList.remove('is-active'); launchVirtualApp(a.id); }
+        }, [buildHudSvgIcon(a.id, 'sm', a.tone), SEC.el('span', { text: ` ${a.label}` })])
+      )),
+      SEC.el('div', { className: 'cmd-deck-sec-lbl', text: 'CYBERDECK OS SYSTEM CONTROLS' }),
+      SEC.el('div', { className: 'cmd-action-row' }, [
+        SEC.el('button', { type: 'button', className: 'cmd-mini-btn cmd-mini-btn--ok', text: '↻ UPDATE GIT/NPM', onClick: () => { vStartMenuOpen = false; vStartMenuEl.classList.add('is-hidden'); runDeckRepoUpdate('all', 'all'); } }),
+        SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: 'DISPLAY RES', onClick: () => { vStartMenuOpen = false; vStartMenuEl.classList.add('is-hidden'); launchVirtualApp('vdisplay-cfg'); } }),
+        SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: 'BG MEDIA', onClick: () => { vStartMenuOpen = false; vStartMenuEl.classList.add('is-hidden'); vBgStudioOpen = true; vBgStudioEl.classList.remove('is-hidden'); } }),
+        SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: 'REBOOT OS', onClick: () => { vStartMenuOpen = false; vStartMenuEl.classList.add('is-hidden'); playVirtualOsBoot(true); } }),
+        SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: 'LOCK', onClick: () => { vStartMenuOpen = false; vStartMenuEl.classList.add('is-hidden'); vLockScreenEl.classList.remove('is-hidden'); } }),
+        SEC.el('button', { type: 'button', className: 'cmd-mini-btn cmd-mini-btn--amber', text: 'HIDE', onClick: () => toggleVirtualDisplay(false) })
+      ])
+    ]);
+
+    vDesktopEl.addEventListener('pointerdown', (e) => {
+      if (!e.target.closest('.cmd-vctx-menu')) {
+        vCtxMenuEl.classList.add('is-hidden');
+      }
+      if (vStartMenuOpen && !e.target.closest('.cmd-vstart-menu') && !e.target.closest('.cmd-vstart-btn')) {
+        vStartMenuOpen = false;
+        vStartMenuEl.classList.add('is-hidden');
+        vStartBtn.classList.remove('is-active');
+      }
+      if (vBgStudioOpen && !e.target.closest('.cmd-vbg-studio') && !e.target.closest('#cmd-vscreen-bg-btn')) {
+        vBgStudioOpen = false;
+        vBgStudioEl.classList.add('is-hidden');
+      }
+      if (vVolPopOpen && !e.target.closest('#cmd-vtray-vol-pop') && !e.target.closest('#cmd-vtray-vol-btn')) {
+        vVolPopOpen = false;
+        vTrayVolPopEl.classList.add('is-hidden');
+      }
+      if (vNetPopOpen && !e.target.closest('#cmd-vtray-net-pop') && !e.target.closest('#cmd-vtray-net-btn')) {
+        vNetPopOpen = false;
+        vTrayNetPopEl.classList.add('is-hidden');
+      }
+    });
+
+    function renderVTaskbarPills() {
+      vTaskbarPillsEl.textContent = '';
+      vTaskbarPillsEl.appendChild(vStartBtn);
+      vOpenWindows.forEach((winObj) => {
+        const pill = SEC.el('button', {
+          type: 'button',
+          className: `cmd-vtask-pill${winObj.minimized ? ' is-min' : ''}`,
+          onClick: () => {
+            if (winObj.minimized) {
+              winObj.minimized = false;
+              winObj.el.classList.remove('is-minimized');
+              if (winObj.id === 'vworld' && global.FS_WORLD && typeof global.FS_WORLD.resize === 'function') {
+                setTimeout(() => global.FS_WORLD.resize(), 80);
+              }
+            }
+            vWinZ += 1;
+            winObj.el.style.zIndex = String(vWinZ);
+            renderVTaskbarPills();
+          }
+        }, [buildHudSvgIcon(winObj.id, 'sm', winObj.def.tone), SEC.el('span', { text: winObj.def.label })]);
+        vTaskbarPillsEl.appendChild(pill);
+      });
+    }
+
+    // Shared Dynamic Custom $PROFILE Banner & Prompt Renderers (Crisp UTF-8 Across BOTH Main Tab & Virtual Screen PowerShell App!)
+    function renderSharedCustomBanner(ps) {
+      const wrap = SEC.el('div', { className: 'cmd-pwsh-banner' });
+      const rawLines = String(ps?.customBannerRaw || '').split(/\r?\n/);
+      let asciiBuf = [];
+      const flushAscii = () => {
+        if (!asciiBuf.length) return;
+        wrap.appendChild(SEC.el('pre', { className: 'cmd-whd-ascii', text: asciiBuf.join('\n') }));
+        asciiBuf = [];
+      };
+      const metaRows = [];
+      const flushMeta = () => {
+        if (!metaRows.length) return;
+        wrap.appendChild(SEC.el('div', { className: 'cmd-whd-meta' }, metaRows.splice(0, metaRows.length)));
+      };
+      rawLines.forEach((ln) => {
+        if (/[█╔╗╚╝║═▓▒░]/.test(ln)) {
+          flushMeta();
+          asciiBuf.push(ln);
+          return;
+        }
+        flushAscii();
+        const trimmed = ln.trim();
+        if (!trimmed) return;
+        const metaMatch = trimmed.match(/^(\[\s*[^\]]+\s*\])\s+(.+)$/);
+        if (metaMatch) {
+          metaRows.push(SEC.el('div', { className: 'cmd-whd-meta-row' }, [
+            SEC.el('span', { className: 'cmd-whd-meta-k', text: metaMatch[1] }),
+            SEC.el('span', { className: 'cmd-whd-meta-v', text: metaMatch[2] })
+          ]));
+          return;
+        }
+        flushMeta();
+        if (/^((https?:\/\/)?(www\.)?[a-z0-9-]+\.[a-z]{2,}\/\S+|@\w+)$/i.test(trimmed)) {
+          wrap.appendChild(SEC.el('div', { className: 'cmd-whd-ig', text: trimmed }));
+        } else {
+          wrap.appendChild(SEC.el('div', { className: 'cmd-whd-load', text: ln }));
+        }
+      });
+      flushAscii();
+      flushMeta();
+      if ((ps?.profileLoadMs || 0) > 0 && !/Loading personal and system profiles/i.test(ps?.customBannerRaw || '')) {
+        wrap.appendChild(SEC.el('div', { className: 'cmd-whd-load', text: `Loading personal and system profiles took ${ps.profileLoadMs}ms.` }));
+      }
+      return wrap;
+    }
+
+    function formatSharedCustomPrompt(ps, cwdPath) {
+      const rawP = String(ps?.customPromptRaw || '').trim();
+      if (!rawP) return { topLines: [], inputPrefix: `PS ${cwdPath}>` };
+      const replaced = ps?.cwd ? rawP.split(ps.cwd).join(cwdPath) : rawP;
+      const pLines = replaced.split(/\r?\n/).filter((l) => l.length > 0);
+      if (pLines.length >= 2) return { topLines: pLines.slice(0, -1), inputPrefix: pLines[pLines.length - 1] };
+      return { topLines: [], inputPrefix: pLines[0] || `PS ${cwdPath}>` };
+    }
+
+    function renderSharedPromptTop(lineText) {
+      const m = lineText.match(/^([┌╭─═+\-\w*!@#]+)\(([^)]+)\)(-\[)([^\]]+)(\].*)$/);
+      if (m) {
+        return SEC.el('div', { className: 'cmd-whd-prompt-top' }, [
+          SEC.el('span', { className: 'cmd-whd-red', text: `${m[1]}(` }),
+          SEC.el('span', { className: 'cmd-whd-cyan', text: m[2] }),
+          SEC.el('span', { className: 'cmd-whd-red', text: `)${m[3]}` }),
+          SEC.el('span', { className: 'cmd-whd-cyan', text: m[4] }),
+          SEC.el('span', { className: 'cmd-whd-red', text: m[5] })
+        ]);
+      }
+      return SEC.el('div', { className: 'cmd-whd-prompt-top cmd-whd-cyan', text: lineText });
+    }
+
+    function renderSharedPromptPrefix(prefixText) {
+      const m = prefixText.match(/^([└╰─+\s]+)([$#>%]+.*)$/);
+      if (m) {
+        return [SEC.el('span', { className: 'cmd-whd-red', text: m[1] }), SEC.el('span', { className: 'cmd-whd-green', text: m[2] })];
+      }
+      return [SEC.el('span', { className: 'cmd-whd-green', text: prefixText })];
+    }
+
+    function populateVirtualWindowBody(appId, bodyEl, winObjRef) {
+      if (appId === 'vworld') {
+        bodyEl.classList.add('cmd-vwin__body--world');
+        if (global.FS_WORLD && typeof global.FS_WORLD.mountInVirtualDisplay === 'function') {
+          const opts = pendingVWorldOpts || { mode: 'satellite-3d' };
+          pendingVWorldOpts = null;
+          const ok = global.FS_WORLD.mountInVirtualDisplay(bodyEl, () => {
+            if (winObjRef && winObjRef.el && winObjRef.el.isConnected) {
+              winObjRef.el.remove();
+            }
+            vOpenWindows.delete('vworld');
+            renderVTaskbarPills();
+          }, opts);
+          if (!ok) {
+            bodyEl.classList.remove('cmd-vwin__body--world');
+            bodyEl.appendChild(SEC.el('div', { className: 'cmd-deck-empty', text: 'WORLD 3D OSINT requires Admin Terminal clearance.' }));
+          }
+        } else {
+          bodyEl.appendChild(SEC.el('div', { className: 'cmd-deck-empty', text: 'WORLD 3D Engine initializing...' }));
+        }
+        return;
+      }
+
+      bodyEl.textContent = '';
+      const kv = (k, v) => SEC.el('div', { className: 'cmd-kv-row' }, [
+        SEC.el('span', { className: 'cmd-kv-k', text: k }),
+        SEC.el('span', { className: 'cmd-kv-v', text: String(v ?? 'N/A') })
+      ]);
+
+      if (appId === 'vpwsh') {
+        const ps = hostAuthState.pwshState;
+        const hasCustom = Boolean(ps && ps.hasCustomProfile);
+        const activeCwd = hostAuthState.cwd || ps?.cwd || 'C:\\Users\\Operator';
+        const outPre = SEC.el('div', { className: 'cmd-pwsh-screen' });
+        const renderLog = () => {
+          const curPs = hostAuthState.pwshState;
+          const curCustom = Boolean(curPs && curPs.hasCustomProfile);
+          const curCwd = hostAuthState.cwd || curPs?.cwd || activeCwd;
+          outPre.textContent = '';
+          if (curCustom) {
+            outPre.appendChild(renderSharedCustomBanner(curPs));
+          } else {
+            const stockTxt = curPs?.stockBanner || 'Windows PowerShell\nCopyright (C) Microsoft Corporation. All rights reserved.\nAuthenticate Host Bridge on localhost for real host PowerShell execution.';
+            outPre.appendChild(SEC.el('div', { className: 'cmd-pwsh-banner', text: stockTxt }));
+          }
+          shellExecLog.slice(-12).forEach((ent) => {
+            const entCwd = ent.cwd || curCwd;
+            if (curCustom) {
+              const pr = formatSharedCustomPrompt(curPs, entCwd);
+              pr.topLines.forEach((tl) => outPre.appendChild(renderSharedPromptTop(tl)));
+              outPre.appendChild(SEC.el('div', { className: 'cmd-pwsh-cmdline' }, [
+                ...renderSharedPromptPrefix(pr.inputPrefix),
+                SEC.el('span', { text: ` ${ent.command}` })
+              ]));
+            } else {
+              outPre.appendChild(SEC.el('div', { className: 'cmd-pwsh-cmdline', text: `PS ${entCwd}> ${ent.command}` }));
+            }
+            if (ent.stdout) outPre.appendChild(SEC.el('pre', { className: 'cmd-pwsh-stdout', text: ent.stdout }));
+            if (ent.stderr) outPre.appendChild(SEC.el('pre', { className: 'cmd-pwsh-stderr', text: ent.stderr }));
+          });
+          outPre.scrollTop = outPre.scrollHeight;
+        };
+        renderLog();
+        const vIn = SEC.el('input', {
+          type: 'text',
+          className: 'cmd-pwsh-input',
+          placeholder: 'Run PowerShell cmdlet inside Virtual Screen (e.g. Get-Date, Get-Help, ls, ipconfig)...',
+          autocomplete: 'off'
+        });
+        vIn.addEventListener('focus', () => { lastFocusedInput = vIn; });
+        const activePr = hasCustom ? formatSharedCustomPrompt(ps, activeCwd) : null;
+        const formEl = SEC.el('form', {
+          className: 'cmd-pwsh-inputwrap',
+          onSubmit: async (e) => {
+            e.preventDefault();
+            const val = vIn.value.trim();
+            if (!val) return;
+            vIn.value = '';
+            if (hostAuthState.authenticated) {
+              await runHostShellCommand('powershell', val);
+              renderLog();
+            } else {
+              shellExecLog.push({ ts: new Date().toISOString().slice(11, 19), shell: 'powershell', cwd: 'V-SCREEN', command: val, exitCode: 0, durationMs: 1, stdout: '[SANDBOX] Authenticate via AUTH HOST on localhost to execute real Windows PowerShell commands.', stderr: '' });
+              renderLog();
+            }
+          }
+        }, [
+          ...(hasCustom && activePr ? activePr.topLines.map((tl) => renderSharedPromptTop(tl)) : []),
+          SEC.el('div', { className: 'cmd-pwsh-inputbar' }, [
+            SEC.el('span', { className: 'cmd-pwsh-prompt' }, hasCustom && activePr
+              ? renderSharedPromptPrefix(activePr.inputPrefix)
+              : [document.createTextNode(`PS ${activeCwd}>`)]
+            ),
+            vIn,
+            SEC.el('button', { type: 'submit', className: 'cmd-mini-btn cmd-mini-btn--ok', text: 'RUN ↵' })
+          ])
+        ]);
+        bodyEl.appendChild(SEC.el('div', { className: `cmd-pwsh-console${hasCustom ? ' is-custom-profile' : ' is-stock-pwsh'}` }, [
+          SEC.el('div', { className: 'cmd-pwsh-titlebar' }, [
+            SEC.el('span', { text: `${ps?.shellLabel || 'PowerShell'} // DEV CLI (PYTHON • PIP • NPM • GIT)` }),
+            SEC.el('div', { className: 'cmd-action-row' }, [
+              SEC.el('button', { type: 'button', className: 'cmd-mini-btn cmd-mini-btn--ok', text: '↻ UPDATE GIT/NPM', onClick: async () => { await runDeckRepoUpdate('all', 'all'); renderLog(); } }),
+              SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: 'PYTHON', onClick: async () => { await runHostShellCommand('powershell', 'python --version; pip --version'); renderLog(); } }),
+              SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: 'NPM', onClick: async () => { await runHostShellCommand('powershell', 'node -v; npm -v'); renderLog(); } }),
+              SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: 'GIT', onClick: async () => { await runHostShellCommand('powershell', 'git --version; git status -sb'); renderLog(); } }),
+              SEC.el('button', {
+                type: 'button',
+                className: 'cmd-mini-btn',
+                text: '↻ SYNC',
+                onClick: async () => {
+                  if (hostAuthState.authenticated) await fetchHostPwshState();
+                  populateVirtualWindowBody('vpwsh', bodyEl, winObjRef);
+                }
+              })
+            ])
+          ]),
+          outPre,
+          formEl
+        ]));
+        if (hostAuthState.authenticated && (!ps || !ps.customPromptRaw)) {
+          fetchHostPwshState().then(() => {
+            if (bodyEl.isConnected) populateVirtualWindowBody('vpwsh', bodyEl, winObjRef);
+          });
+        }
+        return;
+      }
+
+      if (appId === 'vfiles') {
+        const fsInfo = hostAuthState.fsData;
+        bodyEl.appendChild(
+          SEC.el('div', { className: 'cmd-action-row' }, [
+            ...(fsInfo && fsInfo.parent ? [SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: '⬆ UP', onClick: async () => { await fetchHostDirectory(fsInfo.parent); populateVirtualWindowBody('vfiles', bodyEl); } })] : []),
+            SEC.el('button', {
+              type: 'button',
+              className: 'cmd-mini-btn',
+              text: '↻ REFRESH',
+              onClick: async () => {
+                if (hostAuthState.authenticated) await fetchHostDirectory(hostAuthState.cwd || '');
+                populateVirtualWindowBody('vfiles', bodyEl);
+              }
+            }),
+            SEC.el('span', { className: 'cmd-deck-sec-lbl', text: fsInfo ? fsInfo.dir : '/virtual/fs-os' })
+          ])
+        );
+        const listEl = SEC.el('div', { className: 'cmd-fs-list' });
+        if (fsInfo && Array.isArray(fsInfo.entries)) {
+          fsInfo.entries.slice(0, 60).forEach((ent) => {
+            listEl.appendChild(
+              SEC.el('button', {
+                type: 'button',
+                className: `cmd-fs-row${ent.isDir ? ' is-dir' : ''}`,
+                onClick: async () => {
+                  if (ent.isDir) {
+                    await fetchHostDirectory(ent.fullPath);
+                    populateVirtualWindowBody('vfiles', bodyEl);
+                  } else {
+                    launchVirtualApp('vpwsh');
+                    runHostShellCommand('powershell', `Get-Item -LiteralPath "${ent.fullPath.replace(/"/g, '')}" | Format-List`);
+                  }
+                }
+              }, [
+                SEC.el('span', { className: 'cmd-fs-name', text: `${ent.isDir ? '📁 ' : '📄 '}${ent.name}` }),
+                SEC.el('span', { className: 'cmd-fs-meta', text: ent.isDir ? '<DIR>' : `${ent.size} B` })
+              ])
+            );
+          });
+        } else {
+          Object.keys(VIRTUAL_FILES).forEach((fname) => {
+            listEl.appendChild(
+              SEC.el('button', {
+                type: 'button',
+                className: 'cmd-fs-row',
+                onClick: () => {
+                  const padWin = launchVirtualApp('vpad');
+                  const ta = padWin?.el?.querySelector('textarea');
+                  if (ta) ta.value = VIRTUAL_FILES[fname].join('\n');
+                }
+              }, [
+                SEC.el('span', { className: 'cmd-fs-name', text: `📄 ${fname}` }),
+                SEC.el('span', { className: 'cmd-fs-meta', text: 'VIRTUAL' })
+              ])
+            );
+          });
+        }
+        bodyEl.appendChild(listEl);
+        return;
+      }
+
+      if (appId === 'vapps') {
+        const list = [
+          ...(hostAuthState.programsData?.builtins || [
+            { key: 'chrome', name: 'Google Chrome', category: 'Browsers' },
+            { key: 'powershell', name: 'PowerShell 7', category: 'Terminals' },
+            { key: 'cmd', name: 'Command Prompt', category: 'Terminals' },
+            { key: 'explorer', name: 'File Explorer', category: 'System' },
+            { key: 'code', name: 'VS Code', category: 'Dev' },
+            { key: 'notepad', name: 'Notepad', category: 'Utilities' },
+            { key: 'calc', name: 'Calculator', category: 'Utilities' },
+            { key: 'taskmgr', name: 'Task Manager', category: 'System' }
+          ]),
+          ...(hostAuthState.programsData?.installed || []).slice(0, 32)
+        ];
+        const grid = SEC.el('div', { className: 'cmd-programs-grid' }, list.map((p) =>
+          SEC.el('div', { className: 'cmd-prog-card' }, [
+            SEC.el('span', { className: 'cmd-prog-card__cat', text: p.category }),
+            SEC.el('span', { className: 'cmd-prog-card__name', text: p.name }),
+            SEC.el('button', { type: 'button', className: 'cmd-mini-btn cmd-mini-btn--ok', text: '▶ RUN', onClick: () => launchHostApp(p.key) })
+          ])
+        ));
+        bodyEl.appendChild(grid);
+        return;
+      }
+
+      if (appId === 'vweb') {
+        const urlIn = SEC.el('input', {
+          type: 'text',
+          className: 'cmd-search-input',
+          placeholder: 'Enter domain or URL to inspect (e.g. github.com)...',
+          value: lastScanResult?.targetUrl || lastScanResult?.hostname || 'https://futuristicsoftwares.github.io'
+        });
+        const resBox = SEC.el('div', { className: 'cmd-deck-card' });
+        const renderScanOut = (d) => {
+          resBox.textContent = '';
+          if (!d) {
+            resBox.appendChild(SEC.el('div', { className: 'cmd-deck-empty', text: 'Enter any URL and click SCAN to run real passive DNS/TLS/Header intelligence inside the Virtual Display.' }));
+            return;
+          }
+          if (d.loading) {
+            resBox.appendChild(SEC.el('div', { className: 'cmd-deck-empty', text: `Scanning ${d.target}...` }));
+            return;
+          }
+          if (d.error) {
+            resBox.appendChild(SEC.el('div', { className: 'cmd-deck-empty', text: d.error }));
+            return;
+          }
+          const sHost = d.hostname || d.host || d.targetUrl || 'Unknown';
+          const sIp = d.network?.primaryIp || d.ip || 'Unresolved';
+          const sStatus = d.httpStatus ?? d.statusCode ?? 'N/A';
+          const sSrv = d.headers?.server || d.fingerprint?.webServer || d.server || 'Undisclosed';
+          const sIsp = d.network?.isp || d.isp || 'Unknown ISP';
+          const sGeo = d.network?.realLocationLabel || [d.network?.city, d.network?.country].filter(Boolean).join(', ') || d.location || 'Unknown';
+          resBox.appendChild(kv('HOST / IP', `${sHost} (${sIp})`));
+          resBox.appendChild(kv('GRADE / SCORE', `${d.grade || 'N/A'} (${d.score ?? 'N/A'}/100 • ${d.latencyMs ? `${d.latencyMs}ms` : 'LIVE'})`));
+          resBox.appendChild(kv('SERVER / HTTP', `HTTP ${sStatus} • ${sSrv}`));
+          resBox.appendChild(kv('ISP / GEO', `${sIsp} • ${sGeo}`));
+          resBox.appendChild(kv('TLS ISSUER', d.tls?.issuerOrg || d.tls?.subjectCN || 'N/A'));
+          if (Array.isArray(d.weaknesses) && d.weaknesses.length) {
+            resBox.appendChild(kv('FINDINGS', `${d.weaknesses.length} Security Recommendations Detected`));
+          }
+        };
+        renderScanOut(lastScanResult);
+        const doScan = async () => {
+          const target = urlIn.value.trim();
+          if (!target) return;
+          renderScanOut({ loading: true, target });
+          try {
+            const r = await fetch('/api/public/osint-scan', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ url: target })
+            });
+            const data = await r.json();
+            lastScanResult = r.ok ? data : { error: data.error || `HTTP ${r.status}`, target };
+            renderScanOut(lastScanResult);
+          } catch (_e) {
+            renderScanOut({ error: 'Local server required for passive URL scan.', target });
+          }
+        };
+        bodyEl.appendChild(
+          SEC.el('div', { className: 'cmd-action-row' }, [
+            urlIn,
+            SEC.el('button', { type: 'button', className: 'cmd-mini-btn cmd-mini-btn--ok', text: '🔍 SCAN', onClick: doScan }),
+            SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: '🌐 OPEN TAB', onClick: () => { const u = urlIn.value.trim(); if (/^https?:\/\//i.test(u)) global.open(u, '_blank', 'noopener,noreferrer'); } })
+          ])
+        );
+        bodyEl.appendChild(
+          SEC.el('div', { className: 'cmd-action-row' }, [
+            ['01 Home', 'index.html'], ['02 Gallery', 'gallery.html'], ['03 Store', 'store.html'], ['04 Security', 'security.html'], ['05 About', 'about.html']
+          ].map(([lbl, href]) => SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: lbl, onClick: () => { global.location.href = href; } })))
+        );
+        bodyEl.appendChild(resBox);
+        return;
+      }
+
+      if (appId === 'vpad') {
+        const PAD_KEY = 'fs_cyberpad_notes_v10';
+        let savedText = '';
+        try { savedText = (global.localStorage && global.localStorage.getItem(PAD_KEY)) || ''; } catch (_e) { /* ignore */ }
+        const area = SEC.el('textarea', {
+          className: 'cmd-vpad-area',
+          placeholder: 'FS-OS CyberPad // Type scripts, incident notes, IOCs, or developer memos (auto-saved locally)...'
+        });
+        area.value = savedText || '// FS-OS CYBERPAD // VIRTUAL SCREEN SCRATCHPAD\n// Operator: Team White Hat\n';
+        area.addEventListener('input', () => {
+          try { if (global.localStorage) global.localStorage.setItem(PAD_KEY, area.value); } catch (_e) { /* ignore */ }
+        });
+        bodyEl.appendChild(
+          SEC.el('div', { className: 'cmd-action-row' }, [
+            SEC.el('button', { type: 'button', className: 'cmd-mini-btn cmd-mini-btn--ok', text: '📋 COPY', onClick: () => { if (navigator.clipboard) navigator.clipboard.writeText(area.value).catch(() => {}); showToast('CyberPad copied to clipboard'); } }),
+            SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: '⬇ EXPORT .TXT', onClick: () => { const blob = new Blob([area.value], { type: 'text/plain;charset=utf-8' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'fs-os-cyberpad.txt'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1500); } }),
+            SEC.el('button', { type: 'button', className: 'cmd-mini-btn cmd-mini-btn--amber', text: 'CLEAR', onClick: () => { area.value = ''; try { global.localStorage.removeItem(PAD_KEY); } catch (_e) { /* ignore */ } } })
+          ])
+        );
+        bodyEl.appendChild(area);
+        return;
+      }
+
+      if (appId === 'vcalc') {
+        let expr = '';
+        const disp = SEC.el('div', { className: 'cmd-vcalc-disp', text: '0' });
+        const hexLbl = SEC.el('span', { text: 'HEX: 0x0' });
+        const binLbl = SEC.el('span', { text: 'BIN: 0b0' });
+        const updateBases = (val) => {
+          const intVal = Number.isFinite(val) ? Math.trunc(val) : 0;
+          hexLbl.textContent = `HEX: 0x${(intVal >>> 0).toString(16).toUpperCase()}`;
+          binLbl.textContent = `BIN: 0b${(intVal >>> 0).toString(2).slice(-16)}`;
+        };
+        const pressCalc = (k) => {
+          playDeckSfx('tty-key');
+          if (k === 'C') { expr = ''; disp.textContent = '0'; updateBases(0); return; }
+          if (k === '⌫') { expr = expr.slice(0, -1); disp.textContent = expr || '0'; return; }
+          if (k === '=') {
+            const res = safeCalcEval(expr);
+            if (Number.isFinite(res)) {
+              const out = String(Math.round(res * 1e9) / 1e9);
+              expr = out;
+              disp.textContent = out;
+              updateBases(res);
+            } else {
+              disp.textContent = 'ERR';
+            }
+            return;
+          }
+          expr += k;
+          disp.textContent = expr;
+        };
+        const keys = ['C', '(', ')', '⌫', '7', '8', '9', '/', '4', '5', '6', '*', '1', '2', '3', '-', '0', '.', '%', '+', '='];
+        bodyEl.appendChild(disp);
+        bodyEl.appendChild(SEC.el('div', { className: 'cmd-vcalc-bases' }, [hexLbl, binLbl]));
+        bodyEl.appendChild(
+          SEC.el('div', { className: 'cmd-vcalc-grid' }, keys.map((k) =>
+            SEC.el('button', {
+              type: 'button',
+              className: `cmd-vcalc-key${k === '=' ? ' cmd-vcalc-key--eq' : ''}`,
+              text: k,
+              onClick: () => pressCalc(k)
+            })
+          ))
+        );
+        return;
+      }
+
+      if (appId === 'vhud-sysmon') {
+        const si = hostAuthState.sysinfo;
+        const fps = global.FS_HOLO ? global.FS_HOLO.getFps() : 60;
+        const net = global.FS_HOLO ? global.FS_HOLO.getNetworkState() : { viewerIp: '127.0.0.1', githubIp: '185.199.108.153' };
+        bodyEl.appendChild(
+          SEC.el('div', { className: 'cmd-action-row' }, [
+            SEC.el('span', { className: 'cmd-deck-sec-lbl', text: 'LIVE HARDWARE & NETWORK HUD DRAWER' }),
+            SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: '↻ REFRESH', onClick: async () => { if (hostAuthState.authenticated) await fetchHostSysinfo(false); populateVirtualWindowBody('vhud-sysmon', bodyEl); } })
+          ])
+        );
+        bodyEl.appendChild(
+          SEC.el('div', { className: 'cmd-deck-card' }, [
+            kv('HOST / USER', si ? `${si.hostname} (${si.username})` : 'Browser Sandbox'),
+            kv('CPU / CORES', si ? `${si.cpuLoadPct}% • ${si.cpuCores} Cores` : `HUD ${fps} FPS • ${navigator.hardwareConcurrency || 8}T`),
+            kv('RAM USAGE', si ? `${si.memUsedGb} / ${si.memTotalGb} GB (${si.memUsedPct}%)` : 'Protected Sandbox'),
+            kv('CLIENT IP', `${net.viewerIp} (${net.viewerDevice || 'WORKSTATION'})`),
+            kv('UPSTREAM', `FuturisticSoftwares.github.io -> ${net.githubIp}`),
+            kv('POWERSHELL', hostAuthState.pwshState ? `${hostAuthState.pwshState.shellLabel} (${hostAuthState.pwshState.hasCustomProfile ? 'Custom $PROFILE' : 'Stock'})` : 'Standby')
+          ])
+        );
+        return;
+      }
+
+      if (appId === 'vhud-threats') {
+        const atks = Array.isArray(cachedThreatFeed?.liveAttacks) ? cachedThreatFeed.liveAttacks : [];
+        bodyEl.appendChild(
+          SEC.el('div', { className: 'cmd-action-row' }, [
+            SEC.el('span', { className: 'cmd-deck-sec-lbl', text: `LIVE CYBER THREATS HUD DRAWER (${atks.length} ACTIVE)` }),
+            SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: '↻ SYNC', onClick: async () => { await fetchThreatsForDeck(); populateVirtualWindowBody('vhud-threats', bodyEl); } })
+          ])
+        );
+        const list = SEC.el('div', { className: 'cmd-data-list' });
+        if (atks.length) {
+          atks.slice(0, 28).forEach((a) => {
+            list.appendChild(SEC.el('div', { className: 'cmd-data-row cmd-data-row--danger' }, [
+              SEC.el('strong', { text: `[${String(a.attackType || 'ATK').toUpperCase()}] ${a.srcIp} (${a.srcCountry}) -> ${a.dstName}` }),
+              SEC.el('span', { text: `${a.srcIsp} • ${a.vector} [${a.mitreId || 'LIVE'}]` })
+            ]));
+          });
+        } else {
+          list.appendChild(SEC.el('div', { className: 'cmd-deck-empty', text: 'Click ↻ SYNC to pull live SANS / Feodo / PhishStats / Ransomware feeds.' }));
+        }
+        bodyEl.appendChild(list);
+        return;
+      }
+
+      if (appId === 'vhud-sats') {
+        const sats = Array.isArray(cachedSatFeed) ? cachedSatFeed : [];
+        bodyEl.appendChild(
+          SEC.el('div', { className: 'cmd-action-row' }, [
+            SEC.el('span', { className: 'cmd-deck-sec-lbl', text: `3D ORBITAL SATELLITES HUD DRAWER (${sats.length} TRACKED)` }),
+            SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: '↻ SYNC', onClick: async () => { await fetchSatellitesForDeck(); populateVirtualWindowBody('vhud-sats', bodyEl); } })
+          ])
+        );
+        const list = SEC.el('div', { className: 'cmd-data-list' });
+        if (sats.length) {
+          sats.slice(0, 35).forEach((s) => {
+            list.appendChild(SEC.el('div', { className: 'cmd-data-row' }, [
+              SEC.el('strong', { text: `${s.name} [NORAD ${s.norad}]` }),
+              SEC.el('span', { text: `${String(s.cat || 'ORB').toUpperCase()} • ${s.agency || 'Space'} • INC ${Number(s.inc || 0).toFixed(1)}°` })
+            ]));
+          });
+        } else {
+          list.appendChild(SEC.el('div', { className: 'cmd-deck-empty', text: 'Click ↻ SYNC to pull 322 live CelesTrak orbital craft.' }));
+        }
+        bodyEl.appendChild(list);
+        return;
+      }
+
+      if (appId === 'vtaskmgr') {
+        const si = hostAuthState.sysinfo;
+        bodyEl.appendChild(
+          SEC.el('div', { className: 'cmd-action-row' }, [
+            SEC.el('span', { className: 'cmd-deck-sec-lbl', text: `FS-OS VIRTUAL PROCESS & TASK MANAGER (${vOpenWindows.size} ACTIVE)` }),
+            SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: '↻ REFRESH', onClick: () => populateVirtualWindowBody('vtaskmgr', bodyEl, winObjRef) })
+          ])
+        );
+        bodyEl.appendChild(
+          SEC.el('div', { className: 'cmd-deck-card' }, [
+            kv('KERNEL / DISPLAY', `FS-OS Virtual Screen v${deckManifest.version || '10.3.0'} (${vDisplayFull ? 'FULL MONITOR' : 'DOCKED'})`),
+            kv('HOST CPU / RAM', si ? `CPU ${si.cpuLoadPct}% (${si.cpuCores}C) • RAM ${si.memUsedGb}/${si.memTotalGb} GB (${si.memUsedPct}%)` : `HUD ${global.FS_HOLO ? global.FS_HOLO.getFps() : 60} FPS • Protected Sandbox`)
+          ])
+        );
+        const procList = SEC.el('div', { className: 'cmd-data-list' });
+        let pIdx = 101;
+        vOpenWindows.forEach((wObj, wId) => {
+          const pid = pIdx++;
+          procList.appendChild(
+            SEC.el('div', { className: 'cmd-data-row' }, [
+              SEC.el('div', { className: 'cmd-action-row' }, [
+                buildHudSvgIcon(wId, 'sm', wObj.def.tone),
+                SEC.el('strong', { text: `PID ${pid} • ${wObj.def.label.toUpperCase()} [${wObj.minimized ? 'MINIMIZED' : 'RUNNING'}]` }),
+                SEC.el('button', {
+                  type: 'button',
+                  className: 'cmd-mini-btn',
+                  text: 'FOCUS',
+                  onClick: () => {
+                    wObj.minimized = false;
+                    wObj.el.classList.remove('is-minimized');
+                    vWinZ += 1;
+                    wObj.el.style.zIndex = String(vWinZ);
+                    renderVTaskbarPills();
+                  }
+                }),
+                SEC.el('button', {
+                  type: 'button',
+                  className: 'cmd-mini-btn cmd-mini-btn--amber',
+                  text: 'END TASK',
+                  onClick: () => {
+                    closeVirtualWindowById(wId);
+                    if (wId !== 'vtaskmgr' && bodyEl.isConnected) populateVirtualWindowBody('vtaskmgr', bodyEl, winObjRef);
+                  }
+                })
+              ])
+            ])
+          );
+        });
+        bodyEl.appendChild(procList);
+        return;
+      }
+
+      if (appId === 'vdisplay-cfg') {
+        const resSelect = SEC.el('select', {
+          id: 'cmd-vdisp-res-select',
+          className: 'cmd-setting-select',
+          onChange: (e) => {
+            vDispCfg.resolution = e.target.value;
+            saveVDispCfg();
+            applyVDisplayConfigToDom();
+            playDeckSfx('tty-exec');
+          }
+        }, VDISP_RESOLUTIONS.map((r) => {
+          const opt = SEC.el('option', { value: r.id, text: r.label });
+          if (vDispCfg.resolution === r.id) opt.selected = true;
+          return opt;
+        }));
+
+        const scaleLbl = SEC.el('strong', { text: `${vDispCfg.scale}%` });
+        const scaleRange = SEC.el('input', {
+          type: 'range', min: '80', max: '120', step: '5', value: String(vDispCfg.scale),
+          onInput: (e) => { vDispCfg.scale = Number(e.target.value); scaleLbl.textContent = `${vDispCfg.scale}%`; saveVDispCfg(); applyVDisplayConfigToDom(); }
+        });
+
+        const brtLbl = SEC.el('strong', { text: `${vDispCfg.brightness}%` });
+        const brtRange = SEC.el('input', {
+          type: 'range', min: '60', max: '120', step: '5', value: String(vDispCfg.brightness),
+          onInput: (e) => { vDispCfg.brightness = Number(e.target.value); brtLbl.textContent = `${vDispCfg.brightness}%`; saveVDispCfg(); applyVDisplayConfigToDom(); }
+        });
+
+        const conLbl = SEC.el('strong', { text: `${vDispCfg.contrast}%` });
+        const conRange = SEC.el('input', {
+          type: 'range', min: '85', max: '120', step: '5', value: String(vDispCfg.contrast),
+          onInput: (e) => { vDispCfg.contrast = Number(e.target.value); conLbl.textContent = `${vDispCfg.contrast}%`; saveVDispCfg(); applyVDisplayConfigToDom(); }
+        });
+
+        bodyEl.appendChild(SEC.el('div', { className: 'cmd-deck-sec-lbl', text: 'CYBERDECK OS // DISPLAY RESOLUTION & MONITOR ADJUSTMENTS' }));
+        bodyEl.appendChild(
+          SEC.el('div', { className: 'cmd-deck-card' }, [
+            SEC.el('div', { className: 'cmd-setting-row' }, [SEC.el('span', { text: 'Display Resolution' }), resSelect]),
+            SEC.el('div', { className: 'cmd-setting-row' }, [SEC.el('span', { text: 'Desktop UI Scale' }), scaleRange, scaleLbl]),
+            SEC.el('div', { className: 'cmd-setting-row' }, [SEC.el('span', { text: 'Monitor Brightness' }), brtRange, brtLbl]),
+            SEC.el('div', { className: 'cmd-setting-row' }, [SEC.el('span', { text: 'Display Contrast' }), conRange, conLbl]),
+            SEC.el('div', { className: 'cmd-setting-row' }, [
+              SEC.el('span', { text: 'Night Light Warm Filter' }),
+              SEC.el('button', {
+                type: 'button',
+                className: `cmd-mini-btn${vDispCfg.nightLight ? ' cmd-mini-btn--ok is-active' : ''}`,
+                text: vDispCfg.nightLight ? 'ON' : 'OFF',
+                onClick: () => { vDispCfg.nightLight = !vDispCfg.nightLight; saveVDispCfg(); applyVDisplayConfigToDom(); populateVirtualWindowBody('vdisplay-cfg', bodyEl, winObjRef); }
+              })
+            ]),
+            SEC.el('div', { className: 'cmd-setting-row' }, [
+              SEC.el('span', { text: 'Right-Side Conky Telemetry HUD' }),
+              SEC.el('button', {
+                type: 'button',
+                className: `cmd-mini-btn${vDispCfg.showConky ? ' cmd-mini-btn--ok is-active' : ''}`,
+                text: vDispCfg.showConky ? 'VISIBLE' : 'HIDDEN',
+                onClick: () => { vDispCfg.showConky = !vDispCfg.showConky; saveVDispCfg(); applyVDisplayConfigToDom(); populateVirtualWindowBody('vdisplay-cfg', bodyEl, winObjRef); }
+              })
+            ])
+          ])
+        );
+        bodyEl.appendChild(
+          SEC.el('div', { className: 'cmd-action-row' }, [
+            SEC.el('button', {
+              type: 'button',
+              className: 'cmd-mini-btn cmd-mini-btn--amber',
+              text: '↻ RESET DISPLAY DEFAULTS',
+              onClick: () => {
+                vDispCfg = { resolution: 'auto', scale: 100, brightness: 100, contrast: 100, nightLight: false, showConky: true };
+                saveVDispCfg();
+                applyVDisplayConfigToDom();
+                populateVirtualWindowBody('vdisplay-cfg', bodyEl, winObjRef);
+                playDeckSfx('tty-auth-ok');
+              }
+            }),
+            SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: '🖼 BACKGROUND STUDIO', onClick: () => { vBgStudioOpen = true; vBgStudioEl.classList.remove('is-hidden'); } })
+          ])
+        );
+        return;
+      }
+
+      if (appId === 'vhud-security') {
+        const checks = SEC.runDiagnostics();
+        bodyEl.appendChild(SEC.el('div', { className: 'cmd-deck-sec-lbl', text: `ZERO-LEAK SECURITY HUD DRAWER (${checks.length} VERIFIED CHECKS)` }));
+        const card = SEC.el('div', { className: 'cmd-deck-card' });
+        checks.forEach((c) => card.appendChild(kv(`[${c.status}] ${c.name}`, c.detail)));
+        bodyEl.appendChild(card);
+      }
+    }
+
+    function closeVirtualWindowById(appId) {
+      const winObj = vOpenWindows.get(appId);
+      if (!winObj) return;
+      if (appId === 'vworld' && global.FS_WORLD && typeof global.FS_WORLD.unmountFromVirtualDisplay === 'function') {
+        global.FS_WORLD.unmountFromVirtualDisplay(true);
+      }
+      if (winObj.el && winObj.el.isConnected) winObj.el.remove();
+      vOpenWindows.delete(appId);
+      renderVTaskbarPills();
+    }
+
+    function launchVirtualApp(appId) {
+      const def = V_APP_DEFS.find((d) => d.id === appId);
+      if (!def) return null;
+      playDeckSfx('open');
+
+      if (vOpenWindows.has(appId)) {
+        const existing = vOpenWindows.get(appId);
+        existing.minimized = false;
+        existing.el.classList.remove('is-minimized');
+        vWinZ += 1;
+        existing.el.style.zIndex = String(vWinZ);
+        if (appId === 'vworld') {
+          if (global.FS_WORLD && typeof global.FS_WORLD.resize === 'function') setTimeout(() => global.FS_WORLD.resize(), 80);
+        } else {
+          populateVirtualWindowBody(appId, existing.bodyEl, existing);
+        }
+        renderVTaskbarPills();
+        return existing;
+      }
+
+      const bodyEl = SEC.el('div', { className: 'cmd-vwin__body' });
+      const winObj = { id: appId, def, el: null, bodyEl, minimized: false, maximized: false };
+
+      const headCtrls = [];
+      if (appId === 'vworld') {
+        headCtrls.push(
+          SEC.el('button', {
+            type: 'button',
+            className: 'cmd-mini-btn',
+            text: '⬈ POP OUT',
+            title: 'Pop WORLD 3D out to Standalone Full Window',
+            onClick: (e) => {
+              e.stopPropagation();
+              closeVirtualWindowById('vworld');
+              closeOverlay(overlay);
+              if (global.FS_WORLD) global.FS_WORLD.open();
+            }
+          })
+        );
+      }
+      headCtrls.push(
+        SEC.el('button', {
+          type: 'button',
+          className: 'cmd-vwin__btn',
+          text: '─',
+          title: 'Minimize to Virtual Taskbar',
+          onClick: (e) => {
+            e.stopPropagation();
+            winObj.minimized = true;
+            winObj.el.classList.add('is-minimized');
+            renderVTaskbarPills();
+          }
+        }),
+        SEC.el('button', {
+          type: 'button',
+          className: 'cmd-vwin__btn',
+          text: '□',
+          title: 'Maximize / Restore Window',
+          onClick: (e) => {
+            e.stopPropagation();
+            winObj.maximized = !winObj.maximized;
+            winObj.el.classList.toggle('is-maximized', winObj.maximized);
+            if (appId === 'vworld' && global.FS_WORLD && typeof global.FS_WORLD.resize === 'function') {
+              setTimeout(() => global.FS_WORLD.resize(), 90);
+            }
+          }
+        }),
+        SEC.el('button', {
+          type: 'button',
+          className: 'cmd-vwin__btn cmd-vwin__btn--close',
+          text: '×',
+          title: 'Close Window',
+          onClick: (e) => {
+            e.stopPropagation();
+            closeVirtualWindowById(appId);
+          }
+        })
+      );
+
+      const headEl = SEC.el('div', { className: 'cmd-vwin__head' }, [
+        SEC.el('span', { className: 'cmd-vwin__titlewrap' }, [
+          buildHudSvgIcon(appId, 'sm', def.tone),
+          SEC.el('span', { text: `${def.label.toUpperCase()} // ${appId === 'vworld' ? 'GOD\'S EYE 3D OSINT' : def.cat === 'hud' ? 'HUD PANEL DRAWER' : 'VIRTUAL OS APP'}` })
+        ]),
+        SEC.el('div', { className: 'cmd-vwin__ctrls' }, headCtrls)
+      ]);
+      headEl.addEventListener('dblclick', (e) => {
+        if (e.target.closest('button')) return;
+        winObj.maximized = !winObj.maximized;
+        winObj.el.classList.toggle('is-maximized', winObj.maximized);
+        if (appId === 'vworld' && global.FS_WORLD && typeof global.FS_WORLD.resize === 'function') {
+          setTimeout(() => global.FS_WORLD.resize(), 90);
+        }
+      });
+
+      const winEl = SEC.el('article', {
+        className: 'cmd-vwin',
+        dataset: { vapp: appId }
+      }, [headEl, bodyEl]);
+      winObj.el = winEl;
+
+      const dRect = vDesktopEl.getBoundingClientRect();
+      const deskW = Math.max(460, dRect.width || 760);
+      const deskH = Math.max(300, dRect.height || 460);
+      const ww = Math.min(def.w, deskW - (appId === 'vworld' ? 24 : 110));
+      const wh = Math.min(def.h, deskH - 22);
+      const off = appId === 'vworld' ? 10 : (vWinCascade % 5) * 26;
+      vWinCascade += 1;
+      vWinZ += 1;
+      winEl.style.left = `${Math.max(appId === 'vworld' ? 12 : 96, Math.min(deskW - ww - 8, (appId === 'vworld' ? 96 : 108) + off))}px`;
+      winEl.style.top = `${Math.max(8, Math.min(deskH - wh - 8, 12 + off))}px`;
+      winEl.style.width = `${ww}px`;
+      winEl.style.height = `${wh}px`;
+      winEl.style.zIndex = String(vWinZ);
+
+      // Focus + Smooth Magnetic Window-to-Window Snapping & OS Aero-Snap (Left/Right Half + Top Maximize!)
+      winEl.addEventListener('pointerdown', () => {
+        vWinZ += 1;
+        winEl.style.zIndex = String(vWinZ);
+      });
+      let vDrag = null;
+      let vSnapZone = '';
+      headEl.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('button') || winObj.maximized) return;
+        const parentR = vDesktopEl.getBoundingClientRect();
+        const wr = winEl.getBoundingClientRect();
+        vDrag = { dx: e.clientX - wr.left, dy: e.clientY - wr.top, px: parentR.left, py: parentR.top, pw: parentR.width, ph: parentR.height, ww: wr.width, wh: wr.height };
+        vSnapZone = '';
+        try { headEl.setPointerCapture(e.pointerId); } catch (_e) { /* ignore */ }
+      });
+      headEl.addEventListener('pointermove', (e) => {
+        if (!vDrag) return;
+        const relX = e.clientX - vDrag.px;
+        const relY = e.clientY - vDrag.py;
+        let nx = Math.max(4, Math.min(vDrag.pw - 120, relX - vDrag.dx));
+        let ny = Math.max(4, Math.min(vDrag.ph - 44, relY - vDrag.dy));
+
+        // Magnetic Window-to-Window Edge Snapping inside Virtual Desktop!
+        const VSNAP = 14;
+        const VSEAM = 6;
+        vOpenWindows.forEach((otherObj, otherId) => {
+          if (otherId === appId || otherObj.minimized || otherObj.maximized) return;
+          const ol = parseFloat(otherObj.el.style.left) || 0;
+          const ot = parseFloat(otherObj.el.style.top) || 0;
+          const ow = otherObj.el.offsetWidth || 300;
+          const oh = otherObj.el.offsetHeight || 200;
+          if (Math.abs(nx - (ol + ow + VSEAM)) < VSNAP) nx = ol + ow + VSEAM;
+          else if (Math.abs((nx + vDrag.ww) - (ol - VSEAM)) < VSNAP) nx = ol - vDrag.ww - VSEAM;
+          else if (Math.abs(nx - ol) < VSNAP) nx = ol;
+          if (Math.abs(ny - (ot + oh + VSEAM)) < VSNAP) ny = ot + oh + VSEAM;
+          else if (Math.abs((ny + vDrag.wh) - (ot - VSEAM)) < VSNAP) ny = ot - vDrag.wh - VSEAM;
+          else if (Math.abs(ny - ot) < VSNAP) ny = ot;
+        });
+        winEl.style.left = `${Math.round(nx)}px`;
+        winEl.style.top = `${Math.round(ny)}px`;
+
+        // Real OS Aero-Snap Edge Zone Preview (Top=Max, Left=Left 50%, Right=Right 50%)
+        if (relY < 16) {
+          vSnapZone = 'max';
+          vSnapPreviewEl.style.left = '6px'; vSnapPreviewEl.style.top = '6px';
+          vSnapPreviewEl.style.width = `${Math.round(vDrag.pw - 12)}px`; vSnapPreviewEl.style.height = `${Math.round(vDrag.ph - 12)}px`;
+          vSnapPreviewEl.classList.add('is-visible');
+        } else if (relX < 24) {
+          vSnapZone = 'left';
+          vSnapPreviewEl.style.left = '6px'; vSnapPreviewEl.style.top = '6px';
+          vSnapPreviewEl.style.width = `${Math.round(vDrag.pw * 0.5 - 10)}px`; vSnapPreviewEl.style.height = `${Math.round(vDrag.ph - 12)}px`;
+          vSnapPreviewEl.classList.add('is-visible');
+        } else if (relX > vDrag.pw - 24) {
+          vSnapZone = 'right';
+          vSnapPreviewEl.style.left = `${Math.round(vDrag.pw * 0.5 + 4)}px`; vSnapPreviewEl.style.top = '6px';
+          vSnapPreviewEl.style.width = `${Math.round(vDrag.pw * 0.5 - 10)}px`; vSnapPreviewEl.style.height = `${Math.round(vDrag.ph - 12)}px`;
+          vSnapPreviewEl.classList.add('is-visible');
+        } else {
+          vSnapZone = '';
+          vSnapPreviewEl.classList.remove('is-visible');
+        }
+      });
+      const finishVDrag = () => {
+        if (!vDrag) return;
+        const zone = vSnapZone;
+        const pw = vDrag.pw;
+        const ph = vDrag.ph;
+        vDrag = null;
+        vSnapZone = '';
+        vSnapPreviewEl.classList.remove('is-visible');
+        if (zone === 'max') {
+          winObj.maximized = true;
+          winEl.classList.add('is-maximized');
+        } else if (zone === 'left') {
+          winEl.style.left = '6px'; winEl.style.top = '6px';
+          winEl.style.width = `${Math.round(pw * 0.5 - 10)}px`; winEl.style.height = `${Math.round(ph - 12)}px`;
+        } else if (zone === 'right') {
+          winEl.style.left = `${Math.round(pw * 0.5 + 4)}px`; winEl.style.top = '6px';
+          winEl.style.width = `${Math.round(pw * 0.5 - 10)}px`; winEl.style.height = `${Math.round(ph - 12)}px`;
+        }
+        if (zone && appId === 'vworld' && global.FS_WORLD && typeof global.FS_WORLD.resize === 'function') {
+          setTimeout(() => global.FS_WORLD.resize(), 80);
+        }
+      };
+      headEl.addEventListener('pointerup', finishVDrag);
+      headEl.addEventListener('pointercancel', finishVDrag);
+
+      vDesktopEl.appendChild(winEl);
+      vOpenWindows.set(appId, winObj);
+      populateVirtualWindowBody(appId, bodyEl, winObj);
+      renderVTaskbarPills();
+      if (appId === 'vhud-threats' && !cachedThreatFeed) fetchThreatsForDeck().then(() => populateVirtualWindowBody('vhud-threats', bodyEl, winObj));
+      if (appId === 'vhud-sats' && !cachedSatFeed) fetchSatellitesForDeck().then(() => populateVirtualWindowBody('vhud-sats', bodyEl, winObj));
+      return winObj;
+    }
+
+    function ensureDefaultVirtualWindows() {
+      if (vDisplayInitDone) return;
+      vDisplayInitDone = true;
+      launchVirtualApp('vhud-sysmon');
+    }
+
+    function syncVDisplayTray(locTimeStr, dateObj) {
+      if (!vDisplayVisible) return;
+      const d = dateObj || new Date();
+      const isoDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      vTrayClockEl.textContent = locTimeStr;
+      vTrayDateEl.textContent = isoDate;
+      vLockTimeEl.textContent = locTimeStr;
+
+      const si = hostAuthState.sysinfo;
+      const cpuPct = si ? Math.max(1, Math.min(100, Number(si.cpuLoadPct) || 12)) : Math.max(8, Math.min(68, Math.round(62 - (global.FS_HOLO ? global.FS_HOLO.getFps() : 60) * 0.65)));
+      const ramPct = si ? Math.max(1, Math.min(100, Number(si.memUsedPct) || 35)) : 34;
+      vTrayStatsEl.textContent = `CPU ${cpuPct}% • RAM ${ramPct}%`;
+      vTrayNetLbl.textContent = navigator.onLine ? 'WI-FI LIVE' : 'OFFLINE';
+
+      // Sync Right-Side Conky HUD Overlay in real time
+      vConkyClock.textContent = locTimeStr;
+      vConkyDate.textContent = `${isoDate} • ${d.toISOString().slice(11, 19)} UTC`;
+      vConkyHostVal.textContent = si ? `${si.hostname.toUpperCase()} (${si.username})` : 'CYBERDECK-WORKSTATION';
+      vConkyKernelVal.textContent = si ? `${si.osType} ${si.osRelease}` : 'FS-OS CyberDeckOS 6.12';
+      vConkyUpVal.textContent = si ? `${Math.floor(si.uptimeSec / 3600)}h ${Math.floor((si.uptimeSec % 3600) / 60)}m` : `${Math.floor(performance.now() / 1000)}s`;
+      vConkyCpuVal.textContent = si ? `${cpuPct}% (${si.cpuCores}C)` : `${cpuPct}%`;
+      vConkyCpuFill.style.width = `${cpuPct}%`;
+      vConkyRamVal.textContent = si ? `${si.memUsedGb}/${si.memTotalGb}GB (${ramPct}%)` : `${ramPct}%`;
+      vConkyRamFill.style.width = `${ramPct}%`;
+
+      const net = global.FS_HOLO ? global.FS_HOLO.getNetworkState() : { viewerIp: '127.0.0.1' };
+      const primaryNic = (si?.networkInterfaces || []).find((n) => !n.internal && /wi-?fi|wlan|eth/i.test(n.name)) || (si?.networkInterfaces || []).find((n) => !n.internal);
+      vConkyWifiVal.textContent = navigator.onLine ? (primaryNic ? `${primaryNic.name}` : 'ONLINE') : 'OFFLINE';
+      vConkyLanIpVal.textContent = primaryNic ? primaryNic.address : (net.viewerIp || '127.0.0.1');
+      vConkyIspVal.textContent = net.viewerIsp || (lastScanResult?.network?.isp) || 'DIRECT ISP';
+      const satsCount = (Array.isArray(cachedSatFeed) && cachedSatFeed.length) ? cachedSatFeed.length : 322;
+      const iocCount = cachedThreatFeed?.liveAttacks?.length || 109;
+      vConkySatsVal.textContent = `${satsCount} LIVE`;
+      vConkyIocsVal.textContent = `${iocCount}+ IOCs`;
+      if (vNetPopOpen) renderVNetPopContent();
+    }
+
+    const vDisplayEl = SEC.el('section', {
+      id: 'hud-cmd-vdisplay',
+      className: 'cmd-vdisplay-shell is-hidden',
+      'aria-label': 'CyberDeckOS Virtual Screen Display Desktop'
+    }, [
+      SEC.el('div', { className: 'cmd-vscreen-bezel' }, [
+        SEC.el('div', { className: 'hud-window__titlegroup' }, [
+          SEC.el('span', { className: 'hud-diode hud-diode--emerald' }),
+          SEC.el('span', { text: 'CYBERDECK OS // VIRTUAL SCREEN DISPLAY' })
+        ]),
+        SEC.el('div', { className: 'cmd-action-row' }, [
+          SEC.el('button', {
+            type: 'button',
+            id: 'cmd-vscreen-world-btn',
+            className: 'cmd-mini-btn cmd-mini-btn--ok',
+            title: 'Run Live God\'s Eye Real 3D Spherical Earth Inside Virtual Screen Display',
+            onClick: () => launchVirtualWorldTool('', 'satellite-3d')
+          }, [buildHudSvgIcon('vworld', 'sm', 'emerald'), SEC.el('span', { text: ' WORLD 3D' })]),
+          SEC.el('button', {
+            type: 'button',
+            id: 'cmd-vscreen-bg-btn',
+            className: 'cmd-mini-btn',
+            title: 'Upload Custom Image (.png/.jpg/.jpeg) or Looping Video (.mp4) Background for Virtual Screen',
+            onClick: (e) => {
+              e.stopPropagation();
+              vBgStudioOpen = !vBgStudioOpen;
+              vBgStudioEl.classList.toggle('is-hidden', !vBgStudioOpen);
+            }
+          }, [buildHudSvgIcon('vbg', 'sm', ''), SEC.el('span', { text: ' BG MEDIA' })]),
+          vBezelResBtn,
+          SEC.el('button', {
+            type: 'button',
+            className: 'cmd-mini-btn',
+            text: 'TILE',
+            title: 'Tile Open Virtual Windows Side-by-Side',
+            onClick: () => tileVirtualWindows()
+          }),
+          SEC.el('button', {
+            type: 'button',
+            className: 'cmd-mini-btn',
+            text: 'KBD',
+            title: 'Toggle Mechanical RGB Keyboard over Virtual Display',
+            onClick: () => toggleFloatingKeyboard()
+          }),
+          vBezelFullBtn,
+          SEC.el('button', {
+            type: 'button',
+            id: 'cmd-vscreen-hide-btn',
+            className: 'cmd-mini-btn cmd-mini-btn--amber',
+            text: 'HIDE ×',
+            title: 'Hide Optional Virtual Screen Display',
+            onClick: () => toggleVirtualDisplay(false)
+          })
+        ])
+      ]),
+      vStageEl,
+      vBgStudioEl,
+      vTrayVolPopEl,
+      vTrayNetPopEl,
+      vStartMenuEl,
+      vLockScreenEl,
+      vBootOverlayEl,
+      SEC.el('div', { className: 'cmd-vtaskbar' }, [
+        vTaskbarPillsEl,
+        SEC.el('div', { className: 'cmd-vtaskbar__tray' }, [
+          vTrayStatsEl,
+          vTrayNetBtn,
+          vTrayVolBtn,
+          vTrayDateEl,
+          vTrayClockEl
+        ])
+      ])
+    ]);
+    renderVTaskbarPills();
+    applyVDisplayConfigToDom();
+
+    function setVDisplayFullscreen(full) {
+      vDisplayFull = Boolean(full);
+      vDisplayVisible = true;
+      vDisplayEl.classList.remove('is-hidden');
+      vDisplayEl.classList.toggle('is-fullscreen', vDisplayFull);
+      vBezelFullBtn.textContent = vDisplayFull ? '◧ EXIT FULL' : '⛶ FULL MODE';
+      topVDisplayBtn.classList.add('is-active');
+      if (vDisplayFull) {
+        overlay.appendChild(vDisplayEl);
+        ensureDefaultVirtualWindows();
+      } else {
+        if (vDisplayEl.parentNode === overlay) overlay.removeChild(vDisplayEl);
+        if (activeDeckTab === 'vdisplay') {
+          renderCompanionBody();
+        }
+      }
+      requestAnimationFrame(() => applyVDisplayConfigToDom());
+      playDeckSfx(vDisplayFull ? 'open' : 'tty-exec');
+    }
+
+    function toggleVirtualDisplay(forceShow, forceFull, forceBoot) {
+      const wantShow = typeof forceShow === 'boolean' ? forceShow : !vDisplayVisible;
+      if (!wantShow) {
+        vDisplayVisible = false;
+        vDisplayFull = false;
+        vStartMenuOpen = false;
+        vVolPopOpen = false;
+        vNetPopOpen = false;
+        finishVirtualOsBoot();
+        vStartMenuEl.classList.add('is-hidden');
+        vTrayVolPopEl.classList.add('is-hidden');
+        vTrayNetPopEl.classList.add('is-hidden');
+        vStartBtn.classList.remove('is-active');
+        vDisplayEl.classList.remove('is-fullscreen');
+        vDisplayEl.classList.add('is-hidden');
+        if (vDisplayEl.parentNode === overlay) overlay.removeChild(vDisplayEl);
+        vBezelFullBtn.textContent = '⛶ FULL MODE';
+        topVDisplayBtn.classList.remove('is-active');
+        if (activeDeckTab === 'vdisplay') {
+          activeDeckTab = 'shell';
+          renderDeckTabs();
+          renderCompanionBody();
+        }
+        playDeckSfx('close');
+        return;
+      }
+      vDisplayVisible = true;
+      topVDisplayBtn.classList.add('is-active');
+      if (!companionVisible) setCompanionOpen(true, 'vdisplay');
+      else {
+        activeDeckTab = 'vdisplay';
+        renderDeckTabs();
+        renderCompanionBody();
+      }
+      if (forceFull) setVDisplayFullscreen(true);
+      requestAnimationFrame(() => applyVDisplayConfigToDom());
+      playVirtualOsBoot(Boolean(forceBoot), () => {
+        ensureDefaultVirtualWindows();
+        applyVDisplayConfigToDom();
+      });
+    }
+
+    const stageWrap = SEC.el('div', { className: 'cmd-deck-stage' }, [topBarEl, leftRailEl, companionWin, mainWin, floatingKbdEl, bottomDockEl]);
+
+    overlay = SEC.el('div', { id: 'hud-command-modal', className: 'hud-overlay hud-overlay--cmd-drawer' }, [stageWrap, dropZoneEl, snapGuideV, snapGuideH]);
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) closeOverlay(overlay);
+    });
+    overlay._playBoot = playBootBanner;
+    overlay._printNotice = (msg, kind) => printLine(msg, kind || 'warn');
+    overlay._onClose = () => {
+      stopBootSplashResources();
+      finishVirtualOsBoot();
+      stopKbdRgbLoop();
+      stopDeckCanvasLoop();
+      if (vOpenWindows.has('vworld')) closeVirtualWindowById('vworld');
+      if (vDisplayFull) setVDisplayFullscreen(false);
+      toggleFloatingKeyboard(false);
+    };
+    overlay._onOpen = () => {
+      terminalUnlocked = isTerminalAuthorized();
+      applyDeckPrefsToDom();
+      syncTerminalLockUi();
+      if (terminalUnlocked) {
+        const launchFullDeck = () => {
+          if (!companionVisible) setCompanionOpen(true, 'shell');
+          else {
+            applyDeckLayoutToDom();
+            startDeckCanvasLoop();
+          }
+          checkHostVaultSession(true);
+          if (!cachedSatFeed) fetchSatellitesForDeck();
+          if (!cachedThreatFeed) fetchThreatsForDeck();
+        };
+        if (!introPlayedThisPage) {
+          introPlayedThisPage = true;
+          playCyberdeckIntro(launchFullDeck, true);
+        } else {
+          launchFullDeck();
+        }
+      } else if (companionVisible) {
+        setCompanionOpen(false);
+      }
+    };
+    document.body.appendChild(overlay);
+    applyDeckPrefsToDom();
+    renderDeckTabs();
+    renderBottomDockCards();
+    syncTerminalLockUi();
+    return overlay;
+  }
+
+  function openCommandDeck(opts) {
+    const overlay = buildCommandDeck();
+    openOverlay(overlay);
+    if (typeof overlay._playBoot === 'function') {
+      setTimeout(() => overlay._playBoot(), 110);
+    }
+    if (opts && opts.reason === 'world-gate' && !isTerminalAuthorized() && typeof overlay._printNotice === 'function') {
+      setTimeout(() => {
+        overlay._printNotice('[FS-SHIELD] WORLD // God\'s Eye OSINT is Admin-only. Authenticate in Terminal Deck to unlock.', 'warn');
+      }, 480);
+    }
+    if (typeof overlay._onOpen === 'function') overlay._onOpen();
+  }
+
+  function openOverlay(overlay) {
+    if (!overlay) return;
+    playHudSfx('open');
+    overlay.classList.add('is-open');
+    document.body.style.overflow = 'hidden';
+    const focusTarget = overlay.querySelector('#hud-cmd-input, .hud-window__close');
+    if (focusTarget) {
+      setTimeout(() => focusTarget.focus(), 60);
+    }
+  }
+
+  function closeOverlay(overlay) {
+    if (!overlay) return;
+    playHudSfx('close');
+    overlay.classList.remove('is-open');
+    if (typeof overlay._onClose === 'function') overlay._onClose();
+    const anyOpen = document.querySelector('.hud-overlay.is-open');
+    if (!anyOpen) document.body.style.overflow = '';
+  }
+
+  /* ---------- 7. GDPR / CCPA / AdSense Privacy Consent Bar ---------- */
+  function initPrivacyConsent() {
+    const existing = SEC.readSafePref(SEC.STORAGE_KEYS.consent, SEC.ALLOWED_CONSENT, '');
+    if (existing) {
+      maybeLoadMonetization(existing);
+      return;
+    }
+
+    const bar = SEC.el('aside', {
+      id: 'hud-consent-bar',
+      className: 'hud-consent',
+      role: 'dialog',
+      'aria-label': 'Privacy and Cookie Preferences'
+    }, [
+      SEC.el('div', { className: 'hud-consent__text' }, [
+        SEC.el('div', { className: 'hud-consent__title', text: 'PRIVACY PROTOCOL // ZERO-TRACKING DEFAULT' }),
+        SEC.el('span', {
+          text: 'FuturisticSoftwares stores zero credentials or personal profiles. Only essential preferences are saved locally. Optional monetization cookies remain disabled unless accepted. '
+        }),
+        SEC.el('a', { href: 'privacy-policy.html', text: 'Read Privacy Policy' })
+      ]),
+      SEC.el('div', { className: 'hud-consent__actions' }, [
+        SEC.el('button', {
+          type: 'button',
+          className: 'hud-btn hud-btn--ghost hud-btn--sm',
+          text: 'Essential Only',
+          onClick: () => {
+            SEC.writeSafePref(SEC.STORAGE_KEYS.consent, 'essential', SEC.ALLOWED_CONSENT);
+            bar.setAttribute('hidden', '');
+            showToast('Privacy preference saved: Essential Only');
+          }
+        }),
+        SEC.el('button', {
+          type: 'button',
+          className: 'hud-btn hud-btn--primary hud-btn--sm',
+          text: 'Accept All',
+          onClick: () => {
+            SEC.writeSafePref(SEC.STORAGE_KEYS.consent, 'all', SEC.ALLOWED_CONSENT);
+            bar.setAttribute('hidden', '');
+            maybeLoadMonetization('all');
+            showToast('Privacy preference saved: All Preferences Accepted');
+          }
+        })
+      ])
+    ]);
+
+    document.body.appendChild(bar);
+  }
+
+  function maybeLoadMonetization(consentLevel) {
+    if (!CFG || !CFG.monetization || !CFG.monetization.adsenseEnabled) return;
+    if (consentLevel !== 'all') return;
+    document.querySelectorAll('.fs-monetization-slot').forEach((slot) => {
+      slot.classList.add('is-active');
+    });
+  }
+
+  /* ---------- 8. Wire Shell Controls & Keyboard Shortcuts ---------- */
+  /* ---------- 7b. Admin-Editable Site Text, Page Headlines & Footer (CMS siteContent) ---------- */
+  const PAGE_KEYS = {
+    '': 'index',
+    'index.html': 'index',
+    'gallery.html': 'gallery',
+    'store.html': 'store',
+    'about.html': 'about',
+    'security.html': 'security',
+    'contact.html': 'contact',
+    'privacy-policy.html': 'privacy',
+    'terms.html': 'terms'
+  };
+
+  function normText(s) {
+    return String(s || '').replace(/\s+/g, ' ').trim();
+  }
+
+  // Only overwrite when the Admin text actually differs (keeps original rich markup when untouched)
+  function setTextIfChanged(node, value) {
+    if (!node) return;
+    const next = normText(value);
+    if (!next) return;
+    if (normText(node.textContent) !== next) node.textContent = next;
+  }
+
+  function applyHeadline(h1, headline, accent, separator) {
+    if (!h1) return;
+    const head = normText(headline);
+    const acc = normText(accent);
+    if (!head && !acc) return;
+    const combined = acc ? (head ? `${head}${separator}${acc}` : acc) : head;
+    if (normText(h1.textContent) === combined) return;
+    h1.textContent = '';
+    if (head) h1.appendChild(SEC.el('span', { text: head, dataset: { kinetic: '' } }));
+    if (acc) {
+      if (head) h1.appendChild(document.createTextNode(separator));
+      h1.appendChild(SEC.el('span', { className: 'text-prism', text: acc, dataset: { kinetic: '' } }));
+    }
+  }
+
+  function applyAdminSiteContent() {
+    const sc = CMS.siteContent;
+    if (!sc || typeof sc !== 'object') return;
+    const brand = sc.brand || {};
+    const footer = sc.footer || {};
+
+    document.querySelectorAll('.hud-brand__name').forEach((n) => setTextIfChanged(n, brand.name));
+    document.querySelectorAll('.hud-brand__sub').forEach((n) => setTextIfChanged(n, brand.subtitle));
+    setTextIfChanged(document.querySelector('.hud-pill--shield span:last-child'), brand.shieldLabel);
+    setTextIfChanged(document.querySelector('.hud-topbar__group:last-child > span'), brand.nodeTag);
+
+    setTextIfChanged(document.querySelector('.hud-footer__grid > div:first-child > p'), footer.description);
+    setTextIfChanged(document.querySelector('.hud-footer__bottom > span:first-child'), footer.copyright);
+    setTextIfChanged(document.querySelector('.hud-footer__bottom > span:last-child'), footer.buildTag);
+
+    const file = (global.location.pathname.split('/').pop() || '').toLowerCase();
+    const key = PAGE_KEYS[file];
+    const page = key && sc.pages ? sc.pages[key] : null;
+    if (!page) return;
+
+    if (key === 'index') {
+      setTextIfChanged(document.querySelector('.hero-hud__kicker span[data-kinetic]'), page.eyebrow);
+      applyHeadline(document.querySelector('.hero-hud__open h1'), page.headline, page.headlineAccent, ' — ');
+      setTextIfChanged(document.querySelector('.hero-hud__lead'), page.description);
+      setTextIfChanged(document.getElementById('home-cta-heading'), page.ctaHeadline);
+      setTextIfChanged(document.getElementById('home-cta-text'), page.ctaText);
+    } else {
+      setTextIfChanged(document.querySelector('.page-banner .hud-eyebrow'), page.eyebrow);
+      applyHeadline(document.querySelector('.page-banner h1'), page.headline, page.headlineAccent, ' ');
+      setTextIfChanged(document.querySelector('.page-banner .hud-section-desc'), page.description);
+    }
+  }
+
+  function bindShellControls() {
+    try {
+      applyAdminSiteContent();
+    } catch (_e) {
+      // Never let CMS text hydration break the HUD shell
+    }
+    applyAdminVisualConfig();
+    bindGlobalCyberAudio();
+
+    document.querySelectorAll('.hud-progress-fill[data-width]').forEach((bar) => {
+      const w = Math.max(0, Math.min(100, Number(bar.dataset.width) || 90));
+      bar.style.width = `${w}%`;
+    });
+
+    document.querySelectorAll('[data-open-command]').forEach((btn) => {
+      btn.addEventListener('click', openCommandDeck);
+    });
+
+    document.querySelectorAll('[data-open-security]').forEach((btn) => {
+      btn.addEventListener('click', openSecurityMonitor);
+    });
+
+    document.querySelectorAll('[data-reset-consent]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        try {
+          global.localStorage.removeItem(SEC.STORAGE_KEYS.consent);
+        } catch (_e) {
+          // ignore
+        }
+        const existingBar = document.getElementById('hud-consent-bar');
+        if (existingBar) existingBar.remove();
+        initPrivacyConsent();
+      });
+    });
+
+    const menuBtn = document.getElementById('hud-menu-toggle');
+    const navEl = document.getElementById('hud-primary-nav');
+    if (menuBtn && navEl) {
+      menuBtn.addEventListener('click', () => {
+        const open = navEl.classList.toggle('is-open');
+        menuBtn.setAttribute('aria-expanded', String(open));
+        menuBtn.textContent = open ? '×' : '≡';
+      });
+    }
+
+    global.addEventListener('keydown', (evt) => {
+      if ((evt.ctrlKey || evt.metaKey) && evt.key.toLowerCase() === 'k') {
+        evt.preventDefault();
+        openCommandDeck();
+      } else if (evt.key === 'Escape' || evt.key === 'Esc') {
+        document.querySelectorAll('.hud-overlay.is-open').forEach((ov) => closeOverlay(ov));
+        if (navEl && navEl.classList.contains('is-open')) {
+          navEl.classList.remove('is-open');
+          if (menuBtn) {
+            menuBtn.setAttribute('aria-expanded', 'false');
+            menuBtn.textContent = '≡';
+          }
+        }
+      }
+    }, true);
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    bindShellControls();
+    startTelemetryClock();
+    initPrivacyConsent();
+  });
+
+  global.FS_HUD = Object.freeze({
+    openCommandDeck,
+    openSecurityMonitor,
+    openOverlay,
+    closeOverlay,
+    showToast,
+    playHudBeep,
+    playHudSfx,
+    isTerminalAuthorized
+  });
+})(window);

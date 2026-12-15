@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=WORLD 3D OSINT
+GenericName=3D Earth & Cyber-Orbital Operations
+Comment=Launch CyberDeckOS WORLD 3D Earth, 322 Orbital Satellites, Cyber Threat Map & TerminalDeck
+Exec=/usr/local/bin/cyberdeck-world
+Icon=cyberdeck-world
+Terminal=false
+Categories=Network;Science;Geography;System;
+Keywords=world;earth;3d;osint;satellites;cyber;map;
+StartupNotify=true

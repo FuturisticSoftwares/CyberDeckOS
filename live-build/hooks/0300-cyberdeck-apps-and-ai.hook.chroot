@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# CyberDeckOS v1.0 Hook 0300 — PlatformIO / Arduino CLI Helper, Local AI & TerminalDeck Services
+set -euo pipefail
+
+echo "[CyberDeckOS Hook 0300] Wiring CyberBrowser, Local-First AI & TerminalDeck hooks..."
+
+# Ensure helper scripts are executable
+chmod +x /usr/local/bin/cyberbrowser /usr/local/bin/cyberdeck-ai /usr/local/bin/cyberdeck-theme 2>/dev/null || true
+chmod +x /opt/cyberdeck/ai-local/install-ollama-local.sh /opt/cyberdeck/terminaldeck-integration/sync-ecosystem.sh 2>/dev/null || true
+
+# Install user systemd service template for loopback TerminalDeck-WebUI
+mkdir -p /etc/skel/.config/systemd/user
+cp /opt/cyberdeck/terminaldeck-integration/cyberdeck-webui.service /etc/skel/.config/systemd/user/cyberdeck-webui.service || true
+
+# Create convenient PlatformIO & Arduino CLI bootstrapper for IoT developers
+cat > /usr/local/bin/cyberdeck-iot-setup <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+echo "[CyberDeckOS IoT] Installing PlatformIO Core via pipx & checking Arduino/ESP tools..."
+pipx install platformio || pip3 install --user --break-system-packages platformio
+echo "[OK] Run 'pio --version' and connect your Arduino / ESP32 / RP2040 board."
+EOF
+chmod +x /usr/local/bin/cyberdeck-iot-setup
+
+echo "[CyberDeckOS Hook 0300] Complete."

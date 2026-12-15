@@ -1,0 +1,197 @@
+#!/usr/bin/env bash
+# CyberDeckOS v1.0.0 Hook 0200 — KDE Plasma 6 Branding, CyberDeck-HUD Icons,
+# 4K Generated Wallpapers, WHITEHATDEV Terminal Banner & Desktop Launchers
+set -euo pipefail
+
+echo "[CyberDeckOS Hook 0200] Applying KDE Plasma CyberDeck-HUD defaults, wallpapers & WHITEHATDEV banner..."
+
+mkdir -p \
+  /etc/skel/.config/autostart \
+  /etc/skel/.local/share/konsole \
+  /etc/skel/Desktop \
+  /etc/sddm.conf.d
+
+# 1. KDE Plasma Dark Theme + CyberDeck-HUD Icon Theme + JetBrains Mono Font
+cat > /etc/skel/.config/kdeglobals <<'EOF'
+[General]
+ColorScheme=BreezeDark
+font=Noto Sans,10,-1,5,50,0,0,0,0,0
+fixed=JetBrains Mono,10,-1,5,50,0,0,0,0,0
+
+[Icons]
+Theme=CyberDeck-HUD
+
+[KDE]
+LookAndFeelPackage=org.kde.breezedark.desktop
+SingleClick=false
+EOF
+
+cat > /etc/skel/.config/kwinrc <<'EOF'
+[Compositing]
+AnimationSpeed=2
+GLCore=true
+LatencyPolicy=Low
+OpenGLIsUnsafe=false
+WindowsBlockCompositing=true
+EOF
+
+# 2. Konsole Default Tactical Profile & CyberDeckOS ColorScheme
+cat > /etc/skel/.config/konsolerc <<'EOF'
+[Desktop Entry]
+DefaultProfile=CyberDeckOS.profile
+EOF
+
+# 3. Wire WHITEHATDEV Banner & Two-Line HUD Prompt into bash & zsh for all users (incl. root & live user)
+for rc in /etc/skel/.bashrc /etc/skel/.zshrc /root/.bashrc; do
+  touch "${rc}"
+  if ! grep -q "cyberdeck-banner.sh" "${rc}"; then
+    printf '\n# CyberDeckOS WHITEHATDEV Terminal HUD Banner\n[ -r /etc/profile.d/cyberdeck-banner.sh ] && source /etc/profile.d/cyberdeck-banner.sh\n' >> "${rc}"
+  fi
+done
+
+# 4. First-boot autostart to apply our 4K Cryo Earth Wallpaper & CyberDeck-HUD Icons in Plasma 6
+cat > /usr/local/bin/cyberdeck-apply-defaults <<'EOF'
+#!/usr/bin/env bash
+FLAG="${HOME}/.config/.cyberdeck-defaults-applied"
+if [[ -f "${FLAG}" ]]; then
+  exit 0
+fi
+sleep 3
+if command -v plasma-apply-wallpaperimage >/dev/null 2>&1 && [[ -f /usr/share/backgrounds/cyberdeckos/cyberdeck-cryo-earth.jpg ]]; then
+  plasma-apply-wallpaperimage /usr/share/backgrounds/cyberdeckos/cyberdeck-cryo-earth.jpg || true
+fi
+if command -v plasma-apply-colorscheme >/dev/null 2>&1; then
+  plasma-apply-colorscheme BreezeDark || true
+fi
+mkdir -p "${HOME}/.config"
+touch "${FLAG}"
+EOF
+chmod +x /usr/local/bin/cyberdeck-apply-defaults
+
+cat > /etc/skel/.config/autostart/cyberdeck-firstboot.desktop <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=CyberDeckOS Desktop Defaults
+Exec=/usr/local/bin/cyberdeck-apply-defaults
+X-KDE-autostart-phase=2
+NoDisplay=true
+EOF
+
+# 5. Desktop Shortcuts with CyberDeck-HUD Modern Vector Icons
+cat > /etc/skel/Desktop/cyberdeck-world.desktop <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=WORLD 3D OSINT
+Comment=3D Earth, 322 Orbital Satellites, Cyber Warfare Threat Map & TerminalDeck
+Exec=/usr/local/bin/cyberdeck-world
+Icon=cyberdeck-world
+Terminal=false
+Categories=Network;Science;
+EOF
+
+cat > /etc/skel/Desktop/cyberbrowser.desktop <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=CyberBrowser v1.0.0
+Comment=Standalone Custom PyQt6 WebEngine OSINT & Privacy Browser
+Exec=/usr/local/bin/cyberbrowser
+Icon=cyberbrowser
+Terminal=false
+Categories=Network;WebBrowser;
+EOF
+
+cat > /etc/skel/Desktop/terminaldeck-konsole.desktop <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=TerminalDeck
+Comment=WHITEHATDEV Tactical Terminal HUD
+Exec=konsole --profile CyberDeckOS
+Icon=utilities-terminal
+Terminal=false
+Categories=System;TerminalEmulator;
+EOF
+
+cat > /etc/skel/Desktop/cyberdeck-theme.desktop <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=CyberDeck Themes
+Comment=Switch 4K Wallpapers & Built-In Themes (Cryo Cyan, Emerald Matrix, Ultraviolet, Titanium Light)
+Exec=konsole --profile CyberDeckOS -e /usr/local/bin/cyberdeck-theme
+Icon=preferences-desktop-theme
+Terminal=false
+Categories=Settings;DesktopSettings;
+EOF
+
+cat > /etc/skel/Desktop/cyberdeck-ai.desktop <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=CyberDeck AI
+Comment=Local-First Agentic AI Console
+Exec=konsole --profile CyberDeckOS -e /usr/local/bin/cyberdeck-ai
+Icon=cyberdeck-ai
+Terminal=false
+Categories=Development;Utility;
+EOF
+
+cat > /etc/skel/Desktop/install-cyberdeckos.desktop <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=Install CyberDeckOS
+Comment=Install CyberDeckOS PROFESSIONAL v1.0.0 to Hard Disk / VirtualBox VDI
+Exec=pkexec calamares
+Icon=calamares
+Terminal=false
+Categories=System;
+EOF
+
+chmod +x /etc/skel/Desktop/*.desktop || true
+
+# 6. Pre-create CyberDeckOS live operator account (whitehat / cyberdeck) + SDDM Auto-Login
+if ! id -u whitehat >/dev/null 2>&1; then
+  useradd -m -s /bin/bash -c "CyberDeckOS Operator" whitehat
+fi
+for grp in sudo adm dialout plugdev netdev video audio; do
+  getent group "${grp}" >/dev/null 2>&1 && usermod -aG "${grp}" whitehat || true
+done
+echo "whitehat:cyberdeck" | chpasswd
+echo "root:cyberdeck" | chpasswd
+mkdir -p /etc/sudoers.d
+printf "whitehat ALL=(ALL:ALL) NOPASSWD: ALL\n" > /etc/sudoers.d/99-cyberdeck-whitehat
+chmod 440 /etc/sudoers.d/99-cyberdeck-whitehat
+cp -a /etc/skel/. /home/whitehat/
+chown -R whitehat:whitehat /home/whitehat
+chmod +x /home/whitehat/Desktop/*.desktop 2>/dev/null || true
+
+# Detect exact KDE Plasma X11/Wayland session name installed by Debian 13
+PLASMA_SESSION="plasmax11"
+if [[ -f /usr/share/xsessions/plasmax11.desktop ]]; then
+  PLASMA_SESSION="plasmax11"
+elif [[ -f /usr/share/xsessions/plasma.desktop ]]; then
+  PLASMA_SESSION="plasma"
+elif [[ -f /usr/share/wayland-sessions/plasma.desktop ]]; then
+  PLASMA_SESSION="plasma"
+fi
+
+# Configure SDDM Breeze Dark theme + Automatic Login straight into KDE Plasma 6
+cat > /etc/sddm.conf.d/cyberdeckos.conf <<EOF
+[Theme]
+Current=breeze
+
+[Autologin]
+User=whitehat
+Session=${PLASMA_SESSION}
+Relogin=false
+EOF
+mkdir -p /usr/share/sddm/themes/breeze
+cat > /usr/share/sddm/themes/breeze/theme.conf.user <<'EOF'
+[General]
+background=/usr/share/backgrounds/cyberdeckos/cyberdeck-cryo-earth.jpg
+type=image
+EOF
+
+# Rebuild FreeDesktop icon cache if available
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+  gtk-update-icon-cache -f /usr/share/icons/CyberDeck-HUD || true
+fi
+
+echo "[CyberDeckOS Hook 0200] Complete."

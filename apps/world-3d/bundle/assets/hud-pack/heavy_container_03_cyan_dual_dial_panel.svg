@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1800 800" width="1800" height="800">
+        <defs><filter id="red_glow" x="-30%" y="-30%" width="160%" height="160%">
+            <feGaussianBlur stdDeviation="6" result="blur" />
+            <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+            </feMerge>
+        </filter><filter id="yellow_glow" x="-30%" y="-30%" width="160%" height="160%">
+            <feGaussianBlur stdDeviation="6" result="blur" />
+            <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+            </feMerge>
+        </filter><filter id="cyan_glow" x="-30%" y="-30%" width="160%" height="160%">
+            <feGaussianBlur stdDeviation="6" result="blur" />
+            <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+            </feMerge>
+        </filter><filter id="green_glow" x="-30%" y="-30%" width="160%" height="160%">
+            <feGaussianBlur stdDeviation="6" result="blur" />
+            <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+            </feMerge>
+        </filter></defs>
+        <polygon points="100,50 1700,50 1750,100 1750,700 1700,750 100,750 50,700" fill="(28, 36, 45, 250)" stroke="#00f0ff" stroke-width="8"/><polygon points="130,100 1670,100 1700,130 1700,670 1670,700 130,700 100,670" fill="none" stroke="#00f0ff" stroke-width="3"/><circle cx="300" cy="400" r="180" fill="(18, 24, 30, 245)" stroke="#00f0ff" stroke-width="8"/><circle cx="300" cy="400" r="100" fill="none" stroke="#00F0FF" stroke-width="4"/><circle cx="1500" cy="400" r="180" fill="(18, 24, 30, 245)" stroke="#00f0ff" stroke-width="8"/>
+        </svg>

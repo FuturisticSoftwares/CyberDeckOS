@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# CyberDeckOS v1.0 Hook 0100 — 4GB RAM ZRAM Tuning, Firewall Hardening, IoT Permissions & Multiarch
+set -euo pipefail
+
+echo "[CyberDeckOS Hook 0100] Configuring ZRAM 4GB RAM compression, UFW & IoT rules..."
+
+# 1. Tune ZRAM for smooth operation on 4GB RAM machines & VirtualBox VMs
+if [[ -f /etc/default/zramswap ]]; then
+  cat > /etc/default/zramswap <<'EOF'
+ALGO=zstd
+PERCENT=50
+PRIORITY=100
+EOF
+fi
+cat > /etc/sysctl.d/99-cyberdeckos-perf.conf <<'EOF'
+vm.swappiness=25
+vm.vfs_cache_pressure=60
+kernel.kptr_restrict=1
+net.ipv4.conf.all.rp_filter=1
+net.ipv4.conf.default.rp_filter=1
+EOF
+
+# 2. Default-deny inbound firewall ruleset (safe for Live & Installed sessions)
+if command -v ufw >/dev/null 2>&1; then
+  ufw default deny incoming || true
+  ufw default allow outgoing || true
+  ufw --force enable || true
+fi
+
+# 3. Enable i386 architecture for Steam Proton / Wine compatibility on pro-studio builds
+PROFILE="$(cat /etc/cyberdeckos-profile 2>/dev/null || echo full)"
+if [[ "${PROFILE}" == "pro-studio" ]]; then
+  dpkg --add-architecture i386 || true
+fi
+
+# 4. Arduino / ESP32 / PlatformIO serial board udev permissions for standard desktop users
+cat > /etc/udev/rules.d/99-cyberdeckos-iot.rules <<'EOF'
+# Allow dialout & plugdev group access to Arduino, ESP32, CP210x, CH340, FTDI, RP2040 boards
+SUBSYSTEM=="tty", ATTRS{idVendor}=="2341", MODE="0666", GROUP="dialout"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="10c4", MODE="0666", GROUP="dialout"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="1a86", MODE="0666", GROUP="dialout"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="0403", MODE="0666", GROUP="dialout"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="2e8a", MODE="0666", GROUP="dialout"
+EOF
+
+# 5. Update OS branding banner (/etc/os-release supplement & MOTD)
+cat > /etc/motd <<'EOF'
+======================================================================
+  CYBERDECK OS PROFESSIONAL v1.0.0  //  DEBIAN 13 (TRIXIE) KDE PLASMA
+  FuturisticSoftwares (Team White Hat) — Authorized Defensive & OSINT
+  CLI Quick Commands: cyberbrowser | cyberdeck-ai | cyberdeck-theme
+======================================================================
+EOF
+
+echo "[CyberDeckOS Hook 0100] Complete."

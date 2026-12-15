@@ -1,0 +1,354 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'self' blob:; child-src 'self' blob:; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com https://tiles.openfreemap.org; img-src 'self' data: blob: https://server.arcgisonline.com https://tile.openstreetmap.org https://tiles.openfreemap.org https://tilecache.rainviewer.com https://images.data.gov.sg; media-src 'self' blob:; connect-src 'self' https://server.arcgisonline.com https://tile.openstreetmap.org https://tiles.openfreemap.org https://api.wheretheiss.at https://nominatim.openstreetmap.org https://earthquake.usgs.gov https://eonet.gsfc.nasa.gov https://tilecache.rainviewer.com https://images.data.gov.sg; object-src 'none'; base-uri 'self'; form-action 'self' mailto:;">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>FuturisticSoftwares — White Hat Developer | Websites, Software &amp; Mobile Apps</title>
+  <meta name="description" content="FuturisticSoftwares by White Hat Developer (Team White Hat x PinoyUnknown / Cabin Castle): full-package developer crafting Websites, Software Applications, Mobile Apps, Security Tools & HUD Systems.">
+  <meta name="author" content="Cabin Castle — Team White Hat x PinoyUnknown">
+  <meta name="theme-color" content="#03070e">
+  <link rel="canonical" href="https://futuristicsoftwares.github.io/">
+  <link rel="icon" type="image/svg+xml" href="assets/img/favicon.svg">
+  <link rel="manifest" href="manifest.webmanifest">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="FuturisticSoftwares">
+  <meta property="og:title" content="FuturisticSoftwares — White Hat Developer Showcase">
+  <meta property="og:description" content="Explore completed Websites, Desktop Software Applications, Mobile Apps, Security Utilities, and Interactive Crafts built by FuturisticSoftwares.">
+  <meta property="og:url" content="https://futuristicsoftwares.github.io/">
+  <meta property="og:image" content="https://futuristicsoftwares.github.io/assets/img/og-banner.svg">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Orbitron:wght@600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap">
+
+  <link rel="stylesheet" href="assets/css/tokens.css">
+  <link rel="stylesheet" href="assets/css/base.css">
+  <link rel="stylesheet" href="assets/css/hud.css">
+  <link rel="stylesheet" href="assets/css/components.css">
+  <link rel="stylesheet" href="assets/css/pages.css">
+  <link rel="stylesheet" href="assets/css/universal-devices.css">
+  <link rel="stylesheet" href="assets/css/hud-widgets.css">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    "name": "FuturisticSoftwares",
+    "url": "https://futuristicsoftwares.github.io/",
+    "description": "Full-package White Hat Developer brand showcasing completed Websites, Desktop Software Applications, Mobile Apps, and Digital Crafts by Team White Hat x PinoyUnknown (Owner: Cabin Castle).",
+    "publisher": {
+      "@type": "Organization",
+      "name": "FuturisticSoftwares",
+      "founder": {
+        "@type": "Person",
+        "name": "Cabin Castle"
+      },
+      "sameAs": [
+        "https://github.com/FuturisticSoftwares/FuturisticSoftwares.github.io"
+      ]
+    }
+  }
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main command deck</a>
+  <canvas id="holo-bg-canvas" aria-hidden="true"></canvas>
+
+  <!-- Fixed Top HUD Telemetry Bar -->
+  <div class="hud-topbar" role="region" aria-label="System telemetry status">
+    <div class="container hud-topbar__inner">
+      <div class="hud-topbar__group">
+        <button type="button" class="hud-pill hud-pill--shield" data-open-security>
+          <span class="hud-diode" aria-hidden="true"></span>
+          <span>SHIELD: ZERO-LEAK</span>
+        </button>
+        <span id="hud-stardate-clock" class="hud-topbar__hide-sm">SYS // SYNCING UTC</span>
+        <span id="hud-fps-readout" class="hud-topbar__hide-sm">60 FPS</span>
+      </div>
+      <div class="hud-topbar__group">
+        <span class="hud-topbar__hide-sm">WhiteHatDev // Secured Websites!</span>
+      </div>
+    </div>
+    <div id="hud-scroll-gauge" class="hud-scroll-gauge" aria-hidden="true"></div>
+  </div>
+
+  <!-- Primary HUD Navigation Header -->
+  <header class="hud-header">
+    <div class="container hud-header__inner">
+      <a class="hud-brand" href="index.html" aria-label="FuturisticSoftwares Home">
+        <img class="hud-brand__logo" src="assets/img/logo-mark.svg" alt="FuturisticSoftwares HUD emblem" width="38" height="38">
+        <span class="hud-brand__text">
+          <span class="hud-brand__name">FuturisticSoftwares</span>
+          <span class="hud-brand__sub">White Hat Developer</span>
+        </span>
+      </a>
+
+      <nav id="hud-primary-nav" class="hud-nav" aria-label="Primary navigation">
+        <a class="hud-nav__link" href="index.html" aria-current="page"><span class="hud-nav__code">01</span> Command Deck</a>
+        <a class="hud-nav__link" href="gallery.html"><span class="hud-nav__code">02</span> Crafts &amp; Gallery</a>
+        <a class="hud-nav__link" href="store.html"><span class="hud-nav__code">03</span> Store</a>
+        <a class="hud-nav__link" href="security.html"><span class="hud-nav__code">04</span> Security</a>
+        <a class="hud-nav__link" href="about.html"><span class="hud-nav__code">05</span> About</a>
+      </nav>
+
+      <div class="hud-header__actions">
+        <button type="button" id="hud-menu-toggle" class="hud-menu-toggle" aria-expanded="false" aria-controls="hud-primary-nav" aria-label="Toggle navigation menu">≡</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="site-main">
+    <!-- SECTOR 01: DEVELOPER BRAND HERO (3D Earth Orbits & Satellites Running Live in Background) -->
+    <section class="hero-hud">
+      <div class="container">
+        <div class="hero-hud__open">
+          <div class="hero-hud__kicker">
+            <span class="hud-diode hud-diode--cyan" aria-hidden="true"></span>
+            <span data-kinetic>FUTURISTICSOFTWARES // WHITE HAT DEVELOPER :: CABIN CASTLE</span>
+          </div>
+          <h1>
+            <span data-kinetic>Websites, Software &amp; Mobile Apps</span> — <span class="text-prism" data-kinetic>Built by FuturisticSoftwares.</span>
+          </h1>
+          <p class="hero-hud__lead">
+            As a <strong>FuturisticSoftwares</strong> developer and <strong>White Hat Dev</strong>
+            (<strong>Team White Hat x PinoyUnknown</strong>, owned by <strong>Cabin Castle</strong>), I bring a complete,
+            full-package programming skill set spanning custom <strong>Websites</strong>, <strong>Desktop Software
+            Applications</strong>, <strong>Mobile Applications</strong>, security utilities, browser extensions, and
+            embedded systems. While I offer direct development services for clients, this hub is built first and foremost
+            to showcase my completed <strong>Crafts, Arts, Builds, Websites, Software &amp; Mobile Apps</strong> so every
+            visitor can explore real finished engineering work.
+          </p>
+          <div class="hero-hud__cta">
+            <a href="gallery.html" class="hud-btn hud-btn--primary">Explore My Crafts &amp; Builds</a>
+            <a href="store.html" class="hud-btn">Official Software Store</a>
+            <a href="about.html#contact-sector" class="hud-btn hud-btn--ghost">Hire / Client Services</a>
+          </div>
+          <div class="hero-telemetry-strip" aria-label="Developer capabilities summary">
+            <div class="telemetry-stat">
+              <div id="hero-crafts-stat" class="telemetry-stat__value">08+ CRAFTS</div>
+              <div class="telemetry-stat__label">Web, Software, Mobile &amp; Arts</div>
+            </div>
+            <div class="telemetry-stat">
+              <div class="telemetry-stat__value">FULL STACK</div>
+              <div class="telemetry-stat__label">Web • Desktop • Mobile • Sec</div>
+            </div>
+            <div class="telemetry-stat">
+              <div class="telemetry-stat__value">UNIVERSAL UI</div>
+              <div class="telemetry-stat__label">Mobile • Chromebook • SmartTV • WearOS</div>
+            </div>
+            <div class="telemetry-stat">
+              <div class="telemetry-stat__value">WHITE HAT</div>
+              <div class="telemetry-stat__label">Zero-Leak Hardened Code</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTOR 02: FEATURED CRAFTS, ARTS & COMPLETED BUILDS -->
+    <section class="section" aria-labelledby="featured-heading">
+      <div class="container">
+        <div class="hud-section-head">
+          <div>
+            <div class="hud-eyebrow" data-kinetic>Sector 02 // Completed Crafts, Builds &amp; Applications</div>
+            <h2 id="featured-heading" data-kinetic>Flagship Websites, Software &amp; Mobile Builds</h2>
+            <p class="hud-section-desc">
+              A curated showcase of real completed software applications, web platforms, security scanners, and
+              interactive digital crafts. Click <strong>Inspect Blueprint</strong> on any build to open its full
+              technical dossier, media gallery, and release links.
+            </p>
+          </div>
+          <a href="gallery.html" class="hud-btn hud-btn--sm">Explore All Crafts →</a>
+        </div>
+
+        <div id="featured-crafts-grid" class="grid-2"></div>
+      </div>
+    </section>
+
+    <!-- SECTOR 03: FULL-PACKAGE DEVELOPER CAPABILITIES & ANIMATED HUD PROGRESS GAUGES -->
+    <section class="section" aria-labelledby="pillars-heading">
+      <div class="container">
+        <div class="hud-section-head">
+          <div>
+            <div class="hud-eyebrow" data-kinetic>Sector 03 // Full-Package Developer Capabilities</div>
+            <h2 id="pillars-heading" data-kinetic>Complete Engineering Skill Set — Ready for Clients &amp; Showcase</h2>
+            <p class="hud-section-desc">
+              From responsive futuristic websites, desktop softwares, and mobile applications to custom HUD &amp; streaming
+              graphics designs, FuturisticSoftwares delivers end-to-end engineering without bloat. Use the edge tabs
+              (<strong>STATS</strong>, <strong>DEFENSE</strong>, <strong>TERMINAL CMD DECK</strong>, <strong>WORLD</strong>)
+              anytime for live telemetry.
+            </p>
+          </div>
+          <img src="assets/hud-pack/reticle_dial_01.svg" alt="" class="hud-pack-reticle" aria-hidden="true">
+        </div>
+
+        <div class="grid-4">
+          <article class="hud-panel pillar-card">
+            <span class="pillar-card__index">CRAFT 01 // WEB &amp; HUD</span>
+            <h3 data-kinetic>Websites &amp; Web Apps</h3>
+            <p class="mb-0">
+              Ultra-fast responsive web platforms, interactive portfolios, custom dashboards, and futuristic HUD UI
+              systems engineered to run smoothly on WearOS, Mobile, Chromebook, Desktop, and SmartTV / WebOS.
+            </p>
+          </article>
+
+          <article class="hud-panel pillar-card">
+            <span class="pillar-card__index">CRAFT 02 // SOFTWARES</span>
+            <h3 data-kinetic>Desktop &amp; Security Softwares</h3>
+            <p class="mb-0">
+              Custom Windows &amp; Linux desktop softwares, Python automation suites, white-hat security scanners,
+              firewall/VPN interfaces, and zero-telemetry developer utilities built for reliability.
+            </p>
+          </article>
+
+          <article class="hud-panel pillar-card">
+            <span class="pillar-card__index">CRAFT 03 // MOBILE</span>
+            <h3 data-kinetic>Mobile Applications</h3>
+            <p class="mb-0">
+              Responsive mobile-first applications, installable PWAs, and cross-platform Android/iOS client software
+              crafted with touch-ergonomic precision and clean native performance.
+            </p>
+          </article>
+
+          <article class="hud-panel pillar-card">
+            <span class="pillar-card__index">CRAFT 04 // GRAPHICS</span>
+            <h3 data-kinetic>HUD &amp; Streaming Graphics</h3>
+            <p class="mb-0">
+              Original custom vector HUD layout kits, animated broadcast overlays, sci-fi streaming frames, and
+              precision visual identity assets engineered for creators &amp; developers.
+            </p>
+          </article>
+        </div>
+
+        <img src="assets/hud-pack/tech_divider_line_01.svg" alt="" class="hud-pack-divider mt-md" aria-hidden="true">
+
+        <!-- Animated HUD Proficiency Progress Bars + Store / Commission Gateway -->
+        <div class="grid-2 mt-md">
+          <article class="hud-panel">
+            <div class="hud-panel__bar">
+              <span data-kinetic>ENGINEERING TELEMETRY // HUD GAUGES</span>
+              <span class="hud-tag hud-tag--emerald">LIVE METRICS</span>
+            </div>
+            <div class="hud-gauges-grid">
+              <div class="hud-gauge-item">
+                <div class="hud-gauge-head"><span>Websites &amp; HUD Systems</span><span>99%</span></div>
+                <div class="hud-progress-track"><div class="hud-progress-fill" data-width="99"></div></div>
+              </div>
+              <div class="hud-gauge-item">
+                <div class="hud-gauge-head"><span>Desktop Softwares</span><span>96%</span></div>
+                <div class="hud-progress-track"><div class="hud-progress-fill" data-width="96"></div></div>
+              </div>
+              <div class="hud-gauge-item">
+                <div class="hud-gauge-head"><span>Mobile Applications</span><span>94%</span></div>
+                <div class="hud-progress-track"><div class="hud-progress-fill" data-width="94"></div></div>
+              </div>
+              <div class="hud-gauge-item">
+                <div class="hud-gauge-head"><span>Graphics &amp; Streaming HUDs</span><span>97%</span></div>
+                <div class="hud-progress-track"><div class="hud-progress-fill" data-width="97"></div></div>
+              </div>
+            </div>
+          </article>
+
+          <article class="hud-panel hud-panel--prism">
+            <div class="hud-panel__bar">
+              <span>COMMERCE &amp; BIO GATEWAY // OFFICIAL CHANNELS</span>
+              <span class="hud-tag hud-tag--amber">6 STORES</span>
+            </div>
+            <h2 id="home-cta-heading" data-kinetic>Official Store, Bio Data &amp; Client Services</h2>
+            <p id="home-cta-text">
+              Explore verified software builds, mobile releases, Chrome Web Store extensions, and custom HUD kits, or
+              inspect the animated Developer <strong>Bio Data</strong> &amp; submit a client brief directly.
+            </p>
+            <div class="holo-card__actions">
+              <a href="store.html" class="hud-btn hud-btn--primary hud-btn--sm">Open Software Store</a>
+              <a href="about.html#contact-sector" class="hud-btn hud-btn--sm">Bio Data &amp; Hire</a>
+              <a href="gallery.html" class="hud-btn hud-btn--ghost hud-btn--sm">Graphics &amp; Apps Gallery</a>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- AdSense-Ready Reserved Non-Intrusive Slot -->
+    <div class="container">
+      <div class="fs-monetization-slot" data-slot="landing-banner" aria-label="Advertisement slot">
+        <span class="fs-monetization-slot__label">Sponsored // Verified AdSense Slot</span>
+      </div>
+    </div>
+  </main>
+
+  <footer class="hud-footer">
+    <div class="container">
+      <div class="hud-footer__grid">
+        <div>
+          <a class="hud-brand" href="index.html">
+            <img class="hud-brand__logo" src="assets/img/logo-mark.svg" alt="FuturisticSoftwares HUD emblem" width="36" height="36">
+            <span class="hud-brand__text">
+              <span class="hud-brand__name">FuturisticSoftwares</span>
+              <span class="hud-brand__sub">White Hat Developer</span>
+            </span>
+          </a>
+          <p class="mt-sm mb-0">
+            Independent full-package software developer studio crafting Websites, Desktop Software, Mobile Apps &amp;
+            Security Tools — <strong>Team White Hat x PinoyUnknown</strong> (Owner: <strong>Cabin Castle</strong>).
+          </p>
+          <div class="hud-social-strip" data-hud-social-mount aria-label="Official FuturisticSoftwares social links"></div>
+        </div>
+
+        <div>
+          <div class="hud-footer__heading">Navigation Sectors</div>
+          <ul class="hud-footer__list">
+            <li><a href="index.html">01 // Command Deck</a></li>
+            <li><a href="gallery.html">02 // Crafts &amp; Gallery</a></li>
+            <li><a href="store.html">03 // Software Store</a></li>
+            <li><a href="security.html">04 // Security</a></li>
+            <li><a href="about.html">05 // About</a></li>
+          </ul>
+        </div>
+
+        <div>
+          <div class="hud-footer__heading">Trust &amp; Legal</div>
+          <ul class="hud-footer__list">
+            <li><a href="security.html">Security Posture &amp; Audit</a></li>
+            <li><a href="privacy-policy.html">Privacy Policy</a></li>
+            <li><a href="terms.html">Terms of Service</a></li>
+            <li><a href="about.html#contact-sector">Contact &amp; Disclosure</a></li>
+          </ul>
+        </div>
+
+        <div>
+          <div class="hud-footer__heading">System Controls</div>
+          <ul class="hud-footer__list">
+            <li><a href="https://github.com/FuturisticSoftwares/FuturisticSoftwares.github.io">GitHub Repository ↗</a></li>
+            <li><a href=".well-known/security.txt">RFC 9116 security.txt</a></li>
+            <li><button type="button" class="hud-pill mt-xs" data-open-command>Open Command Deck [Ctrl+K]</button></li>
+            <li><button type="button" class="hud-pill mt-xs" data-reset-consent>Cookie / Privacy Settings</button></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="hud-footer__bottom">
+        <span data-kinetic>© 2026 FuturisticSoftwares • Owned by Cabin Castle • Engineered by Team White Hat x PinoyUnknown.</span>
+        <span data-kinetic>BUILD FS-OS REV 5.0 // AES-256-GCM VERIFIED</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="assets/data/site-config.js" defer></script>
+  <script src="assets/data/projects.js" defer></script>
+  <script src="assets/data/store.js" defer></script>
+  <script src="assets/data/cms-published.js" defer></script>
+  <script src="assets/js/security-core.js" defer></script>
+  <script src="assets/js/holo-engine.js" defer></script>
+  <script src="assets/js/hud-shell.js" defer></script>
+  <script src="assets/js/kinetic-text.js" defer></script>
+  <script src="assets/js/network-telemetry.js" defer></script>
+  <script src="assets/js/world-ops.js" defer></script>
+  <script src="assets/js/source-guard.js" defer></script>
+  <script src="assets/js/gallery-app.js" defer></script>
+</body>
+</html>

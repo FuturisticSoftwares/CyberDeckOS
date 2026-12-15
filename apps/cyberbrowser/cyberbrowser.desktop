@@ -1,0 +1,11 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=CyberBrowser v1.0.0
+GenericName=Tactical OSINT & Privacy Web Browser
+Comment=CyberDeckOS Standalone Custom PyQt6 WebEngine Browser with Tracker Shield & OSINT Inspector
+Exec=/usr/local/bin/cyberbrowser %U
+Icon=cyberbrowser
+Terminal=false
+Categories=Network;WebBrowser;Security;
+StartupNotify=true

@@ -1,0 +1,405 @@
+/* ============================================================================
+ * FuturisticSoftwares — Page-Specific HUD Layouts & Telemetry Displays
+ * ============================================================================ */
+
+/* ---------- 1. Landing Page Command Deck Hero (Full-Bleed Background Core) ---------- */
+.hero-hud {
+  padding-top: clamp(2.4rem, 5.5vw, 4.6rem);
+  padding-bottom: clamp(2.8rem, 5.5vw, 4.8rem);
+}
+
+.hero-hud__open {
+  max-width: 920px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.hero-hud__primary {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.hero-hud__kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.34rem 0.78rem;
+  border: 1px solid var(--border-active);
+  background: var(--bg-stat);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent-primary);
+  width: fit-content;
+  margin-bottom: 1.15rem;
+  backdrop-filter: blur(8px);
+}
+
+.hero-hud__lead {
+  font-size: clamp(1.04rem, 1.6vw, 1.2rem);
+  max-width: 62ch;
+  color: var(--ink-secondary);
+  margin: 0.55rem 0 1.65rem;
+}
+
+.hero-hud__cta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.85rem;
+  margin-bottom: 2.2rem;
+}
+
+.hero-telemetry-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.9rem;
+  max-width: 980px;
+}
+
+.telemetry-stat {
+  padding: 0.95rem 1.05rem;
+  background: var(--bg-stat);
+  border: 1px solid var(--border-subtle);
+  border-left: 2px solid var(--accent-primary);
+  backdrop-filter: blur(10px);
+}
+
+.telemetry-stat__value {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+  margin-bottom: 0.2rem;
+}
+
+.telemetry-stat__label {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+/* Right Column: Holographic Live Core Frame */
+.hero-core-frame {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 430px;
+}
+
+.hero-core-viewport {
+  position: relative;
+  flex: 1;
+  min-height: 255px;
+  border: 1px solid var(--border-subtle);
+  background:
+    radial-gradient(circle at 50% 50%, rgba(var(--accent-primary-rgb), 0.16), rgba(3, 8, 17, 0.95) 72%);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+
+#hero-holo-core {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.hero-core-hud-tag {
+  position: absolute;
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  letter-spacing: 0.12em;
+  color: var(--accent-primary);
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+.hero-core-hud-tag--tl { top: 0.65rem; left: 0.75rem; }
+.hero-core-hud-tag--tr { top: 0.65rem; right: 0.75rem; color: var(--accent-tertiary); }
+.hero-core-hud-tag--bl { bottom: 0.65rem; left: 0.75rem; color: var(--ink-muted); }
+.hero-core-hud-tag--br { bottom: 0.65rem; right: 0.75rem; color: var(--accent-amber); }
+
+.hero-core-readout {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+}
+
+.hero-core-cell {
+  padding: 0.6rem 0.75rem;
+  background: rgba(3, 10, 20, 0.84);
+  border: 1px solid var(--border-subtle);
+}
+
+.hero-core-cell__k {
+  color: var(--ink-muted);
+  font-size: 0.64rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.hero-core-cell__v {
+  color: var(--ink-primary);
+  margin-top: 0.18rem;
+  line-height: 1.35;
+}
+
+/* ---------- 2. Architecture Pillars & Capability Cards ---------- */
+.pillar-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.pillar-card__index {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  color: var(--accent-primary);
+}
+
+/* ---------- 3. Storefront Hub Cards ---------- */
+.storefront-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.85rem;
+}
+
+.storefront-card__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.store-product-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.store-product-card__price {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  color: var(--accent-amber);
+  letter-spacing: 0.06em;
+}
+
+.store-feature-list {
+  margin: 0;
+  padding-left: 1.15rem;
+  color: var(--ink-secondary);
+  font-size: 0.89rem;
+  flex: 1;
+}
+
+.store-feature-list li {
+  margin-bottom: 0.35rem;
+}
+
+/* ---------- 4. About Page Identity & Timeline ---------- */
+.identity-matrix {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.1rem;
+  margin-bottom: 2rem;
+}
+
+.timeline-hud {
+  display: grid;
+  gap: 1.1rem;
+  border-left: 2px solid var(--border-active);
+  padding-left: 1.5rem;
+}
+
+.timeline-node {
+  position: relative;
+}
+
+.timeline-node::before {
+  content: '';
+  position: absolute;
+  left: -1.92rem;
+  top: 0.45rem;
+  width: 11px;
+  height: 11px;
+  background: var(--accent-primary);
+  box-shadow: 0 0 12px var(--accent-primary);
+  transform: rotate(45deg);
+}
+
+.timeline-node__year {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  letter-spacing: 0.14em;
+  color: var(--accent-primary);
+  margin-bottom: 0.25rem;
+}
+
+/* ---------- 5. Contact Form & Security Check ---------- */
+.hud-form {
+  display: grid;
+  gap: 1rem;
+}
+
+.hud-field {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.hud-label {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent-primary);
+}
+
+.hud-textarea {
+  min-height: 140px;
+  resize: vertical;
+  font-family: var(--font-sans);
+  line-height: 1.55;
+}
+
+/* Honeypot hidden field (stops simple automated spam bots cleanly) */
+.hud-hp-field {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ---------- 6. Subpage Header Banner ---------- */
+.page-banner {
+  padding: clamp(1.25rem, 3vw, 2.25rem) 0 1.5rem;
+}
+
+.page-banner__box {
+  position: relative;
+  padding: clamp(1.5rem, 3vw, 2.4rem);
+  background: var(--bg-panel);
+  border: 1px solid var(--border-active);
+  overflow: hidden;
+}
+
+.page-banner__box::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--holo-prism);
+}
+
+/* ---------- 7. Responsive Adjustments ---------- */
+@media (max-width: 980px) {
+  .hero-telemetry-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .identity-matrix {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .hero-telemetry-strip {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- Official Store Assets, Demo Video & HUD Icon/Logo Showcase ---------- */
+.store-demo-media-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #020812;
+  border: 1px solid rgba(56, 236, 255, 0.36);
+  overflow: hidden;
+}
+
+.store-demo-video,
+.store-demo-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.store-demo-logos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 0.9rem;
+}
+
+.store-logo-tile {
+  padding: 1rem 0.85rem;
+  background: rgba(4, 14, 28, 0.72);
+  border: 1px solid rgba(56, 236, 255, 0.25);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.55rem;
+}
+
+.store-logo-tile img {
+  width: 78px;
+  height: 78px;
+  object-fit: contain;
+}
+
+.store-logo-tile__name {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.store-logo-tile__sub {
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  color: var(--accent-primary);
+}
+
+.store-hud-icon-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 0.65rem;
+}
+
+.store-hud-icon-item {
+  padding: 0.65rem 0.4rem;
+  background: rgba(3, 10, 22, 0.64);
+  border: 1px solid rgba(56, 236, 255, 0.2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.42rem;
+  text-align: center;
+}
+
+.store-hud-icon-item img {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+}
+
+.store-hud-icon-item span {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  color: var(--ink-secondary);
+}

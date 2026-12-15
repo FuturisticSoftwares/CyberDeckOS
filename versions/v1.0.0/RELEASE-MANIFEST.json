@@ -1,0 +1,52 @@
+{
+  "product": "CyberDeckOS PROFESSIONAL",
+  "version": "1.0.0",
+  "releaseDate": "2026-12-15",
+  "repository": "https://github.com/FuturisticSoftwares/CyberDeckOS",
+  "owner": "FuturisticSoftwares (Cabin Castle / Team White Hat)",
+  "baseDistribution": "Debian GNU/Linux 13.8 (trixie)",
+  "kernel": "linux-image-6.12.121+deb13-amd64",
+  "desktopEnvironment": "KDE Plasma 6 (BreezeDark + CyberDeck-HUD Icons + Dynamic Conky HUD)",
+  "architecture": "amd64",
+  "bootModes": [
+    "BIOS (ISOLINUX / SYSLINUX isohybrid MBR)",
+    "UEFI (GRUB-EFI GPT /boot/grub/efi.img)"
+  ],
+  "minimumRequirements": {
+    "ramGb": 4,
+    "cpu": "x86_64 Intel or AMD Ryzen (2+ cores)",
+    "diskGb": 25,
+    "virtualization": "Oracle VirtualBox 7.x+, KVM/QEMU, VMware, WSL2 (\\\\wsl.localhost\\CyberDeckOS)"
+  },
+  "profiles": ["core", "full", "pro-studio"],
+  "isoArtifact": {
+    "filename": "CyberDeckOS.iso",
+    "version": "1.0.0",
+    "profile": "full-lean",
+    "compression": "squashfs-zstd",
+    "sizeBytes": 1604321280,
+    "sizeGiB": 1.494,
+    "sectors2048": 783360,
+    "sha256": "5ac46cee6875d9c0ea5e0233dc30abe867e3425ef24d009eba439a671ee08c95",
+    "liveAutoLogin": "SDDM autologin -> whitehat (plasmax11); manual fallback credentials whitehat / cyberdeck",
+    "distributionChannel": "GitHub Releases (tag v1.0.0)",
+    "verifiedBootCatalog": "El Torito BIOS (/isolinux/isolinux.bin) + UEFI (/boot/grub/efi.img) MBR/GPT Hybrid"
+  },
+  "bundledSignatureFeatures": {
+    "customBrowser": "CyberBrowser v1.0.0 (Standalone PyQt6 QtWebEngine HUD, Tracker Shield, Ghost Tabs, Passive OSINT Inspector; downloadable .deb & portable .zip/.tar.gz)",
+    "world3dSuite": "WORLD 3D // God's Eye 3D Earth, 322 Orbital Satellites, Cyber Warfare Threat Map & TerminalDeck (Loopback 127.0.0.1:8765)",
+    "terminalHud": "WHITEHATDEV Pixel-Block Banner + Two-Line Tactical Prompt + Konsole CyberDeckOS Profile",
+    "iconTheme": "CyberDeck-HUD (28 Holographic Vector SVG Icons inheriting breeze-dark)",
+    "wallpapers4k": [
+      "cyberdeck-cryo-earth.jpg",
+      "cyberdeck-emerald-matrix.jpg",
+      "cyberdeck-crimson-ultraviolet.jpg",
+      "cyberdeck-titanium-light.jpg"
+    ]
+  },
+  "ecosystemIntegrations": [
+    "https://github.com/FuturisticSoftwares/TerminalDeck",
+    "https://github.com/FuturisticSoftwares/TerminalDeck-WebUI",
+    "https://github.com/FuturisticSoftwares/TerminalDeck-Python"
+  ]
+}

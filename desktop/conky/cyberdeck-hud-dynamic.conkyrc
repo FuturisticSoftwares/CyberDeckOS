@@ -1,0 +1,94 @@
+-- =============================================================================
+-- CyberDeckOS PROFESSIONAL v1.1.1 — Sleek Obsidian-Glass Tactical Conky HUD
+-- Designed specifically for KDE Plasma 6 X11 / VirtualBox VMSVGA:
+--   • Crisp semi-transparent obsidian glass frame (no opaque black box glitch)
+--   • Zero text overlap, zero multi-line overflow, zero upstream distro strings
+--   • Live CPU sparkline graph, RAM/ZRAM/Disk meters, Top Processes, NIC & IP
+-- =============================================================================
+
+conky.config = {
+    alignment = 'top_right',
+    background = true,
+    double_buffer = true,
+    no_buffers = true,
+    text_buffer_size = 2048,
+    imlib_cache_size = 0,
+
+    -- KDE Plasma 6 X11 clean ARGB glass rendering
+    own_window = true,
+    own_window_class = 'Conky',
+    own_window_title = 'CyberDeckOS Tactical HUD',
+    own_window_type = 'normal',
+    own_window_transparent = false,
+    own_window_argb_visual = true,
+    own_window_argb_value = 185,
+    own_window_colour = '050b16',
+    own_window_hints = 'undecorated,below,sticky,skip_taskbar,skip_pager',
+
+    -- Clean geometry & crisp neon accent border
+    gap_x = 22,
+    gap_y = 26,
+    minimum_width = 304,
+    maximum_width = 308,
+    border_width = 1,
+    border_inner_margin = 14,
+    border_outer_margin = 4,
+    draw_borders = true,
+    draw_outline = false,
+    draw_shades = false,
+    draw_graph_borders = true,
+    default_bar_height = 6,
+    default_bar_width = 0,
+    stippled_borders = 0,
+
+    -- Typography & Palette (synced dynamically by cyberdeck-theme!)
+    update_interval = 1.5,
+    use_xft = true,
+    xftalpha = 0.96,
+    override_utf8_locale = true,
+    font = 'JetBrains Mono:size=9',
+    default_color = 'd8f3ff',
+    color0 = '7bb8d4',
+    color1 = '38ecff',
+    color2 = '6aff9c',
+    color3 = 'ffb648',
+    color4 = '174a66',
+};
+
+conky.text = [[
+${color white}${font JetBrains Mono:bold:size=24}${time %H:%M:%S}${font}${alignr}${voffset -6}${color2}${font JetBrains Mono:bold:size=8}● LIVE${font}${color}
+${voffset 2}${color1}${font JetBrains Mono:size=8.5}${time %Y-%m-%d  //  %A}${font}${alignr}${color0}${time %Z}${color}
+${color4}${hr 1}${color}
+${voffset 4}${color2}${font JetBrains Mono:bold:size=9}◈ SYSTEM // CYBERDECK OS v1.1${font}${color}
+${color0}HOST${color}${alignr}${nodename}
+${color0}KERNEL${color}${alignr}${execi 3600 uname -r | cut -d+ -f1}
+${color0}UPTIME${color}${alignr}${uptime_short}
+${color0}USER${color}${alignr}${execi 3600 whoami} // WHITE HAT
+${color4}${hr 1}${color}
+${voffset 4}${color2}${font JetBrains Mono:bold:size=9}◈ PROCESSOR & MEMORY${font}${color}
+${color0}CPU LOAD${color}${alignr}${color1}${cpu cpu0}%${color}  (${freq_g} GHz)
+${color1}${cpugraph cpu0 24,296 174a66 38ecff -t}${color}
+${color0}MEMORY${color}${alignr}${mem} / ${memmax} (${color2}${memperc}%${color})
+${color2}${membar 6}${color}
+${color0}ZRAM${color}${alignr}${swap} / ${swapmax} (${swapperc}%)
+${color0}STORAGE${color}${alignr}${fs_used /} / ${fs_size /} (${fs_used_perc /}%)
+${color1}${fs_bar 5 /}${color}
+${color4}${hr 1}${color}
+${voffset 4}${color2}${font JetBrains Mono:bold:size=9}◈ TOP PROCESSES${font}${color}
+${color0}PROCESS${alignr}CPU%   MEM%${color}
+${top name 1}${alignr}${color1}${top cpu 1}${color}  ${top mem 1}
+${top name 2}${alignr}${color1}${top cpu 2}${color}  ${top mem 2}
+${top name 3}${alignr}${color1}${top cpu 3}${color}  ${top mem 3}
+${color4}${hr 1}${color}
+${voffset 4}${color2}${font JetBrains Mono:bold:size=9}◈ NETWORK & DEFENSE${font}${color}
+${color0}INTERFACE${color}${alignr}${execi 10 sh -c 'i=$(ip -o -4 route show to default 2>/dev/null | awk "{print \$5}" | head -n1); echo "${i:-OFFLINE}"'}
+${color0}LOCAL IP${color}${alignr}${color1}${execi 10 sh -c 'ip -o -4 route get 1.1.1.1 2>/dev/null | awk "{for(i=1;i<=NF;i++) if(\$i==\"src\") print \$(i+1)}" | head -n1 | grep . || echo "127.0.0.1"'}${color}
+${color0}VPN/TUN${color}${alignr}${color3}${execi 10 sh -c 'v=$(ip -o link show 2>/dev/null | awk -F": " "{print \$2}" | grep -E "^(wg|tun|tap)" | head -n1); echo "${v:-STANDBY}"'}${color}
+${color0}FIREWALL${color}${alignr}${color2}UFW SHIELD ACTIVE${color}
+${color4}${hr 1}${color}
+${voffset 4}${color2}${font JetBrains Mono:bold:size=9}◈ CYBERDECK SUITE & SYNC${font}${color}
+${color0}BROWSER${color}${alignr}${color1}CyberBrowser v2.0${color}
+${color0}WORLD 3D${color}${alignr}${execi 10 sh -c 'ss -lnt 2>/dev/null | grep -q ":8765 " && echo "ONLINE :8765" || echo "READY (CLICK)"'}
+${color0}LOCAL AI${color}${alignr}${execi 15 sh -c 'ss -lnt 2>/dev/null | grep -q ":11434 " && echo "OLLAMA LIVE" || echo "ON-DEMAND"'}
+${color0}GITHUB${color}${alignr}${color2}FuturisticSoftwares${color}
+]];

@@ -1,0 +1,18 @@
+{
+  "HomepageLocation": "file:///opt/cyberdeck/cyberbrowser/startpage/index.html",
+  "HomepageIsNewTabPage": false,
+  "RestoreOnStartup": 4,
+  "RestoreOnStartupURLs": [
+    "file:///opt/cyberdeck/cyberbrowser/startpage/index.html"
+  ],
+  "HttpsOnlyMode": "force_balanced_enabled",
+  "MetricsReportingEnabled": false,
+  "SafeBrowsingExtendedReportingEnabled": false,
+  "UrlKeyedAnonymizedDataCollectionEnabled": false,
+  "AutofillCreditCardEnabled": false,
+  "PasswordManagerEnabled": false,
+  "BackgroundModeEnabled": false,
+  "BlockThirdPartyCookies": true,
+  "DnsOverHttpsMode": "automatic",
+  "SyncDisabled": true
+}

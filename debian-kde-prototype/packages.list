@@ -1,0 +1,43 @@
+# CyberDeckOS — Debian + KDE Plasma Prototype Package Manifest
+# Target: Debian 12/13 (amd64) via Debian live-build
+
+# Desktop & Compositor
+kde-plasma-desktop
+plasma-nm
+plasma-pa
+konsole
+dolphin
+sddm
+kwin-x11
+kwin-wayland
+
+# Right-Side Transparent Telemetry & Audio
+conky-all
+pipewire
+pipewire-pulse
+wireplumber
+pavucontrol
+
+# Developer & Automation Runtimes
+python3
+python3-pip
+python3-venv
+nodejs
+npm
+git
+curl
+ca-certificates
+openssh-client
+tmux
+htop
+fastfetch
+
+# Defensive Networking & Diagnostics
+network-manager
+iproute2
+dnsutils
+whois
+traceroute
+nmap
+tcpdump
+ufw

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="CyberDeckOS Logo">
+  <defs>
+    <linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6aff9c"/>
+      <stop offset="100%" stop-color="#38ecff"/>
+    </linearGradient>
+  </defs>
+  <polygon points="128,18 224,72 224,184 128,238 32,184 32,72" fill="#030b16" stroke="url(#g)" stroke-width="6"/>
+  <circle cx="128" cy="128" r="64" fill="none" stroke="#6aff9c" stroke-width="3.5" stroke-dasharray="18 10"/>
+  <circle cx="128" cy="128" r="40" fill="none" stroke="#38ecff" stroke-width="5"/>
+  <path d="M128 64v24M128 168v24M64 128h24M168 128h24" stroke="#6aff9c" stroke-width="5"/>
+  <polygon points="128,104 149,116 149,140 128,152 107,140 107,116" fill="#6aff9c" fill-opacity="0.25" stroke="#38ecff" stroke-width="3"/>
+</svg>

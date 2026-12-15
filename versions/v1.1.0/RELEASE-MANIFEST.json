@@ -1,0 +1,55 @@
+{
+  "product": "CyberDeckOS PROFESSIONAL",
+  "version": "1.1.0",
+  "codename": "Nexus",
+  "releaseDate": "2026-12-15",
+  "repository": "https://github.com/FuturisticSoftwares/CyberDeckOS",
+  "mainEcosystemRepository": "https://github.com/FuturisticSoftwares/FuturisticSoftwares.github.io",
+  "owner": "FuturisticSoftwares (Cabin Castle / Team White Hat)",
+  "architecture": "amd64",
+  "bootModes": [
+    "Custom CyberDeckOS BIOS Boot Menu (ISOLINUX 640x480 HUD Splash, Fast Live / Turbo RAM / Safe Graphics)",
+    "Custom CyberDeckOS UEFI Boot Menu (GRUB2 1024x768 HUD Splash, Fast Live / Turbo RAM / Safe Graphics)"
+  ],
+  "defaultCredentials": {
+    "autoLogin": true,
+    "username": "whitehat",
+    "password": "admin",
+    "sudo": "passwordless (live session)"
+  },
+  "isoArtifact": {
+    "filename": "CyberDeckOS.iso",
+    "version": "1.1.0",
+    "compression": "squashfs-zstd",
+    "sizeBytes": 1634533376,
+    "sizeGiB": 1.522,
+    "sectors2048": 798112,
+    "sha256": "46639329c93a2b8b0fb62d1833dbe4e3206d213494983c341322a117cde7bcc2",
+    "previousVersionArchivedAt": "versions/v1.0.0/CyberDeckOS-v1.0.0.iso"
+  },
+  "signatureUpgrades": {
+    "zeroUpstreamBranding": "All visible boot menus, os-release, KDE Info Center, SDDM, terminal banner & Calamares rebranded to CyberDeckOS PROFESSIONAL",
+    "performanceTuning": "KDE Baloo indexing disabled, fast KWin compositing (blur off), slow boot timers masked, 60% zstd ZRAM, swappiness=15",
+    "customCursorTheme": "CyberDeck-Cursor (24 custom Cryo-Cyan/Emerald Xcursors incl. 8-frame animated orbital radar)",
+    "lockedHudIconTheme": "CyberDeck-HUD (38 vector SVG icons incl. custom Kickoff logo, preserved across all 6 theme switches)",
+    "themesAnd4kWallpapers": [
+      "cryo-cyan",
+      "emerald-matrix",
+      "ultraviolet",
+      "titanium-light",
+      "obsidian-gold",
+      "cyber-crimson"
+    ],
+    "builtInAppsWithGitHubSync": [
+      "CyberBrowser v2.0.0 (FuturisticSoftwares/CyberBrowser + TerminalDeck-WebUI)",
+      "CyberWorld 3D (FuturisticSoftwares/FuturisticSoftwares.github.io)",
+      "Virtual Screen Display (FuturisticSoftwares/VirtualDisplay)",
+      "CyberKeyboard RGB Floating UI (FuturisticSoftwares/CyberKeyboard + CyberKeyboard-FloatingUI)",
+      "SpoofingBrowser (teamwhitehatdev/SpoofingBrowser)",
+      "WebRadio Extension (PinoyUnknown/WebRadio-Extension)",
+      "SHOW-INFO Inspector (PinoyUnknown/SHOW-INFO)",
+      "PinoyUnknown Portal (pinoyunknown.github.io)",
+      "TerminalDeck Suite (TerminalDeck, TerminalDeck-WebUI, TerminalDeck-Python)"
+    ]
+  }
+}

@@ -1,0 +1,371 @@
+/* ============================================================================
+ * FuturisticSoftwares — Complete Multi-Spectrum Optical Theme System (8 Themes)
+ * Controlled Exclusively via Secured Admin CMS (02 // Theme, FX & Sound Engine)
+ * Every theme dynamically calibrates ALL UI panels + 3D Earth Background!
+ * ============================================================================ */
+
+:root {
+  color-scheme: dark;
+
+  /* Theme 1 (Default): CRYO ICE DARK */
+  --bg-void: #03070e;
+  --bg-deep: #060e1b;
+  --bg-topbar: rgba(3, 8, 16, 0.94);
+  --bg-header: rgba(5, 13, 25, 0.84);
+  --bg-footer: rgba(4, 10, 20, 0.94);
+  --bg-drawer: rgba(4, 11, 22, 0.97);
+  --bg-panel: rgba(7, 17, 32, 0.78);
+  --bg-panel-solid: #071324;
+  --bg-panel-elevated: rgba(11, 25, 46, 0.9);
+  --bg-stat: rgba(6, 15, 29, 0.82);
+  --bg-terminal: rgba(2, 7, 15, 0.94);
+  --bg-card-visual: radial-gradient(circle at 50% 45%, rgba(var(--accent-primary-rgb), 0.14), rgba(3, 8, 17, 0.96) 72%);
+  --bg-input: rgba(4, 12, 24, 0.92);
+  --bg-overlay: rgba(2, 6, 14, 0.78);
+  --bg-consent: rgba(4, 12, 24, 0.96);
+
+  --accent-primary: #38ecff;
+  --accent-primary-rgb: 56, 236, 255;
+  --accent-secondary: #4e8cff;
+  --accent-secondary-rgb: 78, 140, 255;
+  --accent-tertiary: #2ef2a4;
+  --accent-tertiary-rgb: 46, 242, 164;
+  --accent-amber: #ffb648;
+  --accent-amber-rgb: 255, 182, 72;
+  --accent-danger: #ff3b5c;
+  --accent-danger-rgb: 255, 59, 92;
+
+  --holo-prism: linear-gradient(130deg, rgba(56, 236, 255, 0.94) 0%, rgba(92, 152, 255, 0.86) 45%, rgba(46, 242, 164, 0.9) 100%);
+  --holo-sheen: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), rgba(var(--accent-primary-rgb), 0.16), rgba(var(--accent-secondary-rgb), 0.05) 40%, transparent 72%);
+
+  --ink-primary: #eef7ff;
+  --ink-secondary: #a4c3dc;
+  --ink-muted: #6c8da8;
+  --ink-dim: #46627a;
+  --ink-on-accent: #020810;
+
+  --border-subtle: rgba(var(--accent-primary-rgb), 0.18);
+  --border-active: rgba(var(--accent-primary-rgb), 0.5);
+  --border-bright: rgba(var(--accent-primary-rgb), 0.85);
+  --glow-soft: 0 0 24px rgba(var(--accent-primary-rgb), 0.15);
+  --glow-strong: 0 0 32px rgba(var(--accent-primary-rgb), 0.28);
+  --shadow-window: 0 24px 64px rgba(0, 4, 12, 0.78);
+  --scanline-opacity: 0.46;
+  --grid-line-alpha: 0.045;
+
+  --font-display: 'Orbitron', 'Rajdhani', 'Segoe UI', system-ui, sans-serif;
+  --font-sans: 'Space Grotesk', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Share Tech Mono', Consolas, ui-monospace, monospace;
+
+  --cut-sm: 8px;
+  --cut-md: 14px;
+  --cut-lg: 20px;
+  --topbar-h: 36px;
+  --nav-h: 64px;
+  --container-max: 1280px;
+  --gutter: clamp(1rem, 2.5vw, 2rem);
+
+  --ease-hud: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 160ms;
+  --dur-med: 280ms;
+  --dur-slow: 480ms;
+
+  --z-bg: 0;
+  --z-canvas: 1;
+  --z-content: 10;
+  --z-hud-chrome: 150;
+  --z-header: 200;
+  --z-drawer: 450;
+  --z-modal: 620;
+  --z-consent: 720;
+  --z-toast: 850;
+}
+
+/* ============================================================================
+ * Theme 2: NORMAL LIGHT THEME (Crisp Pure-White Clean Developer Light)
+ * ============================================================================ */
+[data-hud-theme="normal-light"] {
+  color-scheme: light;
+  --bg-void: #ffffff;
+  --bg-deep: #f5f7fa;
+  --bg-topbar: rgba(248, 250, 252, 0.96);
+  --bg-header: rgba(255, 255, 255, 0.92);
+  --bg-footer: rgba(244, 247, 251, 0.98);
+  --bg-drawer: rgba(255, 255, 255, 0.98);
+  --bg-panel: rgba(255, 255, 255, 0.9);
+  --bg-panel-solid: #ffffff;
+  --bg-panel-elevated: #ffffff;
+  --bg-stat: rgba(246, 249, 253, 0.95);
+  --bg-terminal: #0f172a;
+  --bg-card-visual: radial-gradient(circle at 50% 45%, rgba(37, 99, 235, 0.1), rgba(241, 245, 249, 0.98) 72%);
+  --bg-input: #f8fafc;
+  --bg-overlay: rgba(15, 23, 42, 0.45);
+  --bg-consent: rgba(255, 255, 255, 0.98);
+
+  --accent-primary: #2563eb;
+  --accent-primary-rgb: 37, 99, 235;
+  --accent-secondary: #0284c7;
+  --accent-secondary-rgb: 2, 132, 199;
+  --accent-tertiary: #059669;
+  --accent-tertiary-rgb: 5, 150, 105;
+  --accent-amber: #d97706;
+  --accent-amber-rgb: 217, 119, 6;
+  --accent-danger: #dc2626;
+  --accent-danger-rgb: 220, 38, 38;
+
+  --holo-prism: linear-gradient(130deg, #1d4ed8 0%, #0284c7 52%, #059669 100%);
+  --ink-primary: #0f172a;
+  --ink-secondary: #334155;
+  --ink-muted: #64748b;
+  --ink-dim: #94a3b8;
+  --ink-on-accent: #ffffff;
+
+  --border-subtle: rgba(15, 23, 42, 0.14);
+  --border-active: rgba(37, 99, 235, 0.5);
+  --border-bright: rgba(37, 99, 235, 0.85);
+  --glow-soft: 0 6px 20px rgba(15, 23, 42, 0.08);
+  --glow-strong: 0 12px 30px rgba(37, 99, 235, 0.16);
+  --shadow-window: 0 24px 64px rgba(15, 23, 42, 0.18);
+  --scanline-opacity: 0.06;
+  --grid-line-alpha: 0.055;
+}
+
+/* ============================================================================
+ * Theme 3: FUTURE-LAB LIGHT (Aerospace Titanium-Ice Holographic Light HUD)
+ * ============================================================================ */
+[data-hud-theme="light"] {
+  color-scheme: light;
+  --bg-void: #e8f1fa;
+  --bg-deep: #f3f8fe;
+  --bg-topbar: rgba(230, 240, 250, 0.94);
+  --bg-header: rgba(244, 249, 254, 0.88);
+  --bg-footer: rgba(228, 238, 248, 0.96);
+  --bg-drawer: rgba(244, 248, 253, 0.98);
+  --bg-panel: rgba(255, 255, 255, 0.82);
+  --bg-panel-solid: #ffffff;
+  --bg-panel-elevated: rgba(255, 255, 255, 0.94);
+  --bg-stat: rgba(241, 248, 254, 0.88);
+  --bg-terminal: #091525;
+  --bg-card-visual: radial-gradient(circle at 50% 45%, rgba(0, 122, 204, 0.14), rgba(226, 237, 248, 0.96) 72%);
+  --bg-input: rgba(246, 250, 255, 0.96);
+  --bg-overlay: rgba(11, 26, 44, 0.56);
+  --bg-consent: rgba(255, 255, 255, 0.96);
+
+  --accent-primary: #0074cc;
+  --accent-primary-rgb: 0, 116, 204;
+  --accent-secondary: #009ab8;
+  --accent-secondary-rgb: 0, 154, 184;
+  --accent-tertiary: #0b875b;
+  --accent-tertiary-rgb: 11, 135, 91;
+  --accent-amber: #b86600;
+  --accent-amber-rgb: 184, 102, 0;
+  --accent-danger: #cc2244;
+  --accent-danger-rgb: 204, 34, 68;
+
+  --holo-prism: linear-gradient(130deg, #0067b8 0%, #0091ad 52%, #0a875a 100%);
+  --ink-primary: #091829;
+  --ink-secondary: #2c4a66;
+  --ink-muted: #52708c;
+  --ink-dim: #7590a8;
+  --ink-on-accent: #ffffff;
+
+  --border-subtle: rgba(0, 96, 170, 0.18);
+  --border-active: rgba(0, 116, 204, 0.52);
+  --border-bright: rgba(0, 116, 204, 0.85);
+  --glow-soft: 0 8px 28px rgba(10, 44, 84, 0.1);
+  --glow-strong: 0 14px 36px rgba(0, 102, 184, 0.18);
+  --shadow-window: 0 24px 64px rgba(10, 32, 60, 0.22);
+  --scanline-opacity: 0.16;
+  --grid-line-alpha: 0.075;
+}
+
+/* ============================================================================
+ * Theme 4: SOLAR DAYLIGHT LIGHT (Warm Architectural HUD Light)
+ * ============================================================================ */
+[data-hud-theme="solar-light"] {
+  color-scheme: light;
+  --bg-void: #f7f3eb;
+  --bg-deep: #fcf9f3;
+  --bg-topbar: rgba(244, 238, 226, 0.95);
+  --bg-header: rgba(252, 248, 241, 0.9);
+  --bg-footer: rgba(242, 235, 222, 0.96);
+  --bg-drawer: rgba(252, 248, 241, 0.98);
+  --bg-panel: rgba(255, 253, 248, 0.86);
+  --bg-panel-solid: #fffdf8;
+  --bg-panel-elevated: #fffdf8;
+  --bg-stat: rgba(250, 245, 235, 0.92);
+  --bg-terminal: #19130c;
+  --bg-card-visual: radial-gradient(circle at 50% 45%, rgba(194, 106, 0, 0.12), rgba(243, 236, 223, 0.96) 72%);
+  --bg-input: #fffcf7;
+  --bg-overlay: rgba(28, 19, 8, 0.52);
+  --bg-consent: rgba(255, 253, 248, 0.97);
+
+  --accent-primary: #b86200;
+  --accent-primary-rgb: 184, 98, 0;
+  --accent-secondary: #007a8c;
+  --accent-secondary-rgb: 0, 122, 140;
+  --accent-tertiary: #117a54;
+  --accent-tertiary-rgb: 17, 122, 84;
+  --accent-amber: #b86200;
+  --accent-amber-rgb: 184, 98, 0;
+  --accent-danger: #c62828;
+  --accent-danger-rgb: 198, 40, 40;
+
+  --holo-prism: linear-gradient(130deg, #b86200 0%, #d97706 50%, #007a8c 100%);
+  --ink-primary: #1c150c;
+  --ink-secondary: #4a3b2a;
+  --ink-muted: #76624d;
+  --ink-dim: #9c8872;
+  --ink-on-accent: #ffffff;
+
+  --border-subtle: rgba(140, 84, 16, 0.2);
+  --border-active: rgba(184, 98, 0, 0.52);
+  --border-bright: rgba(184, 98, 0, 0.86);
+  --glow-soft: 0 8px 24px rgba(84, 48, 8, 0.1);
+  --glow-strong: 0 14px 34px rgba(184, 98, 0, 0.18);
+  --shadow-window: 0 24px 64px rgba(48, 28, 6, 0.2);
+  --scanline-opacity: 0.12;
+  --grid-line-alpha: 0.065;
+}
+
+/* ============================================================================
+ * Theme 5: BIO-LAB MINT LIGHT (Clinical Cyber-Mint Light HUD)
+ * ============================================================================ */
+[data-hud-theme="mint-light"] {
+  color-scheme: light;
+  --bg-void: #ebf7f2;
+  --bg-deep: #f4fcf8;
+  --bg-topbar: rgba(230, 246, 239, 0.95);
+  --bg-header: rgba(242, 251, 247, 0.9);
+  --bg-footer: rgba(226, 244, 236, 0.96);
+  --bg-drawer: rgba(242, 251, 247, 0.98);
+  --bg-panel: rgba(255, 255, 255, 0.85);
+  --bg-panel-solid: #ffffff;
+  --bg-panel-elevated: #ffffff;
+  --bg-stat: rgba(238, 250, 245, 0.92);
+  --bg-terminal: #061812;
+  --bg-card-visual: radial-gradient(circle at 50% 45%, rgba(10, 138, 96, 0.13), rgba(228, 245, 238, 0.96) 72%);
+  --bg-input: #f7fdfb;
+  --bg-overlay: rgba(6, 28, 20, 0.5);
+  --bg-consent: rgba(255, 255, 255, 0.97);
+
+  --accent-primary: #07835a;
+  --accent-primary-rgb: 7, 131, 90;
+  --accent-secondary: #027aa3;
+  --accent-secondary-rgb: 2, 122, 163;
+  --accent-tertiary: #0b875b;
+  --accent-tertiary-rgb: 11, 135, 91;
+  --accent-amber: #b4690e;
+  --accent-amber-rgb: 180, 105, 14;
+  --accent-danger: #c8233c;
+  --accent-danger-rgb: 200, 35, 60;
+
+  --holo-prism: linear-gradient(130deg, #07835a 0%, #027aa3 55%, #16a34a 100%);
+  --ink-primary: #082018;
+  --ink-secondary: #265243;
+  --ink-muted: #4b7868;
+  --ink-dim: #739c8e;
+  --ink-on-accent: #ffffff;
+
+  --border-subtle: rgba(7, 131, 90, 0.18);
+  --border-active: rgba(7, 131, 90, 0.5);
+  --border-bright: rgba(7, 131, 90, 0.85);
+  --glow-soft: 0 8px 24px rgba(6, 66, 46, 0.09);
+  --glow-strong: 0 14px 34px rgba(7, 131, 90, 0.17);
+  --shadow-window: 0 24px 64px rgba(6, 42, 30, 0.2);
+  --scanline-opacity: 0.12;
+  --grid-line-alpha: 0.065;
+}
+
+/* ============================================================================
+ * Theme 6: SOLAR AMBER (Orbital Command Dark)
+ * ============================================================================ */
+[data-hud-theme="amber"] {
+  --bg-void: #080604;
+  --bg-deep: #110c07;
+  --bg-topbar: rgba(14, 10, 5, 0.94);
+  --bg-header: rgba(18, 12, 6, 0.86);
+  --bg-footer: rgba(12, 8, 4, 0.95);
+  --bg-drawer: rgba(16, 11, 6, 0.98);
+  --bg-panel: rgba(24, 17, 9, 0.78);
+  --bg-panel-solid: #161009;
+  --bg-panel-elevated: rgba(34, 24, 12, 0.9);
+  --bg-stat: rgba(20, 14, 7, 0.82);
+  --bg-card-visual: radial-gradient(circle at 50% 45%, rgba(255, 182, 72, 0.15), rgba(14, 9, 4, 0.96) 72%);
+  --bg-input: rgba(15, 10, 5, 0.92);
+  --bg-consent: rgba(18, 12, 6, 0.96);
+
+  --accent-primary: #ffb648;
+  --accent-primary-rgb: 255, 182, 72;
+  --accent-secondary: #ff7a45;
+  --accent-secondary-rgb: 255, 122, 69;
+  --accent-tertiary: #3cf2c8;
+  --accent-tertiary-rgb: 60, 242, 200;
+
+  --holo-prism: linear-gradient(130deg, rgba(255, 210, 112, 0.95) 0%, rgba(255, 152, 64, 0.88) 45%, rgba(60, 242, 200, 0.88) 100%);
+  --ink-primary: #fff8ed;
+  --ink-secondary: #d7bfa1;
+  --ink-muted: #9b8266;
+}
+
+/* ============================================================================
+ * Theme 7: PHANTOM EMERALD (White-Hat Recon Dark)
+ * ============================================================================ */
+[data-hud-theme="emerald"] {
+  --bg-void: #030a07;
+  --bg-deep: #06140f;
+  --bg-topbar: rgba(3, 12, 8, 0.94);
+  --bg-header: rgba(5, 17, 12, 0.86);
+  --bg-footer: rgba(3, 11, 8, 0.95);
+  --bg-drawer: rgba(4, 15, 11, 0.98);
+  --bg-panel: rgba(7, 24, 18, 0.78);
+  --bg-panel-solid: #071812;
+  --bg-panel-elevated: rgba(10, 34, 25, 0.9);
+  --bg-stat: rgba(6, 20, 15, 0.82);
+  --bg-card-visual: radial-gradient(circle at 50% 45%, rgba(46, 242, 164, 0.14), rgba(3, 11, 8, 0.96) 72%);
+  --bg-input: rgba(4, 15, 11, 0.92);
+  --bg-consent: rgba(5, 18, 13, 0.96);
+
+  --accent-primary: #2ef2a4;
+  --accent-primary-rgb: 46, 242, 164;
+  --accent-secondary: #38ecff;
+  --accent-secondary-rgb: 56, 236, 255;
+  --accent-tertiary: #ffb648;
+  --accent-tertiary-rgb: 255, 182, 72;
+
+  --holo-prism: linear-gradient(130deg, rgba(46, 242, 164, 0.95) 0%, rgba(56, 236, 255, 0.86) 52%, rgba(255, 182, 72, 0.88) 100%);
+  --ink-primary: #ecfff7;
+  --ink-secondary: #9fd1be;
+  --ink-muted: #659683;
+}
+
+/* ============================================================================
+ * Theme 8: CRIMSON SOC OPS (Obsidian Red-Alert Cyber Defense Dark)
+ * ============================================================================ */
+[data-hud-theme="crimson"] {
+  --bg-void: #0b0306;
+  --bg-deep: #15060b;
+  --bg-topbar: rgba(18, 4, 9, 0.95);
+  --bg-header: rgba(24, 6, 12, 0.88);
+  --bg-footer: rgba(16, 4, 8, 0.96);
+  --bg-drawer: rgba(20, 5, 10, 0.98);
+  --bg-panel: rgba(30, 8, 15, 0.8);
+  --bg-panel-solid: #1b060d;
+  --bg-panel-elevated: rgba(40, 10, 20, 0.92);
+  --bg-stat: rgba(26, 7, 13, 0.84);
+  --bg-card-visual: radial-gradient(circle at 50% 45%, rgba(255, 64, 96, 0.16), rgba(16, 4, 8, 0.96) 72%);
+  --bg-input: rgba(18, 4, 9, 0.94);
+  --bg-consent: rgba(24, 6, 12, 0.96);
+
+  --accent-primary: #ff4567;
+  --accent-primary-rgb: 255, 69, 103;
+  --accent-secondary: #ff8c42;
+  --accent-secondary-rgb: 255, 140, 66;
+  --accent-tertiary: #38ecff;
+  --accent-tertiary-rgb: 56, 236, 255;
+
+  --holo-prism: linear-gradient(130deg, #ff4567 0%, #ff8c42 52%, #38ecff 100%);
+  --ink-primary: #fff0f3;
+  --ink-secondary: #dbb3bc;
+  --ink-muted: #9e6d79;
+}

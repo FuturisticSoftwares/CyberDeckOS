@@ -1,0 +1,17 @@
+{
+  "name": "FuturisticSoftwares — White Hat Developer Hub",
+  "short_name": "FuturisticSW",
+  "description": "Official HUD developer portfolio, software crafts gallery, and digital storefront by White Hat Developer — Team White Hat x PinoyUnknown (Cabin Castle).",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#03070e",
+  "theme_color": "#050d1a",
+  "icons": [
+    {
+      "src": "assets/img/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
