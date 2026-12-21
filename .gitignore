@@ -27,7 +27,7 @@ binary/
 *.raw
 *.log
 
-# Secrets, Credentials, API Keys & Private Certificates (NEVER COMMIT!)
+# Secrets, Credentials, API Keys, Databases & Private Certificates (NEVER COMMIT!)
 .env
 .env.*
 !.env.example
@@ -37,6 +37,11 @@ binary/
 *.pfx
 *.jks
 *.crt
+*.aes
+*.kdbx
+*.db
+*.sqlite
+*.sqlite3
 *id_rsa*
 *id_ed25519*
 *id_ecdsa*
@@ -45,6 +50,13 @@ secrets/
 credentials*.json
 *token*.txt
 *apikey*
+*passphrase*
+*password*
+*serial*
+*privatekey*
+/*.txt
+New Text Document*.txt
+*prompr*
 
 # VPN Configurations & Private Network Captures / Investigation Evidence
 *.ovpn
