@@ -1,0 +1,38 @@
+{
+  "product": "CyberDeckOS PROFESSIONAL",
+  "version": "2.0.1",
+  "codename": "Apex Turbo",
+  "releaseDate": "2026-12-21",
+  "repository": "https://github.com/FuturisticSoftwares/CyberDeckOS",
+  "mainEcosystemRepository": "https://github.com/FuturisticSoftwares/FuturisticSoftwares.github.io",
+  "owner": "FuturisticSoftwares (Cabin Castle / Team White Hat)",
+  "architecture": "amd64",
+  "bootModes": [
+    "Custom CyberDeckOS BIOS Boot Menu (ISOLINUX HUD Splash)",
+    "Custom CyberDeckOS UEFI Boot Menu (GRUB2 HUD Splash + 1920x1080 GOP)"
+  ],
+  "defaultCredentials": {
+    "autoLogin": true,
+    "username": "whitehat",
+    "password": "admin",
+    "sudo": "passwordless (live session)"
+  },
+  "isoArtifact": {
+    "filename": "CyberDeckOS.iso",
+    "version": "2.0.1",
+    "compression": "squashfs-zstd-level1",
+    "sizeBytes": 2070216704,
+    "sizeMiB": 1974.31,
+    "sizeGiB": 1.928,
+    "sectors2048": 1010848,
+    "sha256": "a28f78d342c2c0d07a7c65c3695a255633b9b103be04137c551ebe6e292e681e",
+    "previousVersionArchivedAt": "versions/v1.0.0/CyberDeckOS-v1.0.0.iso"
+  },
+  "v201Highlights": {
+    "cyberConkyV21": "Automatically anchored & fixed flush on the RIGHT EDGE (tracks 1920x1080 resizes), smoothly draggable with magnetic right-edge snap, ultra-compact 24x24px mini HUD buttons, 1Hz lightweight clock, background telemetry thread & Floating International WebRadio",
+    "autoAudioDrivers": "Full PipeWire + PipeWire-Pulse + PipeWire-ALSA + WirePlumber + KDE Plasma Volume (plasma-pa) + GStreamer PipeWire + firmware-sof-signed + boot-time PCI/USB driver probe (snd_hda_intel, snd_intel8x0, snd_usb_audio) + VirtualBox anti-crackle tuning — YouTube & media sound work automatically",
+    "whitehatdevKonsole": "Exact PowerShell-matched translucent dark glass Konsole theme (80% opacity + blur), neon green WHITEHATDEV pixel banner, instagram.com/pinoyunknown, colored USER/SYSTEM/SHELL/STATUS readout & two-line crimson/cyan F*ckTh3Syst3m prompt across both login and non-login shells",
+    "desktopAndVirtualBox": "Auto VirtualBox Scaled Mode (Host+C) + native 1920x1080 (16:9) UEFI/KScreen/xrandr Display Configuration, Small desktop icons (iconSize=1 / 32px) aligned vertically on the left column, leftover Install Debian shortcut removed",
+    "speedAndSecurity": "Plasma X11 (plasmax11) default session, VirtualBox guest drivers, LZ4 ZRAM, earlyoom, irqbalance, low-latency KWin/Chromium/CyberBrowser flags, plus hardened Zero-Trust kernel sysctl (kptr_restrict, dmesg_restrict, ptrace_scope, syncookies, rp_filter, protected symlinks/hardlinks, suid_dumpable=0)"
+  }
+}

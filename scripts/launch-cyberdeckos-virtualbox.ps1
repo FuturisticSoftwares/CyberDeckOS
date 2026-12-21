@@ -1,16 +1,19 @@
 ﻿<#
 .SYNOPSIS
-  1-Click Oracle VirtualBox VM Creator & Launcher for CyberDeckOS.iso v1.0.0
+  1-Click Oracle VirtualBox VM Creator & Launcher for CyberDeckOS.iso v2.0.1
 .DESCRIPTION
-  Creates a clean Debian 13 (64-bit) VirtualBox VM configured for CyberDeckOS
-  (4 GB RAM, 2+ CPUs, VMSVGA 128MB, 3D Acceleration, UEFI boot, 25 GB VDI),
-  attaches CyberDeckOS.iso, and starts the VM for immediate live testing or install.
+  Creates or updates a CyberDeckOS PROFESSIONAL 64-bit VirtualBox VM configured
+  with:
+    • Automatic Scaled Mode (Host+C) enabled on launch (no modal prompt)
+    • Automatic 1920x1080 (16:9) Full HD UEFI GOP + VMSVGA Display Configuration
+    • Intel HD Audio enabled for automatic YouTube & media sound
+    • 4 GB RAM, 2+ CPUs, VMSVGA 128 MB, 3D Acceleration, 32 GB VDI, NAT network
 #>
 param(
-  [string]$VmName = 'CyberDeckOS-v1.0.0',
+  [string]$VmName = 'CyberDeckOS-v2.0',
   [int]$RamMB = 4096,
   [int]$Cpus = 2,
-  [int]$DiskGB = 25,
+  [int]$DiskGB = 32,
   [switch]$NoStart
 )
 
@@ -23,7 +26,7 @@ if (-not (Test-Path $IsoPath)) {
   if (Test-Path $AltIso) { $IsoPath = $AltIso }
 }
 if (-not (Test-Path $IsoPath)) {
-  throw "CyberDeckOS.iso not found at $IsoPath. Build it first using build-cyberdeckos-iso.sh."
+  throw "CyberDeckOS.iso not found at $IsoPath. Build it first."
 }
 
 $VBoxManage = 'C:\Program Files\Oracle\VirtualBox\VBoxManage.exe'
@@ -33,14 +36,17 @@ if (-not (Test-Path $VBoxManage)) {
 }
 
 Write-Host "==============================================================" -ForegroundColor Cyan
-Write-Host "  CYBERDECK OS v1.0.0 // VIRTUALBOX QUICK-LAUNCH PROVISIONER" -ForegroundColor Cyan
+Write-Host "  CYBERDECK OS v2.0.1 // VIRTUALBOX QUICK-LAUNCH PROVISIONER" -ForegroundColor Cyan
 Write-Host "==============================================================" -ForegroundColor Cyan
 Write-Host "ISO : $IsoPath" -ForegroundColor Green
 
 $existing = & $VBoxManage list vms
 if ($existing -match """$([regex]::Escape($VmName))""") {
-  Write-Host "[INFO] VM '$VmName' already exists — updating ISO attachment..." -ForegroundColor Yellow
+  Write-Host "[INFO] VM '$VmName' already exists — updating ISO, Audio, 1920x1080 & Scaled Mode..." -ForegroundColor Yellow
   & $VBoxManage storageattach $VmName --storagectl 'IDE' --port 0 --device 0 --type dvddrive --medium $IsoPath
+  $ErrorActionPreference = 'Continue'
+  & $VBoxManage modifyvm $VmName --audio-controller hda --audio-driver default --audio-enabled on --audio-out on 2>$null | Out-Null
+  $ErrorActionPreference = 'Stop'
 } else {
   $VmBase = Join-Path $env:USERPROFILE "VirtualBox VMs\$VmName"
   $VdiPath = Join-Path $VmBase "$VmName.vdi"
@@ -49,11 +55,13 @@ if ($existing -match """$([regex]::Escape($VmName))""") {
   & $VBoxManage modifyvm $VmName `
     --memory $RamMB `
     --cpus $Cpus `
+    --ioapic on `
     --vram 128 `
     --graphicscontroller vmsvga `
     --accelerate3d on `
     --firmware efi `
     --nic1 nat `
+    --audio-controller hda `
     --audio-driver default `
     --audio-enabled on `
     --audio-out on `
@@ -66,10 +74,26 @@ if ($existing -match """$([regex]::Escape($VmName))""") {
 
   & $VBoxManage storagectl $VmName --name 'IDE' --add ide
   & $VBoxManage storageattach $VmName --storagectl 'IDE' --port 0 --device 0 --type dvddrive --medium $IsoPath
-  Write-Host "[OK] Created VM '$VmName' ($RamMB MB RAM, $Cpus CPUs, $DiskGB GB VDI, UEFI + VMSVGA 3D)." -ForegroundColor Green
+  Write-Host "[OK] Created VM '$VmName' ($RamMB MB RAM, $Cpus CPUs, $DiskGB GB VDI, UEFI + VMSVGA 3D + Intel HD Audio)." -ForegroundColor Green
 }
 
+# Automatically enable Scaled Mode (Host+C) + native 1920x1080 (16:9) Full HD Display Hint
+$ErrorActionPreference = 'Continue'
+& $VBoxManage setextradata global 'GUI/SuppressMessages' 'confirmGoingScale,remindAboutAutoCapture,remindAboutMouseIntegration,confirmInputCapture' 2>$null | Out-Null
+& $VBoxManage setextradata $VmName 'GUI/Scale' 'true' 2>$null | Out-Null
+& $VBoxManage setextradata $VmName 'GUI/ScaleFactor' '1.0' 2>$null | Out-Null
+& $VBoxManage setextradata $VmName 'VBoxInternal2/EfiGraphicsResolution' '1920x1080' 2>$null | Out-Null
+& $VBoxManage setextradata $VmName 'CustomVideoMode1' '1920x1080x32' 2>$null | Out-Null
+& $VBoxManage setextradata $VmName 'GUI/LastGuestSizeHint' '1920,1080' 2>$null | Out-Null
+& $VBoxManage setextradata $VmName 'GUI/AutoresizeGuest' 'false' 2>$null | Out-Null
+$ErrorActionPreference = 'Stop'
+Write-Host "[OK] Enabled Auto Scaled Mode (Host+C) + Native 1920x1080 (16:9) Display Configuration!" -ForegroundColor Green
+
 if (-not $NoStart) {
-  Write-Host "[LAUNCH] Starting '$VmName' in VirtualBox GUI..." -ForegroundColor Cyan
+  Write-Host "[LAUNCH] Starting '$VmName' in VirtualBox Scaled Mode (1920x1080)..." -ForegroundColor Cyan
   & $VBoxManage startvm $VmName --type gui
+  Start-Sleep -Seconds 3
+  $ErrorActionPreference = 'Continue'
+  & $VBoxManage controlvm $VmName setvideomodehint 1920 1080 32 2>$null | Out-Null
+  $ErrorActionPreference = 'Stop'
 }

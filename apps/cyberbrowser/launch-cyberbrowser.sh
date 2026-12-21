@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # =============================================================================
-# CyberBrowser v1.0.0 — Linux / CyberDeckOS Standalone Launcher
-# Launches the bespoke PyQt6 WebEngine CyberBrowser HUD application.
+# CyberBrowser v2.1.0 — Linux / CyberDeckOS Smooth Performance Launcher
+# Launches the bespoke PyQt6 WebEngine CyberBrowser HUD application with
+# automatic VirtualBox/VM smoothness & PipeWire/YouTube audio tuning.
 # =============================================================================
 set -euo pipefail
 
@@ -11,11 +12,18 @@ if [[ ! -f "${APP_SCRIPT}" ]]; then
   APP_SCRIPT="${SCRIPT_DIR}/cyberbrowser.py"
 fi
 
-# Enable smooth WebGL/GPU rendering in VirtualBox & WSLg while avoiding sandbox faults in containers
-export QTWEBENGINE_CHROMIUM_FLAGS="--enable-webgl --ignore-gpu-blocklist --disable-background-networking"
-if [[ -f /proc/sys/fs/binfmt_misc/WSLInterop ]] || [[ "$(id -u)" -eq 0 ]]; then
-  export QTWEBENGINE_CHROMIUM_FLAGS="${QTWEBENGINE_CHROMIUM_FLAGS} --no-sandbox"
+# Smooth rendering + stutter-free YouTube/WebRadio audio on VMs & low-RAM PCs
+FLAGS="--enable-webgl --ignore-gpu-blocklist --enable-smooth-scrolling --num-raster-threads=2 --disable-gpu-vsync --audio-buffer-size=2048 --disable-background-networking --disable-features=MediaRouter"
+
+# If running in a VM with software renderer (llvmpipe) or container/WSL, avoid GPU stall/sandbox faults
+if command -v systemd-detect-virt >/dev/null 2>&1 && systemd-detect-virt -q 2>/dev/null; then
+  FLAGS="${FLAGS} --disable-gpu-sandbox"
 fi
+if [[ -f /proc/sys/fs/binfmt_misc/WSLInterop ]] || [[ "$(id -u)" -eq 0 ]]; then
+  FLAGS="${FLAGS} --no-sandbox"
+fi
+
+export QTWEBENGINE_CHROMIUM_FLAGS="${FLAGS}"
 
 if python3 -c "import PyQt6.QtWebEngineWidgets" 2>/dev/null; then
   exec python3 "${APP_SCRIPT}" "$@"

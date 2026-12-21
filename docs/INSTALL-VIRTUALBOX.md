@@ -1,12 +1,12 @@
-# CyberDeckOS PROFESSIONAL v2.0.0 ("Apex") — Complete Oracle VirtualBox Setup & Run Guide
+# CyberDeckOS PROFESSIONAL v2.0.1 ("Apex Turbo") — Complete Oracle VirtualBox Setup & Run Guide
 
-This is the verified, step-by-step guide to boot, log into, test, and install **`CyberDeckOS.iso` v2.0.0** inside **Oracle VirtualBox 7.x+**.
+This is the verified, step-by-step guide to boot, log into, test, and install **`CyberDeckOS.iso` v2.0.1** inside **Oracle VirtualBox 7.x+**.
 
-- **Current ISO File (v2.0.0 — Latest):** `C:\Project-PinoyUnknown\FuturisticSoftwares.github.io\CyberDeckOS\CyberDeckOS.iso`
+- **Current ISO File (v2.0.1 — Latest):** `C:\Project-PinoyUnknown\FuturisticSoftwares.github.io\CyberDeckOS\CyberDeckOS.iso` (`1.93 GiB`, SHA-256: `a28f78d342c2c0d07a7c65c3695a255633b9b103be04137c551ebe6e292e681e`)
 - **Preserved Archive (v1.0.0):** `C:\Project-PinoyUnknown\FuturisticSoftwares.github.io\CyberDeckOS\versions\v1.0.0\CyberDeckOS-v1.0.0.iso`
 - **Checksum File:** `C:\Project-PinoyUnknown\FuturisticSoftwares.github.io\CyberDeckOS\CyberDeckOS.iso.sha256`
-- **Auto Display Resolution:** Automatically locks to **`1920x1080 (16:9)` Full HD** on boot (`cyberdeck-display-init`) with auto-detected VirtualBox/hardware drivers and auto-unmuted PipeWire/ALSA audio!
-- **Desktop Auto-Login:** Enabled automatically on live boot (boots straight into the CyberDeckOS Animated QML SplashScreen & KDE Plasma 6 desktop!)
+- **Auto VirtualBox Scaled Mode & 1080p:** `launch-cyberdeckos-virtualbox.ps1` automatically launches VirtualBox in **Scaled Mode (`Host+C`)** with native **`1920x1080 (16:9)` Full HD** UEFI GOP + KScreen/xrandr Display Configuration, **Small** left-column desktop icons, auto-right-docked draggable **CyberConky v2.1**, **WHITEHATDEV** translucent dark Konsole, and automatic **Intel HD Audio / PipeWire** YouTube & media sound!
+- **Desktop Auto-Login:** Enabled automatically on live boot (boots straight into Plasma X11 with `CyberDeckOS-SplashScreen`!)
 - **Default Admin / Operator Credentials (if locked or signed out):**
   - **Username:** `whitehat`
   - **Password:** `admin`

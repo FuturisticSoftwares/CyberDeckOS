@@ -5,6 +5,21 @@ Format adheres to [Keep a Changelog](https://keepachangelog.com/) and [Semantic 
 
 ---
 
+## [2.0.1] — 2026-12-21 (CyberDeckOS PROFESSIONAL — "Apex Turbo" Audio, Right-Dock HUD, Konsole & Speed Release)
+
+**ISO Artifact:** `CyberDeckOS.iso` (`1.93 GiB` / `2,070,216,704` bytes • Hybrid BIOS + UEFI `zstd` SquashFS)  
+**SHA-256:** `a28f78d342c2c0d07a7c65c3695a255633b9b103be04137c551ebe6e292e681e`  
+**Version Record:** [`versions/v2.0.1/RELEASE-MANIFEST.json`](versions/v2.0.1/RELEASE-MANIFEST.json)
+
+### Added & Upgraded
+- **Auto-Detected Full Audio Driver & Media Stack:** Pre-installed `pipewire`, `pipewire-pulse`, `pipewire-alsa`, `pipewire-audio`, `wireplumber`, `plasma-pa` (KDE volume mixer), `pulseaudio-utils`, `gstreamer1.0-pipewire`, `gstreamer1.0-plugins-good/bad/libav`, `libasound2-plugins`, `firmware-sof-signed`, boot-time PCI/USB sound probe (`snd_hda_intel`, `snd_intel8x0`, `snd_usb_audio`), and VirtualBox anti-crackle tuning — YouTube & media play sound automatically!
+- **CyberConky v2.1.0:** Automatically anchored & fixed flush on the **right side** of the screen (tracks `1920x1080` resizes), smoothly draggable with magnetic snap back to the right edge, ultra-compact `24×24px` mini HUD buttons, 1 Hz lightweight clock, background non-blocking telemetry thread, live audio status + quick-unmute button, and Floating International WebRadio.
+- **WHITEHATDEV PowerShell-Matched Translucent Dark Konsole:** Frosted dark glass terminal (`Opacity=0.80`, `Blur=true`), neon green `WHITEHATDEV` pixel banner, `instagram.com/pinoyunknown`, colored `[ USER / SYSTEM / SHELL / STATUS ]` lines, and two-line crimson/cyan `┌──F*ckTh3Syst3m(...)` / `└─$` prompt automatically active in all login & non-login Konsole shells.
+- **VirtualBox Scaled Mode (`Host+C`), `1920x1080 (16:9)` & Small Left-Column Desktop Icons:** `launch-cyberdeckos-virtualbox.ps1` auto-enables VirtualBox Scaled Mode + UEFI GOP `1920x1080` + Intel HD Audio; desktop icons default to **Small (`iconSize=1` / `32px`)** in a clean left vertical column with leftover `Install Debian` removed.
+- **Smooth App Performance & Zero-Trust Kernel Hardening:** Default Plasma X11 (`plasmax11`), `virtualbox-guest-utils`, `virtualbox-guest-x11`, `LZ4` ZRAM, `earlyoom`, `irqbalance`, low-latency KWin/Chromium/CyberBrowser flags, and hardened kernel sysctl (`kptr_restrict`, `dmesg_restrict`, `yama.ptrace_scope`, `tcp_syncookies`, `rp_filter`, protected symlinks/hardlinks, `suid_dumpable=0`).
+
+---
+
 ## [2.0.0] — 2026-12-21 (CyberDeckOS PROFESSIONAL — "Apex" Full Ecosystem Release)
 
 **ISO Artifact:** `CyberDeckOS.iso` (`1.87 GB` / `2,003,435,520` bytes • Hybrid BIOS + UEFI `zstd` SquashFS)  

@@ -64,23 +64,10 @@ update_os_core() {
   local src="${SYNC_DIR}/CyberDeckOS"
   [[ -d "${src}/desktop" ]] || return 0
 
-  # 1. Hot-update Conky HUD & restart Conky live!
-  if [[ -f "${src}/desktop/conky/cyberdeck-hud-dynamic.conkyrc" ]]; then
-    mkdir -p "${HOME}/.config/conky" "${BACKUP_ROOT}/conky"
-    cp -f "${HOME}/.config/conky/cyberdeck-hud.conkyrc" "${BACKUP_ROOT}/conky/" 2>/dev/null || true
-    cp -f "${src}/desktop/conky/cyberdeck-hud-dynamic.conkyrc" "${HOME}/.config/conky/cyberdeck-hud.conkyrc"
-    sudo cp -f "${src}/desktop/conky/cyberdeck-hud-dynamic.conkyrc" /etc/skel/.config/conky/cyberdeck-hud.conkyrc 2>/dev/null || true
-    if [[ -f "${src}/desktop/autostart/cyberdeck-conky.desktop" ]]; then
-      mkdir -p "${HOME}/.config/autostart"
-      cp -f "${src}/desktop/autostart/cyberdeck-conky.desktop" "${HOME}/.config/autostart/cyberdeck-conky.desktop"
-      sudo cp -f "${src}/desktop/autostart/cyberdeck-conky.desktop" /etc/skel/.config/autostart/cyberdeck-conky.desktop 2>/dev/null || true
-    fi
-    if [[ -n "${DISPLAY:-}" ]]; then
-      pkill -x conky 2>/dev/null || true
-      nohup conky -d -c "${HOME}/.config/conky/cyberdeck-hud.conkyrc" >/dev/null 2>&1 &
-    fi
-    echo "[APPLIED] Sleek Obsidian-Glass Conky HUD updated & live-reloaded!"
-  fi
+  # 1. Clean legacy static Conky & remove leftover upstream installer shortcuts
+  pkill -x conky 2>/dev/null || true
+  rm -f "${HOME}/.config/autostart/cyberdeck-conky.desktop" "${HOME}/Desktop/calamares-install-debian.desktop" "${HOME}/Desktop/install-debian.desktop" 2>/dev/null || true
+  sudo rm -f /etc/skel/.config/autostart/cyberdeck-conky.desktop /usr/share/applications/calamares-install-debian.desktop 2>/dev/null || true
 
   # 2. Hot-update 6-Theme Switcher & 4K Wallpapers
   if [[ -f "${src}/desktop/themes/cyberdeck-theme-switch.sh" ]]; then
@@ -103,10 +90,25 @@ update_os_core() {
     sudo cp -rf "${src}/desktop/cursors/CyberDeck-Cursor/." /usr/share/icons/CyberDeck-Cursor/
   fi
 
-  # 4. Hot-update WHITEHATDEV Terminal Banner, Local AI & Self-Update this updater
+  # 4. Hot-update WHITEHATDEV PowerShell-Style Terminal Banner, Konsole Glass Theme, Local AI & Updater
   if [[ -f "${src}/desktop/terminal/cyberdeck-banner.sh" ]]; then
     sudo cp -f "${src}/desktop/terminal/cyberdeck-banner.sh" /etc/profile.d/cyberdeck-banner.sh
     sudo chmod +x /etc/profile.d/cyberdeck-banner.sh
+    grep -q 'cyberdeck-banner.sh' /etc/bash.bashrc 2>/dev/null || echo '[[ -f /etc/profile.d/cyberdeck-banner.sh ]] && source /etc/profile.d/cyberdeck-banner.sh' | sudo tee -a /etc/bash.bashrc >/dev/null
+    grep -q 'cyberdeck-banner.sh' "${HOME}/.bashrc" 2>/dev/null || echo '[[ -f /etc/profile.d/cyberdeck-banner.sh ]] && source /etc/profile.d/cyberdeck-banner.sh' >> "${HOME}/.bashrc"
+  fi
+  if [[ -f "${src}/desktop/terminal/CyberDeckOS.colorscheme" ]]; then
+    mkdir -p "${HOME}/.local/share/konsole" "${HOME}/.config"
+    sudo mkdir -p /usr/share/konsole /etc/skel/.local/share/konsole /etc/skel/.config
+    cp -f "${src}/desktop/terminal/CyberDeckOS.colorscheme" "${HOME}/.local/share/konsole/"
+    cp -f "${src}/desktop/terminal/CyberDeckOS.profile" "${HOME}/.local/share/konsole/"
+    sudo cp -f "${src}/desktop/terminal/CyberDeckOS.colorscheme" /usr/share/konsole/
+    sudo cp -f "${src}/desktop/terminal/CyberDeckOS.profile" /usr/share/konsole/
+    sudo cp -f "${src}/desktop/terminal/CyberDeckOS.colorscheme" /etc/skel/.local/share/konsole/
+    sudo cp -f "${src}/desktop/terminal/CyberDeckOS.profile" /etc/skel/.local/share/konsole/
+    command -v kwriteconfig6 >/dev/null 2>&1 && kwriteconfig6 --file konsolerc --group "Desktop Entry" --key DefaultProfile CyberDeckOS.profile || true
+    command -v kwriteconfig6 >/dev/null 2>&1 && kwriteconfig6 --file konsolerc --group "MainWindow" --key MenuBar Disabled || true
+    command -v kwriteconfig6 >/dev/null 2>&1 && kwriteconfig6 --file konsolerc --group "MainWindow" --key ToolBarsMovable Disabled || true
   fi
   if [[ -f "${src}/ai-local/cyberdeck-ai.py" ]]; then
     sudo cp -f "${src}/ai-local/cyberdeck-ai.py" /usr/local/bin/cyberdeck-ai
@@ -181,9 +183,12 @@ update_apps() {
     sudo cp -rf "${SYNC_DIR}/CyberConky/." /opt/cyberdeck/cyberconky/
     sudo chmod +x /opt/cyberdeck/cyberconky/cyberconky.py
     if [[ -n "${DISPLAY:-}" ]]; then
+      pkill -x conky 2>/dev/null || true
       pkill -f cyberconky.py 2>/dev/null || true
-      nohup /usr/local/bin/cyberconky >/dev/null 2>&1 &
+      sleep 0.4
+      QT_QPA_PLATFORM=xcb nohup /usr/local/bin/cyberconky >/dev/null 2>&1 &
     fi
+    echo "[APPLIED] CyberConky v2.1 (Auto Right-Docked, Draggable & Mini HUD Buttons) live-reloaded!"
   fi
   [[ -d "${SYNC_DIR}/CyberDeckOS-PlasmaStyle/widgets" ]] && sudo mkdir -p /usr/share/plasma/desktoptheme/CyberDeckOS-PlasmaStyle && sudo cp -rf "${SYNC_DIR}/CyberDeckOS-PlasmaStyle/." /usr/share/plasma/desktoptheme/CyberDeckOS-PlasmaStyle/
   [[ -d "${SYNC_DIR}/CyberDeckOS-ColorScheme/schemes" ]] && sudo mkdir -p /usr/share/color-schemes && sudo cp -f "${SYNC_DIR}/CyberDeckOS-ColorScheme/schemes/"*.colors /usr/share/color-schemes/
@@ -203,10 +208,18 @@ update_system_packages() {
   fi
   if command -v apt-get >/dev/null 2>&1; then
     echo ""
-    echo "[SYS] Updating built-in CyberDeckOS security, OSINT & dev packages..."
+    echo "[SYS] Updating built-in CyberDeckOS security, OSINT, audio & dev packages..."
     sudo DEBIAN_FRONTEND=noninteractive apt-get update -qq || echo "[WARN] apt update offline/skipped."
+    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends pipewire pipewire-pulse pipewire-alsa wireplumber pulseaudio-utils plasma-pa gstreamer1.0-pipewire earlyoom 2>/dev/null || true
     sudo DEBIAN_FRONTEND=noninteractive apt-get upgrade -y -qq || echo "[WARN] apt upgrade skipped."
-    echo "[OK]  Built-in system tools & security packages are up to date!"
+    if [[ -x /usr/local/bin/cyberdeck-audio-init ]]; then
+      /usr/local/bin/cyberdeck-audio-init || true
+    else
+      systemctl --user enable --now pipewire pipewire-pulse wireplumber 2>/dev/null || true
+      command -v wpctl >/dev/null 2>&1 && wpctl set-mute @DEFAULT_AUDIO_SINK@ 0 2>/dev/null || true
+      command -v wpctl >/dev/null 2>&1 && wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.85 2>/dev/null || true
+    fi
+    echo "[OK]  Built-in system tools, audio drivers & security packages are up to date!"
   fi
 }
 

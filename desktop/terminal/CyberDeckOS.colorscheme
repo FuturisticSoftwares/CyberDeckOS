@@ -1,35 +1,35 @@
 [Background]
-Color=4,10,20
+Color=12,14,19
 
 [BackgroundFaint]
-Color=3,7,14
+Color=8,10,14
 
 [BackgroundIntense]
-Color=8,19,36
+Color=18,22,30
 
 [Color0]
-Color=10,22,38
+Color=16,20,28
 
 [Color0Intense]
-Color=74,110,136
+Color=96,112,130
 
 [Color1]
-Color=255,85,120
+Color=185,28,44
 
 [Color1Intense]
-Color=255,122,150
+Color=255,68,88
 
 [Color2]
-Color=46,242,164
+Color=74,242,142
 
 [Color2Intense]
-Color=106,255,156
+Color=92,255,148
 
 [Color3]
-Color=255,196,86
+Color=245,196,66
 
 [Color3Intense]
-Color=255,218,133
+Color=255,220,104
 
 [Color4]
 Color=56,189,248
@@ -50,16 +50,16 @@ Color=56,236,255
 Color=155,246,255
 
 [Color7]
-Color=218,244,255
+Color=224,238,248
 
 [Color7Intense]
 Color=255,255,255
 
 [Foreground]
-Color=218,244,255
+Color=224,238,248
 
 [ForegroundFaint]
-Color=120,175,195
+Color=120,145,165
 
 [ForegroundIntense]
 Color=255,255,255
@@ -67,6 +67,6 @@ Color=255,255,255
 [General]
 Blur=true
 ColorRandomization=false
-Description=CyberDeckOS Tactical HUD
-Opacity=0.92
+Description=CyberDeckOS WHITEHATDEV Glass Terminal
+Opacity=0.80
 Wallpaper=

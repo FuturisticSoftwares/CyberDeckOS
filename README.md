@@ -52,17 +52,17 @@ Preserving `debian-kde-prototype/` intact, v1.0.0 introduces the full modular De
 
 ---
 
-## CyberDeckOS PROFESSIONAL v2.0.0 ("Apex") Ecosystem
+## CyberDeckOS PROFESSIONAL v2.0.1 ("Apex Turbo") Ecosystem
 
-- **Verified ISO Artifact:** `CyberDeckOS.iso` (`1.87 GB` / `2,003,435,520` bytes • Hybrid BIOS + UEFI • SHA-256: `d3c7db05dff456f06fe9a20dfd59277656d3dcab77f05b1332b18b7d799ea86b`)
+- **Verified ISO Artifact:** `CyberDeckOS.iso` (`1.93 GiB` / `2,070,216,704` bytes • Hybrid BIOS + UEFI • SHA-256: `a28f78d342c2c0d07a7c65c3695a255633b9b103be04137c551ebe6e292e681e`)
 - **Built-In Suites & Separated Repositories:**
   - `CyberBrowser v2.1.0`: <https://github.com/FuturisticSoftwares/CyberBrowser>
-  - `CyberConky v2.0` (+ Floating International WebRadio): <https://github.com/FuturisticSoftwares/CyberConky>
+  - `CyberConky v2.1.0` (Auto Right-Docked, Draggable, Mini `24×24` HUD Buttons + Floating WebRadio): <https://github.com/FuturisticSoftwares/CyberConky>
   - `CyberDeckOS-PlasmaStyle`: <https://github.com/FuturisticSoftwares/CyberDeckOS-PlasmaStyle>
   - `CyberDeckOS-ColorScheme` (8 KDE Schemes): <https://github.com/FuturisticSoftwares/CyberDeckOS-ColorScheme>
   - `CyberDeckOS-SplashScreen` (Animated QML): <https://github.com/FuturisticSoftwares/CyberDeckOS-SplashScreen>
   - `CyberDeck-PUBLIC-CCTV` (Open Legal DOT/LTA Feeds): <https://github.com/FuturisticSoftwares/CyberDeck-PUBLIC-CCTV>
   - `VirtualDisplay`: <https://github.com/FuturisticSoftwares/VirtualDisplay>
   - `CyberKeyboard` & `CyberKeyboard-FloatingUI`: <https://github.com/FuturisticSoftwares/CyberKeyboard> / <https://github.com/FuturisticSoftwares/CyberKeyboard-FloatingUI>
-  - Built-in **Chromium** (with managed WebRadio extension), native Linux **Steam** (`i386` + Mesa Vulkan), **CyberCloud9**, **CyberWorld 3D** (`login admin <user>` gate), auto `1920x1080` Full HD display, auto-detected drivers & PipeWire audio, and categorized **`CyberDeckOS-Tools`** menu.
+  - Built-in **Chromium** (with managed WebRadio extension), native Linux **Steam** (`i386` + Mesa Vulkan), **CyberCloud9**, **CyberWorld 3D** (`login admin <user>` gate), full auto **PipeWire/PulseAudio/WirePlumber/KDE-Audio** drivers, **WHITEHATDEV** PowerShell-style translucent Konsole, auto **Scaled Mode (`Host+C`)** + **`1920×1080 (16:9)`** display, **Small** left-column desktop icons, `LZ4` ZRAM + `earlyoom`, Zero-Trust kernel sysctl hardening, and categorized **`CyberDeckOS-Tools`** menu.
 
