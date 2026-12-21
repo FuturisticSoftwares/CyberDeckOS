@@ -1,0 +1,31 @@
+{
+  "product": "CyberDeckOS PROFESSIONAL",
+  "version": "v2.1.0",
+  "codename": "Apex Ultimate",
+  "releasedAtUtc": "2026-12-21T15:24:55Z",
+  "owner": "Cabin Castle (PinoyUnknown)",
+  "developer": "Team White Hat / FuturisticSoftwares",
+  "repository": "https://github.com/FuturisticSoftwares/CyberDeckOS",
+  "iso": {
+    "filename": "CyberDeckOS.iso",
+    "versionedName": "CyberDeckOS-v2.1.0.iso",
+    "architecture": "amd64",
+    "bootModes": ["Legacy BIOS (ISOLINUX)", "UEFI (GRUB2 EFI)"],
+    "filesystem": "SquashFS 4.0 (zstd, 172,604 files)",
+    "sectors": 1310720,
+    "sizeBytes": 2684354560,
+    "sizeGiB": 2.50,
+    "sha256": "2131c9311fff13072b31364697bacadc7024513c4fa5e6ef3f74e6bbaaf3dc5f"
+  },
+  "highlights": [
+    "PipeWire + WirePlumber + dbus-user-session + rtkit + pavucontrol + live fallback audio spawner (eliminates KDE 'Connection to the Sound Service Lost')",
+    "CyberWorld 3D writable FS_RUNTIME_DIR fix + auto-start from Desktop & CyberBrowser WORLD button (Landmark Details, Searchable Pinned Locations, Auto Cyber Warfare Trio, GPS Voice Navigator, Live Share & Website HQ/Data Center Locator)",
+    "CyberConky v2.3.0: always-transparent across all 16 themes, top-bar mini HUD buttons, 6 SmartWatch OS / Analog / Digital clock faces + 9 clock themes, rich real CPU/GPU/ZRAM/RX-TX/DNS/Audio/Top-3/Crypto/Forex telemetry",
+    "Standalone Native PyQt6 Floating RGB CyberKeyboard (xdotool X11 typing into any app — completely separated from CyberBrowser)",
+    "CyberBrowser v2.2.0: clean HUD left rail (GHOST/KBD/SPOOF/CCTV removed) & native CyberBrowser SVG window icon (no Wayland orange W logo)",
+    "16 Built-In Themes + 15 KDE Color Schemes + 10 High-Resolution Wallpapers + Dedicated Sleep/Lock/SDDM Wallpaper (ZERO Debian branding/wallpapers anywhere)",
+    "Built-In Native Linux Steam (i386 + Mesa Vulkan), LibreOffice (Writer/Calc/Impress/Draw), Luanti/Minecraft + OpenJDK 21 + official Mojang helper, Arduino & IoT (avrdude, esptool, thonny, picocom, Kate)",
+    "Full White-Hat SecOps Suite (nmap, sqlmap, nikto, gobuster, ffuf, dirb, whatweb, wapiti, wireshark, tshark, masscan, netdiscover, arp-scan, hydra, john, hashcat, aircrack-ng, sslscan, dnsrecon, dnsenum, fierce, mitmproxy, lynis, chkrootkit, Burp Suite Community wrapper, Anonsurf, WireGuard, OpenVPN, Tor, proxychains4, macchanger)",
+    "VirtualBox Auto Scaled Mode (Host+C) + 1920x1080 Full HD + Intel HDA Audio + Small Desktop Icons + WHITEHATDEV frosted Konsole"
+  ]
+}

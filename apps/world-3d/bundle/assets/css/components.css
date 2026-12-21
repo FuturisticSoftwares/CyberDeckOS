@@ -2985,7 +2985,7 @@
   left: 50%;
   transform: translateX(-50%);
   width: min(980px, calc(100% - 1.5rem));
-  z-index: var(--z-consent);
+  z-index: 9100;
   background: var(--bg-consent);
   border: 1px solid var(--border-active);
   box-shadow: var(--shadow-window), var(--glow-soft);

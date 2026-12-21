@@ -154,8 +154,12 @@ update_world() {
     for f in server.mjs cms-store.mjs security-policy.mjs; do
       [[ -f "${src}/backend/${f}" ]] && sudo cp -f "${src}/backend/${f}" "/opt/cyberdeck/world-3d/backend/${f}"
     done
+    sudo chown -R "$(whoami):$(whoami)" /opt/cyberdeck/world-3d 2>/dev/null || true
     pkill -f "/opt/cyberdeck/world-3d/backend/server.mjs" 2>/dev/null || true
-    echo "[APPLIED] CyberWorld 3D Earth updated live from FuturisticSoftwares/FuturisticSoftwares.github.io!"
+    if [[ -x /usr/local/bin/cyberdeck-world ]]; then
+      /usr/local/bin/cyberdeck-world --server-only || true
+    fi
+    echo "[APPLIED] CyberWorld 3D Earth synced live from FuturisticSoftwares/FuturisticSoftwares.github.io & server restarted!"
   fi
 }
 
@@ -210,7 +214,7 @@ update_system_packages() {
     echo ""
     echo "[SYS] Updating built-in CyberDeckOS security, OSINT, audio & dev packages..."
     sudo DEBIAN_FRONTEND=noninteractive apt-get update -qq || echo "[WARN] apt update offline/skipped."
-    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends pipewire pipewire-pulse pipewire-alsa wireplumber pulseaudio-utils plasma-pa gstreamer1.0-pipewire earlyoom 2>/dev/null || true
+    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends dbus-user-session rtkit pavucontrol libcanberra-pulse pipewire pipewire-pulse pipewire-alsa wireplumber pulseaudio-utils plasma-pa gstreamer1.0-pipewire earlyoom 2>/dev/null || true
     sudo DEBIAN_FRONTEND=noninteractive apt-get upgrade -y -qq || echo "[WARN] apt upgrade skipped."
     if [[ -x /usr/local/bin/cyberdeck-audio-init ]]; then
       /usr/local/bin/cyberdeck-audio-init || true

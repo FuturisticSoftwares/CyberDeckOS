@@ -23,6 +23,10 @@ import os from 'node:os';
 import path from 'node:path';
 import tls from 'node:tls';
 import { execFile, spawn, spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+const _reqCjs = createRequire(import.meta.url);
+let WEBSITE_INFRA = { lookupWebsiteInfra: () => null };
+try { WEBSITE_INFRA = _reqCjs('../assets/data/website-infra-registry.js'); } catch (_e) { /* optional */ }
 import { fileURLToPath } from 'node:url';
 
 import {
@@ -56,21 +60,39 @@ import { CmsStore } from './cms-store.mjs';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '..');
-const VAULT_DIR = path.join(ROOT_DIR, 'backend', '.vault');
+function resolveWritableDir(preferred, fallback) {
+  try {
+    fs.mkdirSync(preferred, { recursive: true });
+    fs.accessSync(preferred, fs.constants.W_OK);
+    return preferred;
+  } catch (_e) {
+    fs.mkdirSync(fallback, { recursive: true });
+    return fallback;
+  }
+}
+const FALLBACK_RUNTIME = process.env.FS_RUNTIME_DIR || path.join(os.homedir(), '.local', 'share', 'cyberdeck-world');
+const VAULT_DIR = resolveWritableDir(
+  process.env.FS_VAULT_DIR || path.join(ROOT_DIR, 'backend', '.vault'),
+  path.join(FALLBACK_RUNTIME, '.vault')
+);
 const AUTH_VAULT_FILE = path.join(VAULT_DIR, 'admin-auth.json');
 const ADMIN_UI_DIR = path.join(ROOT_DIR, 'backend', 'admin-ui');
-const UPLOADS_DIR = path.join(ROOT_DIR, 'assets', 'uploads');
+const UPLOADS_DIR = resolveWritableDir(
+  path.join(ROOT_DIR, 'assets', 'uploads'),
+  path.join(FALLBACK_RUNTIME, 'uploads')
+);
 
 const HOST = process.env.HOST || '127.0.0.1';
 const PORT = Number(process.argv[2] || process.env.PORT || 8765);
 
-fs.mkdirSync(VAULT_DIR, { recursive: true });
-fs.mkdirSync(UPLOADS_DIR, { recursive: true });
-
 const cmsStore = new CmsStore(ROOT_DIR);
 
 /* ---------- Live GitHub DNS & Visitor IP Telemetry Engine ---------- */
-const TELEMETRY_DB_PATH = path.join(ROOT_DIR, 'backend', 'data', 'visitor-telemetry.json');
+const DATA_RUNTIME_DIR = resolveWritableDir(
+  path.join(ROOT_DIR, 'backend', 'data'),
+  path.join(FALLBACK_RUNTIME, 'data')
+);
+const TELEMETRY_DB_PATH = path.join(DATA_RUNTIME_DIR, 'visitor-telemetry.json');
 const GITHUB_HOST_TARGET = 'futuristicsoftwares.github.io';
 const FALLBACK_GITHUB_IPS = ['185.199.108.153', '185.199.109.153', '185.199.110.153', '185.199.111.153'];
 let cachedGithubDns = { ips: FALLBACK_GITHUB_IPS, expiresAt: 0 };
@@ -210,7 +232,7 @@ async function handlePublicTelemetry(req, res, urlObj) {
 }
 
 /* ---------- Hardened Public OSINT Feeds Proxy, Passive URL Scanner & Reports ---------- */
-const OSINT_REPORTS_PATH = path.join(ROOT_DIR, 'backend', 'data', 'osint-reports.json');
+const OSINT_REPORTS_PATH = path.join(DATA_RUNTIME_DIR, 'osint-reports.json');
 const osintRateMap = new Map();
 let cachedOsintFeeds = { data: null, expiresAt: 0 };
 let cachedMeshCache = { liveMeshcore: [], totalMeshcoreGlobal: 0, liveMeshtastic: [], totalMeshtasticGlobal: 0, refreshing: false, expiresAt: 0 };
@@ -2133,27 +2155,55 @@ async function handlePublicOsintSearch(req, res) {
   // MODE A: Direct Exact WGS84 Coordinate Lock & Reverse-Geocode (e.g. "14.554721, 121.024418")
   const exactCoord = parseExactLatLonQuery(query);
   if (exactCoord) {
-    const revUrl = `https://nominatim.openstreetmap.org/reverse?format=json&addressdetails=1&zoom=18&accept-language=en&lat=${exactCoord.lat}&lon=${exactCoord.lon}`;
+    const revUrl = `https://nominatim.openstreetmap.org/reverse?format=json&addressdetails=1&extratags=1&namedetails=1&zoom=18&accept-language=en&lat=${exactCoord.lat}&lon=${exactCoord.lon}`;
     const rev = await fetchJsonWithTimeout(revUrl, {}, 5000).catch(() => null);
     const addr = rev?.address || {};
+    const extra = rev?.extratags || {};
+    const names = rev?.namedetails || {};
     const city = cleanStr(addr.city || addr.town || addr.municipality || addr.suburb || addr.county || 'Exact Point', 48);
     const state = cleanStr(addr.state || addr.region || addr.province || '', 56);
     const country = cleanStr(addr.country || 'WGS84 Coordinate', 48);
     const rec = {
       id: 'EXACT-COORD-1',
       name: cleanStr(rev?.name || `${exactCoord.lat.toFixed(6)}, ${exactCoord.lon.toFixed(6)}`, 96),
-      category: 'EXACT COORDINATE',
+      category: cleanStr((rev?.type || rev?.class || 'EXACT COORDINATE').replace(/_/g, ' ').toUpperCase(), 32),
       address: cleanStr(rev?.display_name || `Exact WGS84 Lock (${exactCoord.lat.toFixed(6)}, ${exactCoord.lon.toFixed(6)})`, 180),
       city,
       state,
       country,
       countryCode: cleanStr(addr.country_code || '', 4).toUpperCase(),
+      postcode: cleanStr(addr.postcode || '', 24),
       lon: Number(exactCoord.lon.toFixed(6)),
       lat: Number(exactCoord.lat.toFixed(6)),
       precisionRank: 4,
       precisionLabel: 'EXACT WGS84 (±0.11m)',
       score: 100,
-      source: 'Direct WGS84 + Reverse Geocode (EXACT)'
+      source: 'Direct WGS84 + Reverse Geocode (EXACT)',
+      landmark: {
+        osmClass: cleanStr(rev?.class || '', 32),
+        osmType: cleanStr(rev?.type || '', 32),
+        osmId: rev?.osm_id ? String(rev.osm_id) : '',
+        altNames: [...new Set([names.official_name, names['name:en'], names.alt_name, names.short_name, names.int_name].filter(Boolean).map((v) => cleanStr(v, 72)))].slice(0, 4),
+        road: cleanStr(addr.road || addr.pedestrian || addr.highway || '', 80),
+        houseNumber: cleanStr(addr.house_number || '', 24),
+        suburb: cleanStr(addr.suburb || addr.neighbourhood || addr.quarter || addr.city_district || '', 64),
+        postcode: cleanStr(addr.postcode || '', 24),
+        elevation: cleanStr(extra.ele || '', 24),
+        height: cleanStr(extra.height || '', 24),
+        heritage: cleanStr(extra.heritage || extra['heritage:operator'] || '', 48),
+        yearBuilt: cleanStr(extra.start_date || extra.year_of_construction || '', 32),
+        architect: cleanStr(extra.architect || '', 64),
+        operator: cleanStr(extra.operator || extra.brand || '', 64),
+        openingHours: cleanStr(extra.opening_hours || '', 64),
+        phone: cleanStr(extra.phone || extra['contact:phone'] || '', 40),
+        website: cleanStr(extra.website || extra['contact:website'] || '', 120),
+        wikipedia: cleanStr(extra.wikipedia || '', 96),
+        wikidata: cleanStr(extra.wikidata || '', 32),
+        iata: cleanStr(extra.iata || '', 12),
+        icao: cleanStr(extra.icao || '', 12),
+        description: cleanStr(extra.description || '', 180),
+        boundingBox: Array.isArray(rev?.boundingbox) ? rev.boundingbox.map(Number) : null
+      }
     };
     return sendJson(res, 200, {
       query, scope: 'exact', country: null, countryName: country,
@@ -2207,6 +2257,177 @@ async function handlePublicOsintSearch(req, res) {
     }
   }
 
+  // MODE C: Direct Website / Domain Real-Time Server, Data Center & Corporate Headquarters OSINT Locator!
+  const domRaw = query.replace(/^https?:\/\//i, '').replace(/\/.*$/, '').replace(/:\d+$/, '').trim().toLowerCase();
+  if (!/\s/.test(domRaw) && /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/.test(domRaw) && !/^\d+(\.\d+){1,3}$/.test(domRaw)) {
+    const cleanDom = domRaw.replace(/^www\./, '');
+    const results = [];
+    const seen = new Set();
+    const pushInfra = (r) => {
+      if (!r || !Number.isFinite(r.lon) || !Number.isFinite(r.lat)) return;
+      const k = `${String(r.name).toLowerCase().slice(0, 24)}:${r.lat.toFixed(3)}:${r.lon.toFixed(3)}`;
+      if (seen.has(k)) return;
+      seen.add(k);
+      results.push(r);
+    };
+
+    // 1. Verified Corporate Main Headquarters, Regional HQs & Physical Hyperscale Data Centers
+    const known = WEBSITE_INFRA && typeof WEBSITE_INFRA.lookupWebsiteInfra === 'function'
+      ? WEBSITE_INFRA.lookupWebsiteInfra(cleanDom)
+      : null;
+    if (known && Array.isArray(known.sites)) {
+      known.sites.forEach((s, idx) => {
+        const isHq = s.role.includes('HEADQUARTERS') || s.role.includes('HQ');
+        pushInfra({
+          id: `WEB-INFRA-${idx + 1}`,
+          name: `${s.name} (${cleanDom})`,
+          category: s.role,
+          address: s.address,
+          city: s.city,
+          state: s.state || '',
+          country: s.country,
+          lon: Number(Number(s.lon).toFixed(6)),
+          lat: Number(Number(s.lat).toFixed(6)),
+          precisionRank: isHq ? 5 : 4,
+          precisionLabel: isHq ? 'VERIFIED MAIN HQ (±10m)' : 'VERIFIED DATA CENTER / OFFICE',
+          score: isHq ? 120 : 112,
+          source: `Verified Infrastructure Registry (${known.org} • ${known.asn})`,
+          landmark: {
+            osmClass: 'infrastructure',
+            osmType: s.role.toLowerCase(),
+            operator: known.org,
+            website: `https://${cleanDom}`,
+            description: `${s.info || ''} (${known.asn})`.trim()
+          }
+        });
+      });
+    }
+
+    // 2. REAL-TIME Live DNS Resolution (A Web Servers, MX Mail Servers, NS Authoritative DNS) -> Live GeoIP + ASN + PTR!
+    const [aIps, mxRecs, nsRecs] = await Promise.all([
+      dns.promises.resolve4(cleanDom).catch(() => []),
+      dns.promises.resolveMx(cleanDom).catch(() => []),
+      dns.promises.resolveNs(cleanDom).catch(() => [])
+    ]);
+    const srvTargets = [];
+    (aIps || []).slice(0, 4).forEach((ip) => srvTargets.push({ ip, role: 'LIVE WEB / DATA SERVER', host: cleanDom }));
+    const mxHosts = (mxRecs || []).slice(0, 2).map((m) => m.exchange).filter(Boolean);
+    const nsHosts = (nsRecs || []).slice(0, 2).filter(Boolean);
+    const extraResolves = await Promise.all([
+      ...mxHosts.map((h) => dns.promises.resolve4(h).then((ips) => ips[0] ? { ip: ips[0], role: 'LIVE MAIL / MX SERVER', host: h } : null).catch(() => null)),
+      ...nsHosts.map((h) => dns.promises.resolve4(h).then((ips) => ips[0] ? { ip: ips[0], role: 'LIVE DNS / NS SERVER', host: h } : null).catch(() => null))
+    ]);
+    extraResolves.filter(Boolean).forEach((t) => srvTargets.push(t));
+
+    const uniqueIps = [];
+    const ipSet = new Set();
+    srvTargets.forEach((t) => {
+      if (t.ip && !ipSet.has(t.ip) && !isPrivateOrBlockedIp(t.ip)) {
+        ipSet.add(t.ip);
+        uniqueIps.push(t);
+      }
+    });
+
+    const geoInfos = await Promise.all(uniqueIps.slice(0, 6).map(async (t) => {
+      const [geo, ptr] = await Promise.all([
+        fetchJsonWithTimeout(`http://ip-api.com/json/${encodeURIComponent(t.ip)}?fields=status,country,countryCode,regionName,city,lat,lon,isp,org,as,reverse`, {}, 4000).catch(() => null),
+        dns.promises.reverse(t.ip).catch(() => [])
+      ]);
+      return { t, geo, ptr: Array.isArray(ptr) && ptr[0] ? ptr[0] : '' };
+    }));
+
+    geoInfos.forEach(({ t, geo, ptr }, idx) => {
+      if (!geo || geo.status !== 'success' || !Number.isFinite(geo.lat) || !Number.isFinite(geo.lon)) return;
+      const city = cleanStr(geo.city || 'Server PoP', 48);
+      const state = cleanStr(geo.regionName || '', 56);
+      const country = cleanStr(geo.country || 'Global Network', 48);
+      pushInfra({
+        id: `WEB-SRV-${idx + 1}-${t.ip}`,
+        name: `${t.host} → ${t.ip} [${cleanStr(geo.isp || geo.org || 'Live Server', 36)}]`,
+        category: t.role,
+        address: cleanStr(`LIVE IP: ${t.ip} • ${geo.as || ''} • PTR: ${ptr || geo.reverse || 'N/A'} • ${city}, ${state}, ${country}`, 180),
+        city,
+        state,
+        country,
+        countryCode: cleanStr(geo.countryCode || '', 4).toUpperCase(),
+        lon: Number(Number(geo.lon).toFixed(6)),
+        lat: Number(Number(geo.lat).toFixed(6)),
+        precisionRank: 4,
+        precisionLabel: 'REAL-TIME LIVE DNS + GEOIP',
+        score: 115 - idx,
+        source: 'Real-Time DNS + Live GeoIP/ASN',
+        landmark: {
+          osmClass: 'server',
+          osmType: t.role.toLowerCase(),
+          operator: cleanStr(geo.org || geo.isp || '', 64),
+          website: `https://${cleanDom}`,
+          description: `Active ${t.role} resolved live via DNS (${t.ip} • ${geo.as || 'Public ASN'})`
+        }
+      });
+    });
+
+    // 3. For unlisted domains, also auto-search Nominatim for "<Brand> headquarters" so corporate main office is found!
+    if (!known) {
+      const brandLabel = cleanDom.split('.')[0].replace(/[-_]+/g, ' ').trim();
+      if (brandLabel.length >= 3) {
+        const nomHqUrl = `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&extratags=1&namedetails=1&accept-language=en&limit=4&q=${encodeURIComponent(`${brandLabel} headquarters`)}`;
+        const hqRows = await fetchJsonWithTimeout(nomHqUrl, {}, 4500).catch(() => []);
+        (Array.isArray(hqRows) ? hqRows : []).slice(0, 3).forEach((n, idx) => {
+          const addr = n.address || {};
+          pushInfra({
+            id: `WEB-HQ-OSM-${idx + 1}`,
+            name: cleanStr(n.name || `${brandLabel.toUpperCase()} Office / HQ`, 90),
+            category: 'CORPORATE HQ / OFFICE',
+            address: cleanStr(n.display_name || '', 180),
+            city: cleanStr(addr.city || addr.town || addr.state || 'Locality', 48),
+            state: cleanStr(addr.state || addr.region || '', 56),
+            country: cleanStr(addr.country || 'Global', 48),
+            lon: Number(Number(n.lon).toFixed(6)),
+            lat: Number(Number(n.lat).toFixed(6)),
+            precisionRank: 3,
+            precisionLabel: 'DISCOVERED HQ / OFFICE (OSM)',
+            score: 105 - idx,
+            source: 'OpenStreetMap Corporate HQ Lookup',
+            landmark: {
+              osmClass: cleanStr(n.class || 'office', 32),
+              osmType: cleanStr(n.type || 'headquarters', 32),
+              website: `https://${cleanDom}`,
+              description: `Corporate headquarters / office match for ${cleanDom}`
+            }
+          });
+        });
+      }
+    }
+
+    if (results.length) {
+      const cMap = new Map();
+      const rMap = new Map();
+      const ciMap = new Map();
+      results.forEach((r) => {
+        if (r.country) cMap.set(r.country, (cMap.get(r.country) || 0) + 1);
+        if (r.state) rMap.set(r.state, (rMap.get(r.state) || 0) + 1);
+        if (r.city) ciMap.set(r.city, (ciMap.get(r.city) || 0) + 1);
+      });
+      const primary = results[0];
+      return sendJson(res, 200, {
+        query: cleanDom,
+        scope: 'global',
+        country: null,
+        countryName: known ? known.org : cleanDom,
+        viewCenter: [primary.lon, primary.lat],
+        viewZoom: results.length > 3 ? 2.4 : 11.5,
+        matchedTag: 'WEBSITE_INFRA',
+        totalCount: results.length,
+        hubsSwept: results.length,
+        byCountry: [...cMap.entries()].sort((a, b) => b[1] - a[1]).map(([country, count]) => ({ country, count })),
+        byRegion: [...rMap.entries()].sort((a, b) => b[1] - a[1]).map(([region, count]) => ({ region, count })),
+        byCity: [...ciMap.entries()].sort((a, b) => b[1] - a[1]).map(([city, count]) => ({ city, count })),
+        results,
+        syncedAt: new Date().toISOString()
+      });
+    }
+  }
+
   const scope = body.scope === 'area' ? 'area' : (body.scope === 'country' ? 'country' : 'global');
   const countryCodeReq = cleanStr(body.country || 'PH', 4).toUpperCase();
   const countryProfile = resolveCountrySearchProfile(countryCodeReq);
@@ -2233,7 +2454,7 @@ async function handlePublicOsintSearch(req, res) {
       arcgisTaskFns.push(() => fetchArcgisHub(query, { sourceCountry: countryProfile.iso3, lon: hLon, lat: hLat, maxLocations: 50 }));
     });
     const nomP = new URLSearchParams({
-      format: 'json', addressdetails: '1', limit: '50', 'accept-language': 'en',
+      format: 'json', addressdetails: '1', extratags: '1', namedetails: '1', limit: '50', 'accept-language': 'en',
       countrycodes: countryCodeReq.toLowerCase(), q: query
     });
     nomPromises.push(fetchJsonWithTimeout(`https://nominatim.openstreetmap.org/search?${nomP.toString()}`, {}, 5500));
@@ -2251,7 +2472,7 @@ async function handlePublicOsintSearch(req, res) {
       });
     });
     const nomP = new URLSearchParams({
-      format: 'json', addressdetails: '1', limit: '50', 'accept-language': 'en',
+      format: 'json', addressdetails: '1', extratags: '1', namedetails: '1', limit: '50', 'accept-language': 'en',
       viewbox: `${bbox[0]},${bbox[3]},${bbox[2]},${bbox[1]}`, bounded: '1', q: query
     });
     nomPromises.push(fetchJsonWithTimeout(`https://nominatim.openstreetmap.org/search?${nomP.toString()}`, {}, 5500));
@@ -2260,7 +2481,7 @@ async function handlePublicOsintSearch(req, res) {
     GLOBAL_CONTINENT_HUBS.forEach((hub) => {
       arcgisTaskFns.push(() => fetchArcgisHub(query, { lon: hub.lon, lat: hub.lat, maxLocations: 50 }));
     });
-    const nomP = new URLSearchParams({ format: 'json', addressdetails: '1', limit: '50', 'accept-language': 'en', q: query });
+    const nomP = new URLSearchParams({ format: 'json', addressdetails: '1', extratags: '1', namedetails: '1', limit: '50', 'accept-language': 'en', q: query });
     nomPromises.push(fetchJsonWithTimeout(`https://nominatim.openstreetmap.org/search?${nomP.toString()}`, {}, 5500));
   }
 
@@ -2330,6 +2551,8 @@ async function handlePublicOsintSearch(req, res) {
     if (!Array.isArray(nomRes)) return;
     nomRes.forEach((n, idx) => {
       const addr = n.address || {};
+      const extra = n.extratags || {};
+      const names = n.namedetails || {};
       const name = cleanStr(n.name || (n.display_name || '').split(',')[0] || query, 96);
       const addrStr = cleanStr(n.display_name || '', 180);
       const typeLabel = cleanStr((n.type || n.class || 'location').replace(/_/g, ' ').toUpperCase(), 32);
@@ -2346,12 +2569,38 @@ async function handlePublicOsintSearch(req, res) {
         country: cleanStr(addr.country || (scope === 'country' ? countryProfile.name : 'Unknown Country'), 48),
         countryCode: cc2,
         countryIso3: iso3Match,
+        postcode: cleanStr(addr.postcode || '', 24),
         lon: Number(Number(n.lon).toFixed(6)),
         lat: Number(Number(n.lat).toFixed(6)),
         precisionRank: prec.rank,
         precisionLabel: prec.label,
         score: Math.round(Number(n.importance || 0.5) * 20 + 75),
-        source: 'OpenStreetMap Exact Node (LIVE)'
+        source: 'OpenStreetMap Exact Node (LIVE)',
+        landmark: {
+          osmClass: cleanStr(n.class || '', 32),
+          osmType: cleanStr(n.type || '', 32),
+          osmId: n.osm_id ? String(n.osm_id) : '',
+          altNames: [...new Set([names.official_name, names['name:en'], names.alt_name, names.short_name, names.int_name].filter(Boolean).map((v) => cleanStr(v, 72)))].slice(0, 4),
+          road: cleanStr(addr.road || addr.pedestrian || addr.highway || '', 80),
+          houseNumber: cleanStr(addr.house_number || '', 24),
+          suburb: cleanStr(addr.suburb || addr.neighbourhood || addr.quarter || addr.city_district || '', 64),
+          postcode: cleanStr(addr.postcode || '', 24),
+          elevation: cleanStr(extra.ele || '', 24),
+          height: cleanStr(extra.height || '', 24),
+          heritage: cleanStr(extra.heritage || extra['heritage:operator'] || '', 48),
+          yearBuilt: cleanStr(extra.start_date || extra.year_of_construction || '', 32),
+          architect: cleanStr(extra.architect || '', 64),
+          operator: cleanStr(extra.operator || extra.brand || '', 64),
+          openingHours: cleanStr(extra.opening_hours || '', 64),
+          phone: cleanStr(extra.phone || extra['contact:phone'] || '', 40),
+          website: cleanStr(extra.website || extra['contact:website'] || '', 120),
+          wikipedia: cleanStr(extra.wikipedia || '', 96),
+          wikidata: cleanStr(extra.wikidata || '', 32),
+          iata: cleanStr(extra.iata || '', 12),
+          icao: cleanStr(extra.icao || '', 12),
+          description: cleanStr(extra.description || '', 180),
+          boundingBox: Array.isArray(n.boundingbox) ? n.boundingbox.map(Number) : null
+        }
       });
     });
   });
@@ -5586,7 +5835,7 @@ const BASE_SECURITY_HEADERS = {
   'X-Frame-Options': 'DENY',
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
-  'Permissions-Policy': 'accelerometer=(), camera=(), geolocation=(), microphone=(), payment=(), usb=(), browsing-topics=()',
+  'Permissions-Policy': 'accelerometer=(), camera=(), geolocation=(self), microphone=(), payment=(), usb=(), browsing-topics=()',
   'Cross-Origin-Opener-Policy': 'same-origin',
   'Cross-Origin-Resource-Policy': 'same-origin',
   'X-Permitted-Cross-Domain-Policies': 'none'
@@ -5934,6 +6183,7 @@ async function handleAdminApi(req, res, pathname) {
       settings: db.settings,
       bioData: db.bioData,
       siteContent: db.siteContent,
+      cyberdeckPage: cmsStore.getCyberdeckPage(),
       storeCatalog: db.storeCatalog || { storefronts: [], products: [] },
       niches: db.niches,
       security: {
@@ -6023,6 +6273,37 @@ async function handleAdminApi(req, res, pathname) {
     const safeName = `social-icon-${crypto.randomUUID()}${check.ext}`;
     fs.writeFileSync(path.join(UPLOADS_DIR, safeName), rawBuf);
     appendAuditLog(VAULT_DIR, 'SOCIAL_ICON_UPLOADED', `Uploaded verified ${check.ext} custom social logo (${rawBuf.length}B)`, ip);
+    return sendJson(res, 201, { ok: true, url: `assets/uploads/${safeName}` });
+  }
+
+  // 5e. Update CyberDeckOS Showcase Page (Destination Links, Descriptions, Versions, Wallpapers & Security)
+  if (pathname === '/api/admin/cyberdeck' && method === 'PUT') {
+    try {
+      const body = await readJsonBody(req);
+      const cyberdeckPage = cmsStore.updateCyberdeckPage(body);
+      appendAuditLog(VAULT_DIR, 'CYBERDECK_PAGE_UPDATED', `Updated cyberdeckos.html (${cyberdeckPage.latestRelease.version}, ${cyberdeckPage.wallpapers.length} wallpapers)`, ip);
+      return sendJson(res, 200, { ok: true, cyberdeckPage });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message || 'Unable to update CyberDeckOS page.' });
+    }
+  }
+
+  // 5f. Upload Custom Verified CyberDeckOS Wallpaper / Theme Image (.PNG / .JPG / .WebP / .GIF, max 25 MB)
+  if (pathname === '/api/admin/cyberdeck/wallpaper-upload' && method === 'POST') {
+    let rawBuf;
+    try {
+      rawBuf = await readRequestBody(req, MAX_IMAGE_BYTES + 1024);
+    } catch (_err) {
+      return sendJson(res, 413, { error: 'Wallpaper image exceeds 25 MB limit.' });
+    }
+    const check = inspectMediaBuffer(rawBuf);
+    if (!check.valid || check.kind !== 'image') {
+      appendAuditLog(VAULT_DIR, 'CYBERDECK_WP_REJECTED', 'Rejected invalid CyberDeckOS wallpaper upload', ip);
+      return sendJson(res, 400, { error: 'Wallpaper must be a verified PNG, JPG, WebP, or GIF image.' });
+    }
+    const safeName = `cyberdeck-wp-${crypto.randomUUID()}${check.ext}`;
+    fs.writeFileSync(path.join(UPLOADS_DIR, safeName), rawBuf);
+    appendAuditLog(VAULT_DIR, 'CYBERDECK_WP_UPLOADED', `Uploaded verified ${check.ext} CyberDeckOS wallpaper (${rawBuf.length}B)`, ip);
     return sendJson(res, 201, { ok: true, url: `assets/uploads/${safeName}` });
   }
 
@@ -7344,6 +7625,112 @@ const server = http.createServer(async (req, res) => {
       sendJson(res, 500, { error: 'OSINT reporting error.' });
     }
     return;
+  }
+
+  // Route 0d-2: Ephemeral Privacy-First Real-Time GPS Location Sharing Beacons (In-Memory Auto-Expiring, Never Written to Disk!)
+  if (pathname === '/api/public/live-share') {
+    const method = (req.method || 'GET').toUpperCase();
+    if (!global.__fsLiveShareBeacons) global.__fsLiveShareBeacons = new Map();
+    const store = global.__fsLiveShareBeacons;
+    const nowMs = Date.now();
+    for (const [k, v] of store.entries()) {
+      if (!v || v.expiresAtMs <= nowMs) store.delete(k);
+    }
+
+    if (method === 'GET') {
+      const id = cleanStr(urlObj.searchParams.get('id') || '', 48).replace(/[^a-f0-9]/gi, '');
+      if (!id || !store.has(id)) {
+        return sendJson(res, 404, { ok: false, error: 'Live location share link expired or stopped.' });
+      }
+      const b = store.get(id);
+      return sendJson(res, 200, {
+        ok: true,
+        id: b.id,
+        name: b.name,
+        note: b.note,
+        lat: b.lat,
+        lon: b.lon,
+        acc: b.acc,
+        speedKmh: b.speedKmh,
+        heading: b.heading,
+        destLat: b.destLat,
+        destLon: b.destLon,
+        destName: b.destName,
+        etaText: b.etaText,
+        updatedAt: b.updatedAt,
+        expiresAt: new Date(b.expiresAtMs).toISOString()
+      });
+    }
+
+    if (method === 'DELETE') {
+      const id = cleanStr(urlObj.searchParams.get('id') || '', 48).replace(/[^a-f0-9]/gi, '');
+      const secret = cleanStr(urlObj.searchParams.get('secret') || '', 64).replace(/[^a-f0-9]/gi, '');
+      const b = store.get(id);
+      if (b && b.editSecret === secret) {
+        store.delete(id);
+        return sendJson(res, 200, { ok: true, revoked: true });
+      }
+      return sendJson(res, 404, { ok: false, error: 'Beacon not found or invalid secret.' });
+    }
+
+    if (method === 'POST') {
+      try {
+        const body = await readJsonBody(req);
+        const lat = Number(body.lat);
+        const lon = Number(body.lon);
+        if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
+          return sendJson(res, 400, { ok: false, error: 'Valid numeric GPS coordinates (lat, lon) are required.' });
+        }
+        const reqId = cleanStr(body.id || '', 48).replace(/[^a-f0-9]/gi, '');
+        const reqSecret = cleanStr(body.secret || '', 64).replace(/[^a-f0-9]/gi, '');
+        const ttlHours = Math.max(0.25, Math.min(24, Number(body.ttlHours || 4)));
+        let id = reqId;
+        let editSecret = reqSecret;
+        if (id && store.has(id)) {
+          const existing = store.get(id);
+          if (existing.editSecret !== editSecret) {
+            return sendJson(res, 403, { ok: false, error: 'Invalid beacon update key.' });
+          }
+        } else {
+          if (store.size >= 500) {
+            const oldestKey = store.keys().next().value;
+            if (oldestKey) store.delete(oldestKey);
+          }
+          id = crypto.randomBytes(12).toString('hex');
+          editSecret = crypto.randomBytes(16).toString('hex');
+        }
+        const destLat = Number.isFinite(Number(body.destLat)) ? Number(Number(body.destLat).toFixed(6)) : null;
+        const destLon = Number.isFinite(Number(body.destLon)) ? Number(Number(body.destLon).toFixed(6)) : null;
+        const rec = {
+          id,
+          editSecret,
+          name: cleanStr(body.name || 'Shared Live Location', 64),
+          note: cleanStr(body.note || '', 140),
+          lat: Number(lat.toFixed(6)),
+          lon: Number(lon.toFixed(6)),
+          acc: Number.isFinite(Number(body.acc)) ? Math.max(0, Math.round(Number(body.acc))) : 0,
+          speedKmh: Number.isFinite(Number(body.speedKmh)) ? Math.max(0, Math.round(Number(body.speedKmh) * 10) / 10) : 0,
+          heading: Number.isFinite(Number(body.heading)) ? Math.round(Number(body.heading)) : null,
+          destLat,
+          destLon,
+          destName: cleanStr(body.destName || '', 80),
+          etaText: cleanStr(body.etaText || '', 48),
+          updatedAt: new Date().toISOString(),
+          expiresAtMs: nowMs + Math.round(ttlHours * 3600 * 1000)
+        };
+        store.set(id, rec);
+        return sendJson(res, 200, {
+          ok: true,
+          id: rec.id,
+          secret: rec.editSecret,
+          updatedAt: rec.updatedAt,
+          expiresAt: new Date(rec.expiresAtMs).toISOString()
+        });
+      } catch (_err) {
+        return sendJson(res, 400, { ok: false, error: 'Invalid live location payload.' });
+      }
+    }
+    return sendJson(res, 405, { ok: false, error: 'Method not allowed.' });
   }
 
   // Route 0e: Real-Time Terminal Deck Manifest & Live Feature Sync (for `update` directive)

@@ -324,14 +324,6 @@
   const TTY_CLEARANCE_MARK = TTY_UNLOCK_SHA256.slice(0, 16);
 
   let terminalSessionAuthorized = false;
-  const cyberDeckOsUser = (() => {
-    try {
-      const sp = new URLSearchParams(global.location ? global.location.search : '');
-      const u = String(sp.get('osuser') || '').trim().toLowerCase().replace(/[^a-z0-9._-]/g, '');
-      const isLocal = Boolean(global.location && (global.location.hostname === '127.0.0.1' || global.location.hostname === 'localhost'));
-      return isLocal && u ? u : '';
-    } catch (_e) { return ''; }
-  })();
   try {
     terminalSessionAuthorized = Boolean(
       global.sessionStorage && global.sessionStorage.getItem(TTY_CLEARANCE_KEY) === TTY_CLEARANCE_MARK
@@ -3166,15 +3158,13 @@
 
       const normalized = cleaned.toLowerCase().replace(/\s+/g, ' ').trim();
 
-      // Hidden Secret Admin Terminal & WORLD Clearance Gate:
-      // Accepts `login admin <local-os-user>` inside CyberDeckOS loopback OR owner SHA-256 directive!
+      // Hidden Secret Admin Terminal & WORLD Clearance Gate (SHA-256 verified, masked, never logged or exposed!)
       if (normalized === 'login' || normalized.startsWith('login ')) {
         printLine(`${promptPrefixEl.textContent} ********`, 'user');
-        const localMatch = Boolean(cyberDeckOsUser && normalized === `login admin ${cyberDeckOsUser}`);
-        const verified = localMatch || (await verifyTerminalDirective(normalized));
+        const verified = await verifyTerminalDirective(normalized);
         if (!verified) {
           playHudSfx('tty-deny');
-          printLine('[PAM DENIED] Invalid operator credentials. Type "login admin <your-os-username>" to unlock TerminalDeck & WORLD.', 'warn');
+          printLine('[PAM DENIED] Invalid operator credentials. Terminal Deck & WORLD OSINT remain locked.', 'warn');
           return;
         }
         if (terminalUnlocked) {
@@ -6980,6 +6970,7 @@
     'about.html': 'about',
     'security.html': 'security',
     'contact.html': 'contact',
+    'cyberdeckos.html': 'cyberdeckos',
     'privacy-policy.html': 'privacy',
     'terms.html': 'terms'
   };

@@ -1,7 +1,7 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 """
 =============================================================================
-CyberBrowser v2.0.0 — Next-Gen Tactical Privacy, OSINT & Agentic AI Browser
+CyberBrowser v2.0.0 â€” Next-Gen Tactical Privacy, OSINT & Agentic AI Browser
 Unique Vertical Command-Rail HUD Architecture (Non-Chrome / Non-Firefox UI)
 Platform : CyberDeckOS PROFESSIONAL & Cross-Platform (Linux / Windows)
 Repos    : https://github.com/FuturisticSoftwares/CyberBrowser
@@ -24,7 +24,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 APP_NAME = "CyberBrowser"
-APP_VERSION = "2.1.0"
+APP_VERSION = "2.2.0"
 BING_REWARDS_URL = "https://rewards.bing.com/welcome?rh=KUrBj-Lpxm4&ref=rafsrchae"
 WEBRADIO_CWS_URL = "https://chromewebstore.google.com/detail/dbadbhphncfamclldknfcphldadobdba"
 
@@ -212,10 +212,16 @@ def resolve_world_url() -> str:
                 return f"http://127.0.0.1:{port}/index.html?osuser={urllib.parse.quote(os_user)}"
         except OSError:
             pass
-    return resolve_local_file(
-        Path("/opt/cyberdeck/world-3d/index.html"),
-        fallback="https://futuristicsoftwares.github.io/",
-    )
+    # Auto-start local CyberWorld 3D server on CyberDeckOS if installed
+    launcher = Path("/usr/local/bin/cyberdeck-world")
+    if launcher.exists():
+        try:
+            subprocess.run([str(launcher), "--server-only"], timeout=8, check=False)
+            with socket.create_connection(("127.0.0.1", 8765), timeout=0.6):
+                return f"http://127.0.0.1:8765/index.html?osuser={urllib.parse.quote(os_user)}"
+        except Exception:
+            pass
+    return "https://futuristicsoftwares.github.io/"
 
 
 def resolve_vdisplay_url() -> str:
@@ -226,17 +232,20 @@ def resolve_vdisplay_url() -> str:
     )
 
 
-def resolve_keyboard_url() -> str:
-    return resolve_local_file(
-        Path("/opt/cyberdeck/cyberkeyboard/index.html"),
-        Path(__file__).resolve().parents[2] / "CyberKeyboard-FloatingUI" / "index.html",
-        fallback="https://github.com/FuturisticSoftwares/CyberKeyboard-FloatingUI",
-    )
+CYBERBROWSER_FALLBACK_SVG = b"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="12" fill="#050d1a"/>
+  <circle cx="32" cy="32" r="22" fill="none" stroke="#38ecff" stroke-width="2.6"/>
+  <ellipse cx="32" cy="32" rx="11" ry="22" fill="none" stroke="#6aff9c" stroke-width="1.8"/>
+  <line x1="10" y1="32" x2="54" y2="32" stroke="#38ecff" stroke-width="1.8"/>
+  <circle cx="32" cy="32" r="4.5" fill="#6aff9c"/>
+</svg>"""
 
 
 def resolve_icon_path() -> str:
     for p in (
         Path("/usr/share/icons/CyberDeck-HUD/scalable/apps/cyberbrowser.svg"),
+        Path("/usr/share/icons/hicolor/256x256/apps/cyberbrowser.png"),
+        Path("/usr/share/icons/CyberDeck-HUD/scalable/apps/start-here-kde.svg"),
         Path("/usr/share/icons/cyberdeck-hud/png/hud-world-3d.png"),
     ):
         if p.exists():
@@ -314,11 +323,11 @@ def run_github_self_update() -> str:
     """Universal 1-click CyberDeckOS GitHub + Built-In Tools updater."""
     lines = [
         f"[UPDATE] CyberDeckOS & CyberBrowser v{APP_VERSION} Universal GitHub Sync",
-        "  • CyberDeckOS Core   : https://github.com/FuturisticSoftwares/CyberDeckOS",
-        f"  • CyberBrowser       : {REPO_CYBERBROWSER}",
-        f"  • TerminalDeck Suite : {REPO_TERMINALDECK_UI}",
-        f"  • CyberWorld 3D      : {REPO_CYBERWORLD}",
-        "  • Built-In Apps      : VirtualDisplay, CyberKeyboard, SpoofingBrowser, WebRadio, SHOW-INFO",
+        "  â€¢ CyberDeckOS Core   : https://github.com/FuturisticSoftwares/CyberDeckOS",
+        f"  â€¢ CyberBrowser       : {REPO_CYBERBROWSER}",
+        f"  â€¢ TerminalDeck Suite : {REPO_TERMINALDECK_UI}",
+        f"  â€¢ CyberWorld 3D      : {REPO_CYBERWORLD}",
+        "  â€¢ Built-In Apps      : VirtualDisplay, CyberKeyboard, SpoofingBrowser, WebRadio, SHOW-INFO",
     ]
     helper = Path("/usr/local/bin/cyberdeck-update")
     if helper.exists():
@@ -332,7 +341,7 @@ def run_github_self_update() -> str:
             lines.append(proc.stdout.strip() or "(no stdout)")
             if proc.stderr.strip():
                 lines.append("[STDERR] " + proc.stderr.strip())
-            lines.append(f"[EXIT] {proc.returncode} — Restart CyberBrowser to load any new browser UI.")
+            lines.append(f"[EXIT] {proc.returncode} â€” Restart CyberBrowser to load any new browser UI.")
             return "\n".join(lines)
         except Exception as exc:
             lines.append(f"[WARN] Helper error: {exc}")
@@ -463,9 +472,15 @@ def run_browser(initial_urls: list[str]) -> int:
             super().__init__()
             self.setWindowTitle(f"{APP_NAME} v{APP_VERSION} // CyberDeckOS Tactical Privacy & Agentic AI Engine")
             self.resize(1380, 860)
+            from PyQt6.QtGui import QPixmap
             icon_path = resolve_icon_path()
             if icon_path:
-                self.setWindowIcon(QIcon(icon_path))
+                self._app_icon = QIcon(icon_path)
+            else:
+                pm = QPixmap()
+                pm.loadFromData(CYBERBROWSER_FALLBACK_SVG, "SVG")
+                self._app_icon = QIcon(pm)
+            self.setWindowIcon(self._app_icon)
 
             self.active_ua_key = "CYBER"
             self.signals = AsyncSignals()
@@ -532,18 +547,14 @@ def run_browser(initial_urls: list[str]) -> int:
             vl.setSpacing(5)
 
             rail_items = [
-                ("⌂\nHOME", "railBtn", "CyberBrowser Home (Bing Search & Tools)", lambda: self.navigate_current(resolve_startpage_url())),
-                ("◎\nWORLD", "railBtnOk", "Launch CyberWorld 3D (Login admin <user> in TerminalDeck)", lambda: self.open_tab(resolve_world_url(), "CYBERWORLD 3D")),
-                ("◈\nGHOST", "railBtnGhost", "New RAM-Only Zero-Trace Ghost Tab", lambda: self.open_tab("https://www.bing.com", "GHOST TAB", ghost=True)),
-                ("◉\nCCTV", "railBtn", "CyberDeck-PUBLIC-CCTV Live Open Traffic Cameras", lambda: self.open_tab(resolve_cctv_url(), "PUBLIC CCTV")),
-                ("⊕\nSPOOF", "railBtn", "SpoofingBrowser (teamwhitehatdev/SpoofingBrowser)", lambda: self.open_tab("https://spoofingbrowser.vercel.app/", "SPOOFINGBROWSER")),
-                ("✦\nPINOY", "railBtn", "PinoyUnknown Portal (pinoyunknown.github.io)", lambda: self.open_tab("https://pinoyunknown.github.io/", "PINOYUNKNOWN")),
-                ("▣\nV-DISP", "railBtn", "CyberDeckOS Virtual Screen Display", lambda: self.open_tab(resolve_vdisplay_url(), "VIRTUAL DISPLAY")),
-                ("⌨\nKBD", "railBtn", "Standalone CyberKeyboard Floating RGB Utility", lambda: self.open_tab(resolve_keyboard_url(), "CYBERKEYBOARD")),
-                ("♪\nRADIO", "railBtn", "WebRadio Global FM & Tuner (Chrome Store dbadbhphncfamclldknfcphldadobdba)", self._toggle_radio_dock),
-                ("ⓘ\nINFO", "railBtn", "SHOW-INFO Passive DNS/TLS/Header Inspector", self._toggle_info_dock),
-                ("★\nAI", "railBtnOk", "Local Agentic AI Sidekick (Ollama 127.0.0.1)", self._toggle_ai_dock),
-                ("◆\nREWARD", "railBtnOk", "Join Microsoft Bing Rewards (Official Partner Referral Invite)", lambda: self.open_tab(BING_REWARDS_URL, "BING REWARDS")),
+                ("âŒ‚\nHOME", "railBtn", "CyberBrowser Home (Bing Search & Tools)", lambda: self.navigate_current(resolve_startpage_url())),
+                ("â—Ž\nWORLD", "railBtnOk", "Launch CyberWorld 3D (GOD'S EYE // OSINT & Real 3D Earth)", lambda: self.open_tab(resolve_world_url(), "CYBERWORLD 3D")),
+                ("âœ¦\nPINOY", "railBtn", "PinoyUnknown Portal (pinoyunknown.github.io)", lambda: self.open_tab("https://pinoyunknown.github.io/", "PINOYUNKNOWN")),
+                ("â–£\nV-DISP", "railBtn", "CyberDeckOS Virtual Screen Display", lambda: self.open_tab(resolve_vdisplay_url(), "VIRTUAL DISPLAY")),
+                ("â™ª\nRADIO", "railBtn", "WebRadio Global FM & Tuner (Chrome Store dbadbhphncfamclldknfcphldadobdba)", self._toggle_radio_dock),
+                ("â“˜\nINFO", "railBtn", "SHOW-INFO Passive DNS/TLS/Header Inspector", self._toggle_info_dock),
+                ("â˜…\nAI", "railBtnOk", "Local Agentic AI Sidekick (Ollama 127.0.0.1)", self._toggle_ai_dock),
+                ("â—†\nREWARD", "railBtnOk", "Join Microsoft Bing Rewards (Official Partner Referral Invite)", lambda: self.open_tab(BING_REWARDS_URL, "BING REWARDS")),
             ]
             for label, obj, tip, cb in rail_items:
                 b = QPushButton(label)
@@ -561,9 +572,9 @@ def run_browser(initial_urls: list[str]) -> int:
             self.addToolBar(tb)
 
             for txt, tip, fn in (
-                ("◄", "Back", lambda: self.current_view() and self.current_view().back()),
-                ("►", "Forward", lambda: self.current_view() and self.current_view().forward()),
-                ("↻", "Reload", lambda: self.current_view() and self.current_view().reload()),
+                ("â—„", "Back", lambda: self.current_view() and self.current_view().back()),
+                ("â–º", "Forward", lambda: self.current_view() and self.current_view().forward()),
+                ("â†»", "Reload", lambda: self.current_view() and self.current_view().reload()),
             ):
                 b = QPushButton(txt)
                 b.setToolTip(tip)
@@ -596,7 +607,7 @@ def run_browser(initial_urls: list[str]) -> int:
             self.ua_combo.currentTextChanged.connect(self._on_ua_changed)
             tb.addWidget(self.ua_combo)
 
-            upd_btn = QPushButton("↻ UPDATE")
+            upd_btn = QPushButton("â†» UPDATE")
             upd_btn.setObjectName("updateBtn")
             upd_btn.setToolTip("Pull latest CyberBrowser & TerminalDeck-WebUI updates from GitHub")
             upd_btn.clicked.connect(self._trigger_update)
@@ -621,7 +632,7 @@ def run_browser(initial_urls: list[str]) -> int:
             r1 = QHBoxLayout()
             b_scan = QPushButton("SCAN ACTIVE TAB")
             b_scan.clicked.connect(self._run_show_info)
-            b_upd_world = QPushButton("↻ UPDATE WORLD")
+            b_upd_world = QPushButton("â†» UPDATE WORLD")
             b_upd_world.clicked.connect(self._trigger_world_update)
             r1.addWidget(b_scan)
             r1.addWidget(b_upd_world)
@@ -630,10 +641,10 @@ def run_browser(initial_urls: list[str]) -> int:
             self.info_out.setReadOnly(True)
             self.info_out.setPlainText(
                 f"CyberBrowser v{APP_VERSION} // SHOW-INFO Ready.\n"
-                f"• CyberBrowser Repo : {REPO_CYBERBROWSER}\n"
-                f"• World Repo        : {REPO_CYBERWORLD}\n"
-                f"• SHOW-INFO Repo    : {REPO_SHOWINFO}\n"
-                "Click 'SCAN ACTIVE TAB' or '↻ UPDATE' to inspect or sync."
+                f"â€¢ CyberBrowser Repo : {REPO_CYBERBROWSER}\n"
+                f"â€¢ World Repo        : {REPO_CYBERWORLD}\n"
+                f"â€¢ SHOW-INFO Repo    : {REPO_SHOWINFO}\n"
+                "Click 'SCAN ACTIVE TAB' or 'â†» UPDATE' to inspect or sync."
             )
             l_info.addWidget(self.info_out)
             self.info_dock.setWidget(w_info)
@@ -647,7 +658,7 @@ def run_browser(initial_urls: list[str]) -> int:
             self.ai_log = QTextEdit()
             self.ai_log.setReadOnly(True)
             self.ai_log.setPlainText(
-                "Local-First Agentic AI Ready (127.0.0.1:11434 Ollama — Zero Cloud Leaks).\n"
+                "Local-First Agentic AI Ready (127.0.0.1:11434 Ollama â€” Zero Cloud Leaks).\n"
                 "Ask a security, OSINT, or coding question about the active page below."
             )
             l_ai.addWidget(self.ai_log)
@@ -672,12 +683,12 @@ def run_browser(initial_urls: list[str]) -> int:
             l_rad.addWidget(QLabel(f"WebRadio Extension // {REPO_WEBRADIO}"))
             self.radio_view = QWebEngineView()
             radio_html = """<!doctype html><html><body style="margin:0;padding:12px;background:#030814;color:#dff6ff;font-family:monospace">
-            <div style="color:#38ecff;font-weight:700;margin-bottom:8px">♪ CYBERDECK WEBRADIO TUNER</div>
+            <div style="color:#38ecff;font-weight:700;margin-bottom:8px">â™ª CYBERDECK WEBRADIO TUNER</div>
             <div style="font-size:11px;color:#6aff9c;margin-bottom:10px">Direct Audio Streams (Zero Trackers)</div>
-            <button onclick="p('https://ice2.somafm.com/defcon-128-mp3','DEF CON Radio')" style="width:100%;margin:4px 0;padding:6px;background:#091d32;color:#38ecff;border:1px solid #1e5778;cursor:pointer">▶ DEF CON Radio (SomaFM)</button>
-            <button onclick="p('https://ice2.somafm.com/groovesalad-128-mp3','Groove Salad')" style="width:100%;margin:4px 0;padding:6px;background:#091d32;color:#6aff9c;border:1px solid #1e5778;cursor:pointer">▶ Groove Salad Ambient</button>
-            <button onclick="p('https://ice2.somafm.com/vaporwaves-128-mp3','Vaporwaves')" style="width:100%;margin:4px 0;padding:6px;background:#091d32;color:#c58aff;border:1px solid #1e5778;cursor:pointer">▶ Vaporwaves Synth</button>
-            <button onclick="p('https://ice2.somafm.com/dronezone-128-mp3','Drone Zone')" style="width:100%;margin:4px 0;padding:6px;background:#091d32;color:#ffd166;border:1px solid #1e5778;cursor:pointer">▶ Drone Zone Deep Space</button>
+            <button onclick="p('https://ice2.somafm.com/defcon-128-mp3','DEF CON Radio')" style="width:100%;margin:4px 0;padding:6px;background:#091d32;color:#38ecff;border:1px solid #1e5778;cursor:pointer">â–¶ DEF CON Radio (SomaFM)</button>
+            <button onclick="p('https://ice2.somafm.com/groovesalad-128-mp3','Groove Salad')" style="width:100%;margin:4px 0;padding:6px;background:#091d32;color:#6aff9c;border:1px solid #1e5778;cursor:pointer">â–¶ Groove Salad Ambient</button>
+            <button onclick="p('https://ice2.somafm.com/vaporwaves-128-mp3','Vaporwaves')" style="width:100%;margin:4px 0;padding:6px;background:#091d32;color:#c58aff;border:1px solid #1e5778;cursor:pointer">â–¶ Vaporwaves Synth</button>
+            <button onclick="p('https://ice2.somafm.com/dronezone-128-mp3','Drone Zone')" style="width:100%;margin:4px 0;padding:6px;background:#091d32;color:#ffd166;border:1px solid #1e5778;cursor:pointer">â–¶ Drone Zone Deep Space</button>
             <div id="st" style="margin:10px 0 6px;font-size:11px;color:#8ccae0">Select a station above</div>
             <audio id="au" controls style="width:100%"></audio>
             <script>function p(u,n){var a=document.getElementById('au');a.src=u;a.play();document.getElementById('st').textContent='PLAYING: '+n;}</script>
@@ -705,7 +716,7 @@ def run_browser(initial_urls: list[str]) -> int:
             s.setAttribute(QWebEngineSettings.WebAttribute.FullScreenSupportEnabled, True)
             s.setAttribute(QWebEngineSettings.WebAttribute.WebRTCPublicInterfacesOnly, True)
 
-            idx = self.tabs.addTab(view, ("◈ " + label) if ghost else label)
+            idx = self.tabs.addTab(view, ("â—ˆ " + label) if ghost else label)
             self.tabs.setCurrentIndex(idx)
 
             view.urlChanged.connect(lambda qurl, v=view: self._on_view_url_changed(v, qurl))
@@ -740,7 +751,7 @@ def run_browser(initial_urls: list[str]) -> int:
             idx = self.tabs.indexOf(view)
             if idx >= 0:
                 short = (title or APP_NAME)[:22]
-                self.tabs.setTabText(idx, f"◈ {short}" if ghost else short)
+                self.tabs.setTabText(idx, f"â—ˆ {short}" if ghost else short)
 
         def _update_url_and_badge(self, qurl: QUrl):
             u = qurl.toString()
@@ -872,8 +883,10 @@ def run_browser(initial_urls: list[str]) -> int:
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
     app.setApplicationVersion(APP_VERSION)
+    app.setDesktopFileName("01-cyberbrowser")
     app.setStyleSheet(HUD_QSS)
     win = CyberBrowserV2(initial_urls)
+    app.setWindowIcon(win._app_icon)
     win.show()
     return app.exec()
 
@@ -881,6 +894,7 @@ def run_browser(initial_urls: list[str]) -> int:
 if __name__ == "__main__":
     urls = [arg for arg in sys.argv[1:] if not arg.startswith("--")]
     if "--version" in sys.argv:
-        print(f"{APP_NAME} v{APP_VERSION} (CyberDeckOS PROFESSIONAL — Tactical Privacy & Agentic AI Browser)")
+        print(f"{APP_NAME} v{APP_VERSION} (CyberDeckOS PROFESSIONAL â€” Tactical Privacy & Agentic AI Browser)")
         sys.exit(0)
     sys.exit(run_browser(urls))
+

@@ -298,16 +298,17 @@
       }
     }
 
-    // Load local self-hosted NASA Blue Marble satellite maps
-    textures.dayImg = loadImg('assets/img/earth-realistic.jpg', (img) => {
+    // Load local self-hosted NASA Blue Marble satellite maps (root-resolved so nested 404 paths always load!)
+    const assetBase = global.location && global.location.protocol === 'file:' ? '' : '/';
+    textures.dayImg = loadImg(`${assetBase}assets/img/earth-realistic.jpg`, (img) => {
       textures.readyDay = true;
       if (glReady) glTex.day = uploadTexture(0, img);
     });
-    textures.specImg = loadImg('assets/img/earth-specular.jpg', (img) => {
+    textures.specImg = loadImg(`${assetBase}assets/img/earth-specular.jpg`, (img) => {
       textures.readySpec = true;
       if (glReady) glTex.spec = uploadTexture(1, img);
     });
-    textures.cloudImg = loadImg('assets/img/earth-clouds.png', (img) => {
+    textures.cloudImg = loadImg(`${assetBase}assets/img/earth-clouds.png`, (img) => {
       textures.readyCloud = true;
       if (glReady) glTex.cloud = uploadTexture(2, img);
     });

@@ -11,6 +11,7 @@
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
 import {
@@ -212,9 +213,169 @@ const DEFAULT_SITE_CONTENT = {
       headlineAccent: 'Service',
       description:
         'Effective Date: December 8, 2026 • Brand: FuturisticSoftwares • Owner: Cabin Castle.'
+    },
+    cyberdeckos: {
+      eyebrow: 'Sector 06 // Next-Generation Cyber Security, OSINT & Agentic AI Operating System',
+      headline: 'CyberDeckOS',
+      headlineAccent: 'PROFESSIONAL v2.0.1',
+      description:
+        'Engineered from the ground up by FuturisticSoftwares (Cabin Castle / Team White Hat) to be the operating system operators, developers, ethical hackers, and creators choose for the future — uniting 4 GB RAM speed, Kali / Parrot / Arch-class security tools, hardened zero-trust OS security, local-first Agentic AI, auto-detected audio & drivers, native Steam gaming, and a razor-sharp holographic HUD desktop.'
     }
   }
 };
+
+const DEFAULT_CYBERDECK_PAGE = {
+  topbarTag: 'CYBERDECKOS // v2.0.1 APEX TURBO',
+  hero: {
+    eyebrow: 'Sector 06 // Next-Generation Cyber Security, OSINT & Agentic AI Operating System',
+    headline: 'CyberDeckOS',
+    headlineAccent: 'PROFESSIONAL v2.0.1',
+    description:
+      'Engineered from the ground up by FuturisticSoftwares (Cabin Castle / Team White Hat) to be the operating system operators, developers, ethical hackers, and creators choose for the future — uniting 4 GB RAM speed, Kali / Parrot / Arch-class security tools, zero-trust kernel hardening, auto-detected PipeWire audio & hardware drivers, local-first Agentic AI, native Steam gaming, and a razor-sharp holographic HUD desktop.',
+    downloadUrl: 'https://github.com/FuturisticSoftwares/CyberDeckOS/releases/latest',
+    downloadLabel: 'Download Latest CyberDeckOS v2.0.1 ISO',
+    repoUrl: 'https://github.com/FuturisticSoftwares/CyberDeckOS',
+    repoLabel: 'Inspect Source on GitHub',
+    guideLabel: 'VirtualBox & PC Install Guide'
+  },
+  latestRelease: {
+    version: 'v2.0.1',
+    codename: 'Apex Turbo',
+    sizeLabel: '1.93 GiB (2,070,216,704 bytes) • Hybrid BIOS + UEFI (amd64)',
+    sha256: 'a28f78d342c2c0d07a7c65c3695a255633b9b103be04137c551ebe6e292e681e',
+    summary:
+      'Auto-right-docked & draggable CyberConky v2.1 with ultra-compact 24×24 HUD buttons & Floating WebRadio, full auto-detected PipeWire/PulseAudio/WirePlumber/KDE-Audio stack (YouTube & media ready!), LZ4 ZRAM + EarlyOOM + VirtualBox guest smoothness, auto 1920×1080 Full HD, Chromium + WebRadio, native Linux Steam, CyberBrowser v2.1, CyberCloud9, Public CCTV, 8 Color Schemes, Animated SplashScreen, locked CyberDeck-HUD icons, and hardened kernel security.',
+    downloadUrl: 'https://github.com/FuturisticSoftwares/CyberDeckOS/releases/latest',
+    downloadLabel: 'Download Latest ISO (v2.0.1)',
+    verifyUrl: 'https://github.com/FuturisticSoftwares/CyberDeckOS',
+    verifyLabel: 'Verify SHA-256 & Repo'
+  },
+  mission: {
+    eyebrow: 'Mission Briefing // Clear Architecture',
+    heading: 'What Is CyberDeckOS & Why Cyber Security Experts Use It',
+    description:
+      'No guesswork or bloated legacy setups. CyberDeckOS delivers a clean, hardened, boot-and-work workstation pre-tuned for 1920×1080 Full HD, automatic hardware & audio drivers, and instant live updates directly from official FuturisticSoftwares GitHub repositories.',
+    badge: '4 GB RAM • ZERO BLOAT • TOS COMPLIANT'
+  },
+  security: {
+    eyebrow: 'Hardened ISO & Kernel Defense // Zero-Trust Architecture',
+    heading: 'Multi-Layer Security Hardening Inside Every CyberDeckOS.iso Build',
+    description:
+      'Every CyberDeckOS release is compiled reproducibly with strict network, kernel, mandatory access control, memory safety, and zero-leak supply-chain checks before publishing.',
+    badge: 'APPARMOR • UFW • FAIL2BAN • LUKS2 • SHA-256',
+    pillars: [
+      {
+        code: 'SEC 01 // MANDATORY ACCESS & FIREWALL',
+        tag: 'DEFAULT-DENY',
+        title: 'AppArmor, UFW & Fail2Ban Active',
+        body: 'Default-deny inbound UFW firewall rules, Linux AppArmor profiles, Fail2Ban intrusion protection, and zero unnecessary open listening daemons on live boot.'
+      },
+      {
+        code: 'SEC 02 // HARDENED KERNEL SYSCTL',
+        tag: 'ANTI-EXPLOIT',
+        title: 'Kernel Pointer & Network Hardening',
+        body: 'Enforces kernel.kptr_restrict=1, kernel.yama.ptrace_scope=1, dmesg_restrict=1, TCP SYN cookies, strict reverse-path filtering (rp_filter=1), protected symlinks/hardlinks, and suid_dumpable=0.'
+      },
+      {
+        code: 'SEC 03 // SANDBOXING & PRIVACY TUNNELS',
+        tag: 'ZERO-TELEMETRY',
+        title: 'Firejail, WireGuard, OpenVPN & Tor',
+        body: 'Built-in Firejail app isolation, CyberBrowser Ghost Mode & Tracker Shield, DNS-over-HTTPS, MAC randomizer, and native WireGuard/OpenVPN/Tor privacy routing without violating platform ToS.'
+      },
+      {
+        code: 'SEC 04 // CRYPTOGRAPHIC INTEGRITY',
+        tag: 'LUKS2 + SHA-256',
+        title: 'Verified Checksums & Full-Disk Encryption',
+        body: 'Every ISO ships with an official SHA-256 manifest verified bit-for-bit against reproducible build outputs, plus optional LUKS2 full-disk encryption during Calamares installation.'
+      },
+      {
+        code: 'SEC 05 // OPERATOR ACCESS GATE',
+        tag: 'LOCAL AUTH LOCK',
+        title: 'Protected CyberWorld 3D & Zero-Leak Guard',
+        body: 'CyberWorld 3D requires local operator authentication (login admin <os-username>) inside TerminalDeck, and every FuturisticSoftwares repo is guarded by automated zero-leak pre-commit audits.'
+      },
+      {
+        code: 'SEC 06 // STABILITY & ANTI-FREEZE',
+        tag: 'EARLYOOM + LZ4',
+        title: 'Anti-OOM Resilience on 4 GB+ Systems',
+        body: 'LZ4 ZRAM memory compression, EarlyOOM watchdog, irqbalance, and low-latency compositor tuning keep security & OSINT workloads responsive without system lockups.'
+      }
+    ]
+  },
+  versions: [
+    {
+      version: 'v2.0.1',
+      title: 'Apex Turbo — Auto Audio Drivers, Right-Docked Draggable CyberConky v2.1 & Speed Boost',
+      status: 'LATEST • DOWNLOAD ACTIVE',
+      isLatest: true,
+      summary:
+        'Full PipeWire/PulseAudio/WirePlumber/KDE-Audio + auto PCI/USB audio driver probe (YouTube & media sound out of the box), auto-right-docked draggable CyberConky v2.1 with ultra-compact 24×24 mini buttons, Plasma X11 + VirtualBox guest smoothness, LZ4 ZRAM + EarlyOOM, hardened kernel sysctl, and clean left-column desktop icon layout.'
+    },
+    {
+      version: 'v2.0.0',
+      title: 'Apex Suite — Auto 1080p, Chromium, Steam, CyberCloud9, Public-CCTV & PlasmaStyle',
+      status: 'ARCHIVED • NOT DOWNLOADABLE',
+      isLatest: false,
+      summary:
+        'Introduced built-in Chromium with managed WebRadio extension, native Linux Steam (i386 + Mesa Vulkan), CyberCloud9 Linux PyQt6, CyberDeck-PUBLIC-CCTV, CyberDeckOS-PlasmaStyle, 8 Color Schemes, Animated SplashScreen, and categorized CyberDeckOS-Tools menu. Superseded by v2.0.1.'
+    },
+    {
+      version: 'v1.1.1',
+      title: 'Nexus — Obsidian-Glass Conky & 1-Click Universal GitHub Updater',
+      status: 'ARCHIVED • NOT DOWNLOADABLE',
+      isLatest: false,
+      summary:
+        'Introduced the universal 1-click GitHub sync engine (cyberdeck-update all), custom BIOS/UEFI HUD boot menus with zero upstream branding, 8-frame animated CyberDeck-Cursor, locked 38-icon CyberDeck-HUD, and whitehat / admin auto-login. Superseded by v2.0.1.'
+    },
+    {
+      version: 'v1.0.0',
+      title: 'Genesis — Hybrid BIOS + UEFI Live ISO & CyberBrowser v1',
+      status: 'ARCHIVED • NOT DOWNLOADABLE',
+      isLatest: false,
+      summary:
+        'First bootable BIOS + UEFI hybrid zstd SquashFS release (1.49 GiB) with lean KDE Plasma 6, standalone PyQt6 CyberBrowser, bundled WORLD 3D Earth, WHITEHATDEV terminal banner, and WSL2 BuildLab. Superseded by v2.0.1.'
+    }
+  ],
+  wallpapers: [
+    { badge: 'THEME 01 // DEFAULT', tag: 'CRYO CYAN', title: 'Cryo Cyan Orbital Earth', image: 'assets/image-assets/cyberdeck-wallpapers/cyberdeck-cryo-earth.jpg' },
+    { badge: 'THEME 02', tag: 'EMERALD MATRIX', title: 'Emerald Matrix Radar', image: 'assets/image-assets/cyberdeck-wallpapers/cyberdeck-emerald-matrix.jpg' },
+    { badge: 'THEME 03', tag: 'ULTRAVIOLET', title: 'Ultraviolet Neural Core', image: 'assets/image-assets/cyberdeck-wallpapers/cyberdeck-crimson-ultraviolet.jpg' },
+    { badge: 'THEME 04', tag: 'OBSIDIAN GOLD', title: 'Obsidian Gold Stealth', image: 'assets/image-assets/cyberdeck-wallpapers/cyberdeck-obsidian-gold.jpg' },
+    { badge: 'THEME 05', tag: 'CYBER CRIMSON', title: 'Cyber Crimson Horizon', image: 'assets/image-assets/cyberdeck-wallpapers/cyberdeck-cyber-crimson.jpg' },
+    { badge: 'THEME 06 // DAYLIGHT LAB', tag: 'TITANIUM LIGHT', title: 'Titanium Daylight Lab', image: 'assets/image-assets/cyberdeck-wallpapers/cyberdeck-titanium-light.jpg' }
+  ],
+  installGuide: {
+    vmSteps: [
+      'Create a new Linux (64-bit) VM in Oracle VirtualBox and check Skip Unattended Installation.',
+      'Allocate 4096 MB RAM (minimum), 2+ CPUs, 128 MB VMSVGA display, Enable EFI, Intel HD Audio enabled, NAT network, and a 32 GB VDI.',
+      'Attach CyberDeckOS.iso, start the VM, and press Enter at the custom CyberDeckOS boot splash.',
+      'Desktop auto-logs in at 1920×1080 with PipeWire audio & right-docked CyberConky (manual login: whitehat / admin).'
+    ],
+    pcSteps: [
+      'Verify the downloaded ISO against its official CyberDeckOS.iso.sha256 hash.',
+      'Flash onto an 8 GB+ USB drive using Rufus (DD mode), BalenaEtcher, or Ventoy.',
+      'Boot your Intel or AMD Ryzen PC from USB (both UEFI and Legacy BIOS supported).',
+      'Test live or double-click 12 Install CyberDeckOS on the left desktop column to install permanently with optional LUKS2 disk encryption.'
+    ],
+    commands: [
+      'cyberdeck-update all — 1-click update of all CyberDeckOS apps, CyberConky, audio, themes & packages from GitHub',
+      'cyberdeck-audio-init — Re-probe audio hardware drivers & set PipeWire/ALSA default sink to 85% unmuted',
+      'cyberdeck-theme — Switch across all 8 color schemes & 6 4K wallpapers (CyberDeck-HUD icons stay locked)',
+      'cyberbrowser / chromium — Launch CyberBrowser v2.1 or built-in Chromium with WebRadio extension',
+      'cyberdeck-world — Open TerminalDeck & type login admin <your-username> to unlock CyberWorld 3D',
+      'cybercloud9 / cyberdeck-cctv — Launch CyberCloud9 Suite or Legal Open Public CCTV Monitor'
+    ]
+  }
+};
+
+function cleanSafeAssetOrUrl(val) {
+  const s = cleanStr(val, 400).replace(/\\/g, '/').replace(/^\/+/, '');
+  if (!s || s.includes('..')) return '';
+  if (/^assets\/(uploads|image-assets|store-assets|img)\/[a-zA-Z0-9._\/-]+\.(png|jpg|jpeg|webp|gif|svg)$/i.test(s)) {
+    return s;
+  }
+  return cleanSafeUrl(val);
+}
 
 const EXTRA_V4_SHOWCASES = [
   {
@@ -287,16 +448,23 @@ const EXTRA_V4_SHOWCASES = [
 export class CmsStore {
   constructor(rootDir) {
     this.rootDir = rootDir;
-    this.dataDir = path.join(rootDir, 'backend', 'data');
-    this.vaultHistoryDir = path.join(rootDir, 'backend', '.vault', 'db-history');
-    this.uploadsDir = path.join(rootDir, 'assets', 'uploads');
+    const runtimeBase = process.env.FS_RUNTIME_DIR || path.join(os.homedir(), '.local', 'share', 'cyberdeck-world');
+    const pickDir = (preferred, fallback) => {
+      try {
+        fs.mkdirSync(preferred, { recursive: true });
+        fs.accessSync(preferred, fs.constants.W_OK);
+        return preferred;
+      } catch (_e) {
+        fs.mkdirSync(fallback, { recursive: true });
+        return fallback;
+      }
+    };
+    this.dataDir = pickDir(path.join(rootDir, 'backend', 'data'), path.join(runtimeBase, 'data'));
+    this.vaultHistoryDir = pickDir(path.join(rootDir, 'backend', '.vault', 'db-history'), path.join(runtimeBase, '.vault', 'db-history'));
+    this.uploadsDir = pickDir(path.join(rootDir, 'assets', 'uploads'), path.join(runtimeBase, 'uploads'));
     this.dbPath = path.join(this.dataDir, 'cms-database.json');
     this.publicJsPath = path.join(rootDir, 'assets', 'data', 'cms-published.js');
     this.encryptedJsonPath = path.join(rootDir, 'assets', 'data', 'cms-encrypted.json');
-
-    fs.mkdirSync(this.dataDir, { recursive: true });
-    fs.mkdirSync(this.vaultHistoryDir, { recursive: true });
-    fs.mkdirSync(this.uploadsDir, { recursive: true });
 
     this.ensureInitialized();
   }
@@ -421,6 +589,7 @@ export class CmsStore {
       },
       bioData: structuredClone(DEFAULT_BIODATA),
       siteContent: structuredClone(DEFAULT_SITE_CONTENT),
+      cyberdeckPage: structuredClone(DEFAULT_CYBERDECK_PAGE),
       storeCatalog: this.loadBaselineStore(),
       niches: seededNiches
     };
@@ -499,6 +668,7 @@ export class CmsStore {
       },
       bioData: db.bioData || DEFAULT_BIODATA,
       siteContent: db.siteContent || DEFAULT_SITE_CONTENT,
+      cyberdeckPage: db.cyberdeckPage || DEFAULT_CYBERDECK_PAGE,
       storeCatalog: {
         storefronts: (db.storeCatalog?.storefronts || []).filter((sf) => sf.visibility !== 'hidden'),
         products: (db.storeCatalog?.products || []).filter((p) => p.visibility !== 'hidden')
@@ -509,27 +679,31 @@ export class CmsStore {
     // Write AES-256-GCM integrity-verified envelope alongside static public payload
     const envelopeKey = 'FS-AES-256-GCM-PUBLIC-ENVELOPE-V4::FUTURISTICSOFTWARES';
     const encryptedEnvelope = encryptAes256GcmPayload(payload, envelopeKey);
-    const tmpEnc = `${this.encryptedJsonPath}.tmp`;
-    fs.writeFileSync(tmpEnc, JSON.stringify(encryptedEnvelope, null, 2), 'utf8');
-    fs.renameSync(tmpEnc, this.encryptedJsonPath);
+    try {
+      const tmpEnc = `${this.encryptedJsonPath}.tmp`;
+      fs.writeFileSync(tmpEnc, JSON.stringify(encryptedEnvelope, null, 2), 'utf8');
+      fs.renameSync(tmpEnc, this.encryptedJsonPath);
 
-    const jsOutput = [
-      '/* ============================================================================',
-      ' * FuturisticSoftwares — Auto-Synced Public CMS State (AES-256-GCM Envelope)',
-      ' * Generated strictly from published & visible niches by Secured Admin CMS.',
-      ' * Contains ZERO drafts, ZERO hidden items, ZERO admin emails, ZERO secrets.',
-      ' * ============================================================================ */',
-      '(function initPublishedCms(global) {',
-      "  'use strict';",
-      `  global.FS_CMS_ENVELOPE = ${JSON.stringify(encryptedEnvelope)};`,
-      `  global.FS_CMS_PUBLISHED = ${JSON.stringify(payload, null, 2)};`,
-      '})(window);',
-      ''
-    ].join('\n');
+      const jsOutput = [
+        '/* ============================================================================',
+        ' * FuturisticSoftwares — Auto-Synced Public CMS State (AES-256-GCM Envelope)',
+        ' * Generated strictly from published & visible niches by Secured Admin CMS.',
+        ' * Contains ZERO drafts, ZERO hidden items, ZERO admin emails, ZERO secrets.',
+        ' * ============================================================================ */',
+        '(function initPublishedCms(global) {',
+        "  'use strict';",
+        `  global.FS_CMS_ENVELOPE = ${JSON.stringify(encryptedEnvelope)};`,
+        `  global.FS_CMS_PUBLISHED = ${JSON.stringify(payload, null, 2)};`,
+        '})(window);',
+        ''
+      ].join('\n');
 
-    const tmpJs = `${this.publicJsPath}.tmp`;
-    fs.writeFileSync(tmpJs, jsOutput, 'utf8');
-    fs.renameSync(tmpJs, this.publicJsPath);
+      const tmpJs = `${this.publicJsPath}.tmp`;
+      fs.writeFileSync(tmpJs, jsOutput, 'utf8');
+      fs.renameSync(tmpJs, this.publicJsPath);
+    } catch (_e) {
+      // Read-only /opt install: serve existing bundled cms-published.js without crashing
+    }
   }
 
   normalizeNicheInput(input, existing = null) {
@@ -975,5 +1149,126 @@ export class CmsStore {
     db.bioData.media[slot] = relativeUrl;
     this.writeDb(db, true);
     return db.bioData;
+  }
+
+  getCyberdeckPage() {
+    const db = this.readDb();
+    return db.cyberdeckPage || structuredClone(DEFAULT_CYBERDECK_PAGE);
+  }
+
+  updateCyberdeckPage(patch) {
+    const db = this.readDb();
+    const cur = db.cyberdeckPage || structuredClone(DEFAULT_CYBERDECK_PAGE);
+    const p = patch && typeof patch === 'object' ? patch : {};
+
+    const nextHero = {
+      eyebrow: cleanStr(p.hero?.eyebrow ?? cur.hero?.eyebrow ?? DEFAULT_CYBERDECK_PAGE.hero.eyebrow, 180),
+      headline: cleanStr(p.hero?.headline ?? cur.hero?.headline ?? DEFAULT_CYBERDECK_PAGE.hero.headline, 120),
+      headlineAccent: cleanStr(p.hero?.headlineAccent ?? cur.hero?.headlineAccent ?? DEFAULT_CYBERDECK_PAGE.hero.headlineAccent, 120),
+      description: cleanStr(p.hero?.description ?? cur.hero?.description ?? DEFAULT_CYBERDECK_PAGE.hero.description, 1200),
+      downloadUrl: cleanSafeUrl(p.hero?.downloadUrl ?? cur.hero?.downloadUrl ?? DEFAULT_CYBERDECK_PAGE.hero.downloadUrl) || DEFAULT_CYBERDECK_PAGE.hero.downloadUrl,
+      downloadLabel: cleanStr(p.hero?.downloadLabel ?? cur.hero?.downloadLabel ?? DEFAULT_CYBERDECK_PAGE.hero.downloadLabel, 80),
+      repoUrl: cleanSafeUrl(p.hero?.repoUrl ?? cur.hero?.repoUrl ?? DEFAULT_CYBERDECK_PAGE.hero.repoUrl) || DEFAULT_CYBERDECK_PAGE.hero.repoUrl,
+      repoLabel: cleanStr(p.hero?.repoLabel ?? cur.hero?.repoLabel ?? DEFAULT_CYBERDECK_PAGE.hero.repoLabel, 64),
+      guideLabel: cleanStr(p.hero?.guideLabel ?? cur.hero?.guideLabel ?? DEFAULT_CYBERDECK_PAGE.hero.guideLabel, 64)
+    };
+
+    const nextLatest = {
+      version: cleanStr(p.latestRelease?.version ?? cur.latestRelease?.version ?? DEFAULT_CYBERDECK_PAGE.latestRelease.version, 32),
+      codename: cleanStr(p.latestRelease?.codename ?? cur.latestRelease?.codename ?? DEFAULT_CYBERDECK_PAGE.latestRelease.codename, 48),
+      sizeLabel: cleanStr(p.latestRelease?.sizeLabel ?? cur.latestRelease?.sizeLabel ?? DEFAULT_CYBERDECK_PAGE.latestRelease.sizeLabel, 96),
+      sha256: cleanStr(p.latestRelease?.sha256 ?? cur.latestRelease?.sha256 ?? DEFAULT_CYBERDECK_PAGE.latestRelease.sha256, 128),
+      summary: cleanStr(p.latestRelease?.summary ?? cur.latestRelease?.summary ?? DEFAULT_CYBERDECK_PAGE.latestRelease.summary, 1400),
+      downloadUrl: cleanSafeUrl(p.latestRelease?.downloadUrl ?? cur.latestRelease?.downloadUrl ?? nextHero.downloadUrl) || nextHero.downloadUrl,
+      downloadLabel: cleanStr(p.latestRelease?.downloadLabel ?? cur.latestRelease?.downloadLabel ?? DEFAULT_CYBERDECK_PAGE.latestRelease.downloadLabel, 80),
+      verifyUrl: cleanSafeUrl(p.latestRelease?.verifyUrl ?? cur.latestRelease?.verifyUrl ?? nextHero.repoUrl) || nextHero.repoUrl,
+      verifyLabel: cleanStr(p.latestRelease?.verifyLabel ?? cur.latestRelease?.verifyLabel ?? DEFAULT_CYBERDECK_PAGE.latestRelease.verifyLabel, 64)
+    };
+
+    const nextMission = {
+      eyebrow: cleanStr(p.mission?.eyebrow ?? cur.mission?.eyebrow ?? DEFAULT_CYBERDECK_PAGE.mission.eyebrow, 140),
+      heading: cleanStr(p.mission?.heading ?? cur.mission?.heading ?? DEFAULT_CYBERDECK_PAGE.mission.heading, 160),
+      description: cleanStr(p.mission?.description ?? cur.mission?.description ?? DEFAULT_CYBERDECK_PAGE.mission.description, 800),
+      badge: cleanStr(p.mission?.badge ?? cur.mission?.badge ?? DEFAULT_CYBERDECK_PAGE.mission.badge, 80)
+    };
+
+    const nextSecurity = {
+      eyebrow: cleanStr(p.security?.eyebrow ?? cur.security?.eyebrow ?? DEFAULT_CYBERDECK_PAGE.security.eyebrow, 140),
+      heading: cleanStr(p.security?.heading ?? cur.security?.heading ?? DEFAULT_CYBERDECK_PAGE.security.heading, 160),
+      description: cleanStr(p.security?.description ?? cur.security?.description ?? DEFAULT_CYBERDECK_PAGE.security.description, 800),
+      badge: cleanStr(p.security?.badge ?? cur.security?.badge ?? DEFAULT_CYBERDECK_PAGE.security.badge, 80),
+      pillars: Array.isArray(p.security?.pillars) && p.security.pillars.length
+        ? p.security.pillars
+            .map((x) => ({
+              code: cleanStr(x?.code, 64),
+              tag: cleanStr(x?.tag, 36),
+              title: cleanStr(x?.title, 110),
+              body: cleanStr(x?.body, 520)
+            }))
+            .filter((x) => x.title && x.body)
+            .slice(0, 12)
+        : (cur.security?.pillars || DEFAULT_CYBERDECK_PAGE.security.pillars)
+    };
+
+    const nextVersions = Array.isArray(p.versions) && p.versions.length
+      ? p.versions
+          .map((v, idx) => ({
+            version: cleanStr(v?.version, 32),
+            title: cleanStr(v?.title, 140),
+            status: idx === 0 ? 'LATEST • DOWNLOAD ACTIVE' : 'ARCHIVED • NOT DOWNLOADABLE',
+            isLatest: idx === 0,
+            summary: cleanStr(v?.summary, 700)
+          }))
+          .filter((v) => v.version && v.title)
+          .slice(0, 20)
+      : (cur.versions || DEFAULT_CYBERDECK_PAGE.versions);
+
+    const nextWallpapers = Array.isArray(p.wallpapers) && p.wallpapers.length
+      ? p.wallpapers
+          .map((w) => ({
+            badge: cleanStr(w?.badge || 'THEME', 48),
+            tag: cleanStr(w?.tag || 'CYBERDECK', 36),
+            title: cleanStr(w?.title, 100),
+            image: cleanSafeAssetOrUrl(w?.image || '')
+          }))
+          .filter((w) => w.title && w.image)
+          .slice(0, 24)
+      : (cur.wallpapers || DEFAULT_CYBERDECK_PAGE.wallpapers);
+
+    const parseLines = (val, fallback, maxLen = 280) => {
+      if (Array.isArray(val)) return val.map((x) => cleanStr(x, maxLen)).filter(Boolean).slice(0, 14);
+      if (typeof val === 'string') return val.split(/\r?\n/).map((x) => cleanStr(x, maxLen)).filter(Boolean).slice(0, 14);
+      return fallback;
+    };
+
+    const nextInstall = {
+      vmSteps: parseLines(p.installGuide?.vmSteps, cur.installGuide?.vmSteps || DEFAULT_CYBERDECK_PAGE.installGuide.vmSteps),
+      pcSteps: parseLines(p.installGuide?.pcSteps, cur.installGuide?.pcSteps || DEFAULT_CYBERDECK_PAGE.installGuide.pcSteps),
+      commands: parseLines(p.installGuide?.commands, cur.installGuide?.commands || DEFAULT_CYBERDECK_PAGE.installGuide.commands)
+    };
+
+    db.cyberdeckPage = {
+      topbarTag: cleanStr(p.topbarTag ?? cur.topbarTag ?? DEFAULT_CYBERDECK_PAGE.topbarTag, 64),
+      hero: nextHero,
+      latestRelease: nextLatest,
+      mission: nextMission,
+      security: nextSecurity,
+      versions: nextVersions,
+      wallpapers: nextWallpapers,
+      installGuide: nextInstall
+    };
+
+    // Keep siteContent.pages.cyberdeckos synced with hero text
+    if (!db.siteContent) db.siteContent = structuredClone(DEFAULT_SITE_CONTENT);
+    if (!db.siteContent.pages) db.siteContent.pages = structuredClone(DEFAULT_SITE_CONTENT.pages);
+    db.siteContent.pages.cyberdeckos = {
+      eyebrow: nextHero.eyebrow,
+      headline: nextHero.headline,
+      headlineAccent: nextHero.headlineAccent,
+      description: nextHero.description
+    };
+
+    this.writeDb(db, true);
+    return db.cyberdeckPage;
   }
 }

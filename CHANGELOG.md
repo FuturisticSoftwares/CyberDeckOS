@@ -5,6 +5,23 @@ Format adheres to [Keep a Changelog](https://keepachangelog.com/) and [Semantic 
 
 ---
 
+## [2.1.0] — 2026-12-21 (CyberDeckOS PROFESSIONAL — "Apex Ultimate" Full White-Hat SecOps, SmartWatch CyberConky v2.3, Standalone RGB Keyboard & Zero-Debian Branding Release)
+
+**ISO Artifact:** `CyberDeckOS.iso` (`2.50 GiB` / `2,684,354,560` bytes • Hybrid BIOS + UEFI `zstd` SquashFS, `172,604` files)  
+**SHA-256:** `2131c9311fff13072b31364697bacadc7024513c4fa5e6ef3f74e6bbaaf3dc5f`  
+**Version Record:** [`versions/v2.1.0/RELEASE-MANIFEST.json`](versions/v2.1.0/RELEASE-MANIFEST.json)
+
+### Added & Upgraded
+- **KDE Audio Volume Reliability Fix ("Connection to the Sound Service Lost" Eliminated):** Added `dbus-user-session`, `rtkit`, `pavucontrol`, `libcanberra-pulse`, `audio` group membership for `whitehat`, user-systemd PipeWire sockets, AND direct live-boot fallback spawner (`/usr/bin/pipewire`, `/usr/bin/wireplumber`, `/usr/bin/pipewire-pulse`) inside `/usr/local/bin/cyberdeck-audio-init`.
+- **CyberConky v2.3.0 (Always-Transparent + SmartWatch OS Clock Faces):** Stays **transparent** across ALL 16 themes (including daylight themes), compact mini buttons (`⌚`, `♪`, `🔊`, `⇥`, `⚙`, `▶`) neatly in the **upper header bar**, **6 SmartWatch OS / Analog / Digital clock faces** (`smartwatch-ring`, `smartwatch-tactical`, `orbital-analog`, `digital-matrix`, `dual-chrono`, `minimal-stealth`) + 9 clock themes, and rich live CPU/GPU/ZRAM/RX-TX/DNS/Audio/Top-3/Crypto/Forex telemetry.
+- **Standalone Native PyQt6 Floating RGB `CyberKeyboard`:** Frameless always-on-top desktop keyboard (`xdotool` real X11 keystrokes into ANY app — completely separated from CyberBrowser!).
+- **CyberBrowser v2.2.0:** Removed `GHOST`, `KBD`, `SPOOF`, and `CCTV` from the left rail; replaced the Wayland orange `"W"` logo with the custom `CyberBrowser` HUD SVG icon (`StartupWMClass=CyberBrowser`); `◎ WORLD` button auto-starts `/usr/local/bin/cyberdeck-world --server-only`.
+- **Working `CyberWorld 3D`:** Writable `FS_RUNTIME_DIR` fallback (`~/.local/share/cyberdeck-world`) prevents `EACCES` crashes, plus full Landmark Details, Searchable Pinned Locations, Auto Cyber Warfare Trio, Real-Time Calibrated GPS Voice Navigator, Family/Friends Live Location Sharing & Website HQ/Data Center Locator.
+- **16 Built-In Themes, 15 Color Schemes, 10 Wallpapers & Dedicated Sleep/Lock/SDDM Wallpaper:** Added `Neon Tokyo`, `Cobalt Orbital`, `Solar Amber`, and `Orbital Shield` Sleep/Lock/SDDM wallpaper wired into `kscreenlockerrc`, SDDM breeze theme & desktop-base symlinks — **ZERO Debian wallpapers anywhere!**
+- **Built-In Productivity, Gaming, IoT & Kali/Parrot/Arch/Kodachi White-Hat SecOps Suites:** Pre-installed **LibreOffice** (`writer`, `calc`, `impress`, `draw`, `kf6`), **Arduino & IoT** (`arduino`, `avrdude`, `esptool`, `thonny`, `picocom`, `kate`), native Linux **Steam**, **Luanti/Minecraft** + `openjdk-21-jre` + official Mojang helper, **Anonsurf** (`/usr/local/bin/anonsurf`), **Burp Suite Community** wrapper (`/usr/local/bin/burpsuite`), `nmap`, `sqlmap`, `nikto`, `gobuster`, `ffuf`, `dirb`, `whatweb`, `wapiti`, `wireshark`, `tshark`, `masscan`, `netdiscover`, `arp-scan`, `hydra`, `john`, `hashcat`, `aircrack-ng`, `sslscan`, `dnsrecon`, `dnsenum`, `fierce`, `mitmproxy`, `lynis`, `chkrootkit`, `wireguard`, `openvpn`, `tor`, `torsocks`, `proxychains4`, and `macchanger`.
+
+---
+
 ## [2.0.1] — 2026-12-21 (CyberDeckOS PROFESSIONAL — "Apex Turbo" Audio, Right-Dock HUD, Konsole & Speed Release)
 
 **ISO Artifact:** `CyberDeckOS.iso` (`1.93 GiB` / `2,070,216,704` bytes • Hybrid BIOS + UEFI `zstd` SquashFS)  
