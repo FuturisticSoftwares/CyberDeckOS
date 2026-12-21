@@ -84,10 +84,15 @@
     }
   }
 
-  /* 3. Browser Menu -> Developer Tools Docked Delta Detector (Zero False Positives on Zoom/Mobile/Bots) */
+  /* 3. Browser Menu -> Developer Tools Docked Delta Detector (Zero False Positives on CyberBrowser/Zoom/Mobile) */
   function bindDevToolsMenuDetector() {
-    // Skip automated crawlers, accessibility/QA engines, and touch mobile devices
-    if (navigator.webdriver || global.innerWidth < 760) return;
+    // Allow official CyberBrowser HUD rail/docks, local loopback, crawlers, and mobile devices
+    const ua = String((global.navigator && global.navigator.userAgent) || '');
+    const isCyberBrowser = /CyberBrowser\//i.test(ua);
+    const isLocalHost = Boolean(
+      global.location && (global.location.hostname === '127.0.0.1' || global.location.hostname === 'localhost')
+    );
+    if (navigator.webdriver || isCyberBrowser || isLocalHost || global.innerWidth < 760) return;
 
     let baseOuterW = global.outerWidth || 0;
     let baseOuterH = global.outerHeight || 0;

@@ -1,101 +1,72 @@
 #!/usr/bin/env bash
 # =============================================================================
-# CyberDeckOS PROFESSIONAL v1.1.0 — 6-Theme & 4K Wallpaper Switcher
-# ALWAYS preserves CyberDeck-HUD Icon Theme & CyberDeck-Cursor across ALL themes!
-# Themes: cryo-cyan | emerald-matrix | ultraviolet | titanium-light | obsidian-gold | cyber-crimson
+# CyberDeckOS PROFESSIONAL v2.0 — 8-Theme, PlasmaStyle & 4K Wallpaper Engine
+# ALWAYS preserves CyberDeck-HUD Icon Theme (custom Kickoff logo!) &
+# CyberDeck-Cursor across ALL theme switches unless manually overridden.
 # =============================================================================
 
 set -euo pipefail
 
-CONKY_CFG="${HOME}/.config/conky/cyberdeck-hud.conkyrc"
+CONKY_JSON="${HOME}/.config/cyberconky/config.json"
 THEME_STATE="${HOME}/.config/cyberdeck-theme.conf"
 WP_DIR="/usr/share/backgrounds/cyberdeckos"
 
 enforce_hud_icons_and_cursor() {
-  # Lock CyberDeck-HUD icons & CyberDeck-Cursor so switching themes NEVER resets them!
   if command -v kwriteconfig6 >/dev/null 2>&1; then
     kwriteconfig6 --file kdeglobals --group Icons --key Theme CyberDeck-HUD || true
     kwriteconfig6 --file kcminputrc --group Mouse --key cursorTheme CyberDeck-Cursor || true
     kwriteconfig6 --file kcminputrc --group Mouse --key cursorSize 32 || true
   fi
-  if command -v plasma-apply-cursortheme >/dev/null 2>&1; then
-    plasma-apply-cursortheme CyberDeck-Cursor || true
-  fi
-  # Ensure kdeglobals Icons section explicitly uses CyberDeck-HUD
-  mkdir -p "${HOME}/.config"
-  if [[ -f "${HOME}/.config/kdeglobals" ]]; then
-    if grep -q '^Theme=' "${HOME}/.config/kdeglobals"; then
-      sed -i 's/^Theme=.*/Theme=CyberDeck-HUD/' "${HOME}/.config/kdeglobals" || true
-    fi
-  fi
+  command -v plasma-apply-desktoptheme >/dev/null 2>&1 && plasma-apply-desktoptheme CyberDeckOS-PlasmaStyle || true
+  command -v plasma-apply-cursortheme >/dev/null 2>&1 && plasma-apply-cursortheme CyberDeck-Cursor || true
 }
 
 apply_theme() {
   local theme="$1"
-  local c1="38ecff"
-  local c2="6aff9c"
-  local kde_scheme="BreezeDark"
-  local kde_lnf="org.kde.breezedark.desktop"
+  local scheme="CyberDeckCryoCyan"
   local wp="${WP_DIR}/cyberdeck-cryo-earth.jpg"
+  local cc_acc="cryo-cyan"
+  local cc_bg="glass"
 
   case "${theme}" in
-    cryo-cyan)
-      c1="38ecff"; c2="6aff9c"; kde_scheme="BreezeDark"; kde_lnf="org.kde.breezedark.desktop"
-      wp="${WP_DIR}/cyberdeck-cryo-earth.jpg"
-      ;;
-    emerald-matrix)
-      c1="2ef2a4"; c2="6aff9c"; kde_scheme="BreezeDark"; kde_lnf="org.kde.breezedark.desktop"
-      wp="${WP_DIR}/cyberdeck-emerald-matrix.jpg"
-      ;;
-    ultraviolet)
-      c1="ff2a6d"; c2="c58aff"; kde_scheme="BreezeDark"; kde_lnf="org.kde.breezedark.desktop"
-      wp="${WP_DIR}/cyberdeck-crimson-ultraviolet.jpg"
-      ;;
-    titanium-light)
-      c1="0077b6"; c2="0a9396"; kde_scheme="BreezeLight"; kde_lnf="org.kde.breeze.desktop"
-      wp="${WP_DIR}/cyberdeck-titanium-light.jpg"
-      ;;
-    obsidian-gold)
-      c1="f5c542"; c2="38ecff"; kde_scheme="BreezeDark"; kde_lnf="org.kde.breezedark.desktop"
-      wp="${WP_DIR}/cyberdeck-obsidian-gold.jpg"
-      ;;
-    cyber-crimson)
-      c1="ff2a5f"; c2="38ecff"; kde_scheme="BreezeDark"; kde_lnf="org.kde.breezedark.desktop"
-      wp="${WP_DIR}/cyberdeck-cyber-crimson.jpg"
-      ;;
+    cryo-cyan)       scheme="CyberDeckCryoCyan";       wp="${WP_DIR}/cyberdeck-cryo-earth.jpg";         cc_acc="cryo-cyan";   cc_bg="glass" ;;
+    emerald-matrix)  scheme="CyberDeckEmeraldMatrix";  wp="${WP_DIR}/cyberdeck-emerald-matrix.jpg";     cc_acc="emerald";     cc_bg="glass" ;;
+    ultraviolet)     scheme="CyberDeckUltraviolet";    wp="${WP_DIR}/cyberdeck-crimson-ultraviolet.jpg";cc_acc="ultraviolet"; cc_bg="glass" ;;
+    obsidian-gold)   scheme="CyberDeckObsidianGold";   wp="${WP_DIR}/cyberdeck-obsidian-gold.jpg";      cc_acc="gold";        cc_bg="glass" ;;
+    cyber-crimson)   scheme="CyberDeckCyberCrimson";   wp="${WP_DIR}/cyberdeck-cyber-crimson.jpg";      cc_acc="crimson";     cc_bg="glass" ;;
+    stealth-carbon)  scheme="CyberDeckStealthCarbon";  wp="${WP_DIR}/cyberdeck-cryo-earth.jpg";         cc_acc="cryo-cyan";   cc_bg="solid" ;;
+    titanium-light)  scheme="CyberDeckTitaniumLight";  wp="${WP_DIR}/cyberdeck-titanium-light.jpg";     cc_acc="titanium";    cc_bg="light" ;;
+    arctic-frost)    scheme="CyberDeckArcticFrost";    wp="${WP_DIR}/cyberdeck-titanium-light.jpg";     cc_acc="titanium";    cc_bg="light" ;;
     *)
-      echo "[ERROR] Unknown theme '${theme}'. Choose: cryo-cyan | emerald-matrix | ultraviolet | titanium-light | obsidian-gold | cyber-crimson" >&2
+      echo "[ERROR] Unknown theme '${theme}'." >&2
       exit 1
       ;;
   esac
 
-  mkdir -p "${HOME}/.config"
-  printf "CYBERDECK_THEME=%s\nACCENT_PRIMARY=#%s\nACCENT_SECONDARY=#%s\nWALLPAPER=%s\nICONS=CyberDeck-HUD\nCURSOR=CyberDeck-Cursor\n" \
-    "${theme}" "${c1}" "${c2}" "${wp}" > "${THEME_STATE}"
+  mkdir -p "${HOME}/.config/cyberconky"
+  printf "CYBERDECK_THEME=%s\nCOLOR_SCHEME=%s\nWALLPAPER=%s\nICONS=CyberDeck-HUD\nCURSOR=CyberDeck-Cursor\n" \
+    "${theme}" "${scheme}" "${wp}" > "${THEME_STATE}"
 
-  if command -v plasma-apply-colorscheme >/dev/null 2>&1; then
-    plasma-apply-colorscheme "${kde_scheme}" || true
-  fi
-  if command -v plasma-apply-lookandfeel >/dev/null 2>&1; then
-    plasma-apply-lookandfeel -a "${kde_lnf}" || true
-  fi
-  # Immediately re-lock CyberDeck-HUD Icons & CyberDeck-Cursor AFTER Look-and-Feel switch!
+  command -v plasma-apply-colorscheme >/dev/null 2>&1 && plasma-apply-colorscheme "${scheme}" || true
   enforce_hud_icons_and_cursor
+  [[ -f "${wp}" ]] && command -v plasma-apply-wallpaperimage >/dev/null 2>&1 && plasma-apply-wallpaperimage "${wp}" || true
 
-  if [[ -f "${wp}" ]] && command -v plasma-apply-wallpaperimage >/dev/null 2>&1; then
-    plasma-apply-wallpaperimage "${wp}" || true
-  fi
-  if [[ -f "${CONKY_CFG}" ]]; then
-    if [[ "${theme}" == "titanium-light" ]]; then
-      sed -i -E "s/own_window_colour = '[0-9a-fA-F]{6}'/own_window_colour = 'e6eef6'/; s/default_color = '[0-9a-fA-F]{6}'/default_color = '0d1b2a'/; s/color0 = '[0-9a-fA-F]{6}'/color0 = '334e68'/; s/color1 = '[0-9a-fA-F]{6}'/color1 = '${c1}'/; s/color2 = '[0-9a-fA-F]{6}'/color2 = '${c2}'/" "${CONKY_CFG}" || true
-    else
-      sed -i -E "s/own_window_colour = '[0-9a-fA-F]{6}'/own_window_colour = '050b16'/; s/default_color = '[0-9a-fA-F]{6}'/default_color = 'd8f3ff'/; s/color0 = '[0-9a-fA-F]{6}'/color0 = '7bb8d4'/; s/color1 = '[0-9a-fA-F]{6}'/color1 = '${c1}'/; s/color2 = '[0-9a-fA-F]{6}'/color2 = '${c2}'/" "${CONKY_CFG}" || true
-    fi
-    pkill -x conky 2>/dev/null || true
-    nohup conky -d -c "${CONKY_CFG}" >/dev/null 2>&1 &
+  # Sync CyberConky accent & background mode live
+  python3 -c "
+import json, pathlib
+p = pathlib.Path('${CONKY_JSON}')
+d = json.loads(p.read_text()) if p.exists() else {}
+d['accent'] = '${cc_acc}'
+d['bg_mode'] = '${cc_bg}'
+p.parent.mkdir(parents=True, exist_ok=True)
+p.write_text(json.dumps(d, indent=2))
+" 2>/dev/null || true
+  if pgrep -f cyberconky.py >/dev/null 2>&1; then
+    pkill -f cyberconky.py || true
+    nohup /usr/local/bin/cyberconky >/dev/null 2>&1 &
   fi
 
-  echo "[OK] Applied CyberDeckOS Theme: ${theme} (Icons: CyberDeck-HUD LOCKED | Cursor: CyberDeck-Cursor LOCKED)"
+  echo "[OK] Applied CyberDeckOS Theme: ${theme} (Scheme: ${scheme} | HUD Icons & Cursor LOCKED)"
 }
 
 if [[ $# -ge 1 ]]; then
@@ -103,23 +74,28 @@ if [[ $# -ge 1 ]]; then
   exit 0
 fi
 
-echo "======================================================================"
-echo "  CYBERDECK OS // 6-THEME & 4K WALLPAPER ENGINE (HUD ICONS LOCKED)"
-echo "======================================================================"
-echo "  1) cryo-cyan       (3D Orbital Earth + Cryo Cyan & Emerald)"
-echo "  2) emerald-matrix  (Radar Matrix Globe + Neon Emerald)"
-echo "  3) ultraviolet     (Neural Polyhedron + Crimson Ultraviolet)"
-echo "  4) titanium-light  (Aerospace Titanium Daylight Lab)"
-echo "  5) obsidian-gold   (Carbon-Hex Stealth + Champagne Gold & Cyan)"
-echo "  6) cyber-crimson   (Planetary Defense Horizon + Neon Crimson)"
-echo "======================================================================"
-read -rp "Select theme [1-6]: " choice
+echo "========================================================================"
+echo "  CYBERDECK OS v2.0 // 8-THEME, PLASMASTYLE & 4K WALLPAPER ENGINE"
+echo "  (CyberDeck-HUD Icons & Animated CyberDeck-Cursor Stay Locked!)"
+echo "========================================================================"
+echo "  1) cryo-cyan        (3D Orbital Earth + Cryo Cyan & Emerald)"
+echo "  2) emerald-matrix   (Radar Matrix Globe + Neon Emerald)"
+echo "  3) ultraviolet      (Neural Polyhedron + Crimson Ultraviolet)"
+echo "  4) obsidian-gold    (Carbon-Hex Stealth + Champagne Gold)"
+echo "  5) cyber-crimson    (Planetary Defense Horizon + Neon Crimson)"
+echo "  6) stealth-carbon   (Ultra-Dark Solid Carbon Tactical)"
+echo "  7) titanium-light   (Aerospace Titanium Daylight Lab)"
+echo "  8) arctic-frost     (Bright Ice Frost Daylight Studio)"
+echo "========================================================================"
+read -rp "Select theme [1-8]: " choice
 case "${choice}" in
   1) apply_theme "cryo-cyan" ;;
   2) apply_theme "emerald-matrix" ;;
   3) apply_theme "ultraviolet" ;;
-  4) apply_theme "titanium-light" ;;
-  5) apply_theme "obsidian-gold" ;;
-  6) apply_theme "cyber-crimson" ;;
+  4) apply_theme "obsidian-gold" ;;
+  5) apply_theme "cyber-crimson" ;;
+  6) apply_theme "stealth-carbon" ;;
+  7) apply_theme "titanium-light" ;;
+  8) apply_theme "arctic-frost" ;;
   *) echo "Cancelled." ;;
 esac

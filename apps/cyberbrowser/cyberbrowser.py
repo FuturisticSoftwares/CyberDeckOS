@@ -24,11 +24,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 APP_NAME = "CyberBrowser"
-APP_VERSION = "2.0.0"
+APP_VERSION = "2.1.0"
+BING_REWARDS_URL = "https://rewards.bing.com/welcome?rh=KUrBj-Lpxm4&ref=rafsrchae"
+WEBRADIO_CWS_URL = "https://chromewebstore.google.com/detail/dbadbhphncfamclldknfcphldadobdba"
 
 REPO_CYBERBROWSER = "https://github.com/FuturisticSoftwares/CyberBrowser"
 REPO_TERMINALDECK_UI = "https://github.com/FuturisticSoftwares/TerminalDeck-WebUI"
 REPO_CYBERWORLD = "https://github.com/FuturisticSoftwares/FuturisticSoftwares.github.io"
+REPO_CCTV = "https://github.com/FuturisticSoftwares/CyberDeck-PUBLIC-CCTV"
 REPO_SPOOFING = "https://github.com/teamwhitehatdev/SpoofingBrowser"
 REPO_WEBRADIO = "https://github.com/PinoyUnknown/WebRadio-Extension"
 REPO_SHOWINFO = "https://github.com/PinoyUnknown/SHOW-INFO"
@@ -193,11 +196,20 @@ def resolve_startpage_url() -> str:
     )
 
 
+def resolve_cctv_url() -> str:
+    return resolve_local_file(
+        Path("/opt/cyberdeck/public-cctv/index.html"),
+        Path(__file__).resolve().parents[2] / "CyberDeck-PUBLIC-CCTV" / "index.html",
+        fallback=REPO_CCTV,
+    )
+
+
 def resolve_world_url() -> str:
+    os_user = os.environ.get("USER") or os.environ.get("USERNAME") or "whitehat"
     for port in (8765, 7777):
         try:
             with socket.create_connection(("127.0.0.1", port), timeout=0.25):
-                return f"http://127.0.0.1:{port}/index.html?open=world"
+                return f"http://127.0.0.1:{port}/index.html?osuser={urllib.parse.quote(os_user)}"
         except OSError:
             pass
     return resolve_local_file(
@@ -520,16 +532,18 @@ def run_browser(initial_urls: list[str]) -> int:
             vl.setSpacing(5)
 
             rail_items = [
-                ("⌂\nHOME", "railBtn", "CyberBrowser Home", lambda: self.navigate_current(resolve_startpage_url())),
-                ("◎\nWORLD", "railBtnOk", "Launch CyberWorld 3D Earth (Updates from FuturisticSoftwares.github.io)", lambda: self.open_tab(resolve_world_url(), "CYBERWORLD 3D")),
-                ("◈\nGHOST", "railBtnGhost", "New RAM-Only Zero-Trace Ghost Tab", lambda: self.open_tab("https://duckduckgo.com", "GHOST TAB", ghost=True)),
+                ("⌂\nHOME", "railBtn", "CyberBrowser Home (Bing Search & Tools)", lambda: self.navigate_current(resolve_startpage_url())),
+                ("◎\nWORLD", "railBtnOk", "Launch CyberWorld 3D (Login admin <user> in TerminalDeck)", lambda: self.open_tab(resolve_world_url(), "CYBERWORLD 3D")),
+                ("◈\nGHOST", "railBtnGhost", "New RAM-Only Zero-Trace Ghost Tab", lambda: self.open_tab("https://www.bing.com", "GHOST TAB", ghost=True)),
+                ("◉\nCCTV", "railBtn", "CyberDeck-PUBLIC-CCTV Live Open Traffic Cameras", lambda: self.open_tab(resolve_cctv_url(), "PUBLIC CCTV")),
                 ("⊕\nSPOOF", "railBtn", "SpoofingBrowser (teamwhitehatdev/SpoofingBrowser)", lambda: self.open_tab("https://spoofingbrowser.vercel.app/", "SPOOFINGBROWSER")),
                 ("✦\nPINOY", "railBtn", "PinoyUnknown Portal (pinoyunknown.github.io)", lambda: self.open_tab("https://pinoyunknown.github.io/", "PINOYUNKNOWN")),
                 ("▣\nV-DISP", "railBtn", "CyberDeckOS Virtual Screen Display", lambda: self.open_tab(resolve_vdisplay_url(), "VIRTUAL DISPLAY")),
-                ("⌨\nKBD", "railBtn", "CyberKeyboard Floating RGB UI", lambda: self.open_tab(resolve_keyboard_url(), "CYBERKEYBOARD")),
-                ("♪\nRADIO", "railBtn", "WebRadio Extension Player (PinoyUnknown/WebRadio-Extension)", self._toggle_radio_dock),
+                ("⌨\nKBD", "railBtn", "Standalone CyberKeyboard Floating RGB Utility", lambda: self.open_tab(resolve_keyboard_url(), "CYBERKEYBOARD")),
+                ("♪\nRADIO", "railBtn", "WebRadio Global FM & Tuner (Chrome Store dbadbhphncfamclldknfcphldadobdba)", self._toggle_radio_dock),
                 ("ⓘ\nINFO", "railBtn", "SHOW-INFO Passive DNS/TLS/Header Inspector", self._toggle_info_dock),
                 ("★\nAI", "railBtnOk", "Local Agentic AI Sidekick (Ollama 127.0.0.1)", self._toggle_ai_dock),
+                ("◆\nREWARD", "railBtnOk", "Join Microsoft Bing Rewards (Official Partner Referral Invite)", lambda: self.open_tab(BING_REWARDS_URL, "BING REWARDS")),
             ]
             for label, obj, tip, cb in rail_items:
                 b = QPushButton(label)
@@ -748,7 +762,7 @@ def run_browser(initial_urls: list[str]) -> int:
             if not raw:
                 return
             if " " in raw or ("." not in raw and not raw.startswith(("http://", "https://", "file://", "localhost"))):
-                target = "https://duckduckgo.com/?q=" + urllib.parse.quote_plus(raw)
+                target = "https://www.bing.com/search?q=" + urllib.parse.quote_plus(raw)
             elif "://" not in raw:
                 target = ("http://" if raw.startswith(("127.0.0.1", "localhost")) else "https://") + raw
             else:

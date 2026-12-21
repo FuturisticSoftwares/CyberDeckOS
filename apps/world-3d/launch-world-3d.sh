@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 # =============================================================================
-# CyberDeckOS PROFESSIONAL v1.0.0 — WORLD 3D Earth & Cyber-Orbital OSINT Launcher
-# Starts the local loopback WORLD 3D + TerminalDeck engine (127.0.0.1:8765)
-# and launches directly inside CyberBrowser v1.0.0!
+# CyberDeckOS PROFESSIONAL v2.0 — CyberWorld 3D & TerminalDeck Launcher
+# Starts the local loopback engine (127.0.0.1:8765) and launches CyberBrowser
+# to the TerminalDeck -> CyberWorld gate (login admin <your-os-user>).
 # =============================================================================
 set -euo pipefail
 
 WORLD_DIR="/opt/cyberdeck/world-3d"
 PORT="${CYBERDECK_WORLD_PORT:-8765}"
-URL="http://127.0.0.1:${PORT}/index.html?open=world"
+OS_USER="$(whoami 2>/dev/null || echo whitehat)"
+URL="http://127.0.0.1:${PORT}/index.html?osuser=${OS_USER}"
 
-# Ensure local Node.js WORLD 3D telemetry server is running on loopback only
 if ! python3 -c "import socket; s=socket.create_connection(('127.0.0.1', ${PORT}), 0.3); s.close()" 2>/dev/null; then
   if [[ -f "${WORLD_DIR}/backend/server.mjs" ]] && command -v node >/dev/null 2>&1; then
     nohup node "${WORLD_DIR}/backend/server.mjs" "${PORT}" >/tmp/cyberdeck-world3d.log 2>&1 &

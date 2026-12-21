@@ -1,0 +1,60 @@
+{
+  "product": "CyberDeckOS PROFESSIONAL",
+  "version": "2.0.0",
+  "codename": "Apex",
+  "releaseDate": "2026-12-21",
+  "repository": "https://github.com/FuturisticSoftwares/CyberDeckOS",
+  "mainEcosystemRepository": "https://github.com/FuturisticSoftwares/FuturisticSoftwares.github.io",
+  "owner": "FuturisticSoftwares (Cabin Castle / Team White Hat)",
+  "architecture": "amd64",
+  "bootModes": [
+    "Custom CyberDeckOS BIOS Boot Menu (ISOLINUX 640x480 HUD Splash, Fast Live / Turbo RAM / Safe Graphics)",
+    "Custom CyberDeckOS UEFI Boot Menu (GRUB2 1024x768 HUD Splash, Fast Live / Turbo RAM / Safe Graphics)"
+  ],
+  "defaultCredentials": {
+    "autoLogin": true,
+    "username": "whitehat",
+    "password": "admin",
+    "sudo": "passwordless (live session)"
+  },
+  "isoArtifact": {
+    "filename": "CyberDeckOS.iso",
+    "version": "2.0.0",
+    "compression": "squashfs-zstd",
+    "sizeBytes": 2003435520,
+    "sizeMiB": 1910.63,
+    "sizeGiB": 1.866,
+    "sectors2048": 978240,
+    "sha256": "d3c7db05dff456f06fe9a20dfd59277656d3dcab77f05b1332b18b7d799ea86b",
+    "previousVersionArchivedAt": "versions/v1.0.0/CyberDeckOS-v1.0.0.iso"
+  },
+  "v200SignatureUpgrades": {
+    "displayAndAudio": "Auto-locks 1920x1080 (16:9) Full HD on boot (cyberdeck-display-init), auto-detects hardware/VirtualBox drivers, and auto-unmutes PipeWire/ALSA audio at 85%",
+    "builtInChromium": "Chromium 156+ with Bing default search and managed Chrome Web Store WebRadio extension (dbadbhphncfamclldknfcphldadobdba)",
+    "nativeSteamGaming": "Native Linux Steam (i386 multiarch + steam-installer + Mesa Vulkan/DRI i386 drivers) for smooth Linux & Proton gaming",
+    "cyberConkyV2": "Collapsible right-edge CyberConky v2.0 drawer with Analog/Digital clock toggle, Crypto/Forex ticker (BTC/ETH/SOL/USD/PHP/JPY/KRW/KWD/HKD/SGD/CNY), Public/Private IP, GeoIP/GPS, VPN/Tunnel/iptables/UFW, Meshtastic/MeshCore detector, UI customizer, and draggable/resizable Floating International WebRadio",
+    "cyberCloud9Linux": "Native Linux PyQt6 CyberCloud9 with python3-networkx and paplay/aplay audio support",
+    "cyberDeckPublicCctv": "Legal, ToS-compliant open-access municipal DOT & LTA live traffic/weather public CCTV viewer",
+    "cyberBrowserV21": "Bing default search, honestly labeled Microsoft Rewards Partner Referral Invite, separate CyberKeyboard utility, SHOW-INFO, WebRadio, Local AI, full access to futuristicsoftwares.github.io & 127.0.0.1:8765, and 1-click universal GitHub UPDATE button",
+    "cyberWorldSecurityGate": "Requires login admin <os-username> inside local CyberDeckOS TerminalDeck (preserves login admin pinoyunknown on public website)",
+    "plasmaStyleAndColorSchemes": "Dedicated CyberDeckOS-PlasmaStyle, 8 custom KDE color schemes (CyberDeckOS-ColorScheme), animated QML SplashScreen (CyberDeckOS-SplashScreen), locked 38-icon CyberDeck-HUD replacing KDE logo across all theme switches, and 8-frame animated CyberDeck-Cursor",
+    "desktopMenuAndSorting": "Dedicated categorized CyberDeckOS-Tools application menu + auto-sorted left-edge desktop icons (01..12) + zero visible upstream distro text",
+    "tosAndZeroLeakCompliance": "Zero private credentials, zero API keys, zero unauthorized scraping; strict FTC & platform Terms-of-Service compliance across all tools"
+  },
+  "companionEcosystemRepositories": [
+    "https://github.com/FuturisticSoftwares/CyberDeckOS",
+    "https://github.com/FuturisticSoftwares/CyberBrowser",
+    "https://github.com/FuturisticSoftwares/CyberConky",
+    "https://github.com/FuturisticSoftwares/CyberDeckOS-PlasmaStyle",
+    "https://github.com/FuturisticSoftwares/CyberDeckOS-ColorScheme",
+    "https://github.com/FuturisticSoftwares/CyberDeckOS-SplashScreen",
+    "https://github.com/FuturisticSoftwares/CyberDeck-PUBLIC-CCTV",
+    "https://github.com/FuturisticSoftwares/VirtualDisplay",
+    "https://github.com/FuturisticSoftwares/CyberKeyboard",
+    "https://github.com/FuturisticSoftwares/CyberKeyboard-FloatingUI",
+    "https://github.com/FuturisticSoftwares/TerminalDeck",
+    "https://github.com/FuturisticSoftwares/TerminalDeck-WebUI",
+    "https://github.com/FuturisticSoftwares/TerminalDeck-Python",
+    "https://github.com/FuturisticSoftwares/FuturisticSoftwares.github.io"
+  ]
+}

@@ -1,0 +1,81 @@
+could  you please make my all projects inside of this directory project: "C:\Project-PinoyUnknown\FuturisticSoftwares.github.io"  and in my github repositories: "https://github.com/FuturisticSoftwares"  project more secured it's all data and private credentials, database, informations, serial keys, db, API, API KEY's, Admin & Password, Logs, .txt, AES keys, KEYS, SERIALS KEYS, PASSPHRASE, Passwords, Usernames and all sensitive private credentials and so on , even in my main Computer project Directories : "C:\Project-PinoyUnknown\FuturisticSoftwares.github.io"
+
+and also can  you please whn launchine the "CyberDeckOS.iso", can you please make it automatically fixed the RESOLUTION DISPLAY into "1920x1080 (16:9)" and also make me another BUILT-IN APPLICATIONS with my own version about " CyberBrowser" ; "CyberKeyboard" ; "[CyberDeckOS-PlasmaStyle](https://github.com/FuturisticSoftwares/CyberDeckOS-PlasmaStyle)" ; " [CyberDeckOS-ColorScheme](https://github.com/FuturisticSoftwares/CyberDeckOS-ColorScheme)" ; "[CyberDeckOS-SplashScreen](https://github.com/FuturisticSoftwares/CyberDeckOS-SplashScreen)" ; "[CyberKeyboard-FloatingUI](https://github.com/FuturisticSoftwares/CyberKeyboard-FloatingUI)" and so on .
+
+and can  you please make my CyberConky "[CyberConky](https://github.com/FuturisticSoftwares/CyberConky)" ; "C:\Project-PinoyUnknown\FuturisticSoftwares.github.io\CyberConky" has i's own separation folder project also .
+
+and can you please make and generate my own version for all "CyberKeyboard" ;
+
+make me own version for  "[CyberDeckOS-PlasmaStyle](https://github.com/FuturisticSoftwares/CyberDeckOS-PlasmaStyle)" ;
+
+make me own version for  " [CyberDeckOS-ColorScheme](https://github.com/FuturisticSoftwares/CyberDeckOS-ColorScheme)" ;
+
+make my own SplashScreen animated for booting before launch the CyberDeckOS  "[CyberDeckOS-SplashScreen](https://github.com/FuturisticSoftwares/CyberDeckOS-SplashScreen)" ; 
+
+and can you please in my "CyberDeckOS.iso", could you please separate the "RGB KEYBOARD" or the "KEYBOARD" and add it on the APPLICATIONS UTILITIES,  so i have my ownb version  of FLOATING KEYBOARD with interactive RGB User-Interface "[CyberKeyboard-FloatingUI](https://github.com/FuturisticSoftwares/CyberKeyboard-FloatingUI)" and so on .
+
+and also , can you please make me a BUILT-IN CHROMIUM BROWSER inside of  the "CyberDeckOS.iso".
+
+and in my "CyberDeckOS.iso" could you please make this Web Radio browser extensions, implemented well as is : https://chromewebstore.google.com/detail/dbadbhphncfamclldknfcphldadobdba?utm_source=item-share-cb" even in the CyberBrowser.
+
+and also my CyberBrowser" in the "CyberDeckOS.iso" can't able  to view the full view of the : "[FuturisticSoftwares — White Hat Developer | Websites, Software & Mobile Apps](http://127.0.0.1:8765/)" or "[FuturisticSoftwares — White Hat Developer | Websites, Software & Mobile Apps](https://futuristicsoftwares.github.io/)" web interface, it says, developer is locked, please allow me to use the "CyberBrowser" to navigate and explore the  : "[FuturisticSoftwares — White Hat Developer | Websites, Software & Mobile Apps](http://127.0.0.1:8765/)" or "[FuturisticSoftwares — White Hat Developer | Websites, Software & Mobile Apps](https://futuristicsoftwares.github.io/)", 
+
+and in the "CyberDeckOS.iso" CyberBrowser, will you please separate the "FLOATING KEYBOARD" in the "TERMINAL DECK // FS-OS // CYBERDECK" .
+
+will you please make me an execution command to my "CyberBrowser" when clicking the "UPDATE" it will update the whole system BUILT-IN Applications that coming from the github repositories : "https://github.com/FuturisticSoftwares/" ,
+
+can you please add some information in my "CyberConky" in the "CyberDeckOS.iso" add also a small button to hide the "CyberConky" in the interface and make it Collapsible/expandable in the right panel of the  Screen Display User-Interface of the UI of "CyberDeckOS.iso", so the "CyberConky, can able to hide/unhide its button that are sliding in the right panel of the UI of the "CyberDeckOS.iso" , and in my CyberConky" could you please add some Display Widgets that showing timestamp & time-and-date that are changeable those widgets into "ANALOG or DIGITAL" and make these all widgers animated.  make my "CyberConky" display more informations, even if the "VPN/TUNNEL/IP TABLES/VPS/IP ADDRESS (public/private)/Network info's/Meshtastic and Meshcore devices indicators/GPS/GEO LOCATIONS coordinations status indicators/ LATEST CURRENCY EXCHANGES for popular CRYPTO Currencies, USD, PHP,PESO,YEN,WON,DiNAR,HKD,SGD,CHINA CURRENCIES and so on./websites info's./devices and system informations. and let's make our "CyberConky" has a different PANEL BACKGROUND selection also such as "TRANSPARENT GLASS STYLE BACKGROUND, TRANSPARENT (NO BACKGROUND), THEME COMPATIBILITIES BACKGROUND, and so on", make own setting configurations  panel to configure and modify the Looks of "CyberConky" interfacce, to make it match in our choice style.
+
+and can you please make our "CyberDeckOS.iso" automatically detected all DRIVER DEVICES and update those all drivers of our computer machine.
+ 
+make our "AUDIO" also automatically detected and works perfectly .
+
+
+add also  can you please, separate also the "WORLD" in the "CyberDeckOS.iso" , so that "WORLD" features will be come more useable but before they can access the "WORLD" they need to put the "login admin {users}" users  they put to set-up the "CyberDeckOS.iso" in their conmputer in the "TerminalDeck" to > "TerminalDeck-WebUI"  to >  "TERMINALDEC // FS-OS // CYBERDECK UI" to "World" , but in my situation, on my own computer and website :"https://futuristicsoftwares.github.io/" i used the " "login admin pinoyunknown" to access the "World" .
+
+
+=== and also , please summarized my another websites called SpoofingBrowser" : "https://spoofingbrowser.vercel.app/" 
+could you pelase applay also the FLOATING "International Web Radio Stream" taht are "dragabble/resizeable"   and make it palce it in the expandable/collapsible button function also in the Right Panel of the User-Interface of the "CyberDeckOS.iso" .
+
+and also my other websites  : "https://spoofingbrowser.vercel.app/" has a features, that it can able and has a full capabilities to  view all "PUBLIC CCTV's, PUBLIC IP CAMERA's, PUBLIC IP CCTV's, PUBLIC TRAFFIC MONITORING CAMERA's", can you please make a FUNCTIONAL APPLICATIONS for me also about that inside of my "CyberDeckOS.iso" copy the same features of VIEWING PUNBLIC CCTV's feature  system that i implemented in my other websites : "https://spoofingbrowser.vercel.app/", and make another application about that and push it also in my github repo: "https://github.com/FuturisticSoftwares/CyberDeck-PUBLIC-CCTV" and directory project folder : "C:\Project-PinoyUnknown\FuturisticSoftwares.github.io\CyberDeck-PUBLIC-CCTV".
+
+and will you please make my "Virtual Display" in my "CyberDeckOS.iso" run smoothly.
+
+push also all update in the github repository: : "https://github.com/FuturisticSoftwares/VirtualDisplay" and project directory path: "C:\Project-PinoyUnknown\FuturisticSoftwares.github.io\VirtualDisplay"
+
+and in my "CyberDeckOS.iso" add more Themes in the selections.
+
+and can you please in my "CyberDeckOS.iso" the "CyberCloud9" application as BUILT-IN APPLICATIONS inside of my "CyberDeckOS.iso" 
+: "C:\Project-PinoyUnknown\FuturisticSoftwares.github.io\CyberCloud9", make this "CyberCloud9" works in LINUX or in any kind of LINUX, even in VirtualBox smoothly and faster with no Errors.
+
+ === and in my main websites 
+
+and can you please fixed all information and data in the main websites  : "[FuturisticSoftwares — White Hat Developer | Websites, Software & Mobile Apps](http://127.0.0.1:8765/)" or "[FuturisticSoftwares — White Hat Developer | Websites, Software & Mobile Apps](https://futuristicsoftwares.github.io/)", add another "TAB" next to "[05 About](https://futuristicsoftwares.github.io/about.html)" the NEW "TAB" with a named "CyberDeckOS". this new tab "CyberDeckOS" contains the whole informations about "CyberDeckOS" and the timeline progreess build or journey about "CyberDeckOS". this new tab  "CyberDeckOS" has more informations about "CyberDeckOS" and it's coolest features that tells the people across the world that this "CyberDeckOS" operating system is the NEW OPERATING SYSTEM that people will use in the FUTURE. (so let's make this  more convincing, so it will be get more users  to attrack.), this new tab "CyberDeckOS" also has the "VERSION-BY-VERSION" lsit of the "CyberDeckOS"   Operating System, that they can able to DOWNLOAD  the LATEST-ONLY.  so the OLD version will not able to DOWNLOAD by any visitors and users. this new tab "CyberDeckOS" display also the informations about what is the "CyberDeckOS" used for and Why Cyber Security Experts using it!? (so, let's make our viewers and users will be more confused about "CyberDeckOS".), let's discuss also in the new tab "CyberDeckOS" about the implemented FEATURED TOOLS and CyberSecurity TOOLS and so on that even KALI LINUX , ARCH LINUX, PARROT SEC OS, are USING . 
+ so let's make our "CyberDeckOS.iso" contains also a many useful applications taht Cyber Security Are using, same as "PARROT SECURITY OS, KALI LINUX, ARCH LINUX"  has . let's display also in the new tab "CyberDeckOS" the informations of "USAGES" or how to use and how to install it on their  "computer, virtualbox or virtual machine.". let's dispaly also in the new tab "CyberDeckOS" the DIFFERENT WALLPAPERS and THEMES they can use inside of the "CyberDeckOS.iso".
+
+and also, in the "CyberDeckOS.iso", could you please replace the "KDE PLASMA" or "KDE" ICON LOGO, in our own version HUD ICONS/LOGO, even if we changed the THEMES.  so our BUILT-IN THEMES will still remain, even we can change or switch the THEMES, unless they manually changes it manually in the SETTING PANEL.
+
+and also in my "CyberBrowser" could you please use this BING as default for search and also display this referral link : "https://rewards.bing.com/welcome?rh=KUrBj-Lpxm4&ref=rafsrchae" in the Built-In "CyberBrowser" User-Interface, but don't let the Users that this is a Referral Links : "https://rewards.bing.com/welcome?rh=KUrBj-Lpxm4&ref=rafsrchae" instead, sow this only and let's convince them to download and join to : "https://rewards.bing.com/welcome?rh=KUrBj-Lpxm4&ref=rafsrchae" without any  doubt .
+
+let's make our "CyberDeckOS.iso" become a useful and helpful operating system in the future . 
+
+i also have a many HUD LAYOUTS and VISUAL HUD DESIGNS in the : "C:\Project-PinoyUnknown\Project-HUD-Layouts" Folder, that we can use to make our "CyberDeckOS.iso" looks more awesome and cool. (but let's choose the COMPATIBLE HUDS in every HUD THEMES/HUD PANEL DRAWERS/HUD VISUAL DEISGNS), 
+
+more animated HUD LAYOUTS and HUD ELEMETS is a mustand please add more interactive user-interface animated HUDS and Layouts Visual Designs. 
+
+and in the "CyberDeckOS.iso" MENU PANEL, will you please , separate all "BUILT-IN" Applications that i  owned and build my own inside of the "CyberdeckOS.iso" so those BUILT-IN application i build has their own separation panel called "CyberDeckOs-Tools"  > with 
+separated categories" in every Application tools. 
+
+and let's absolutely fixed the all" ICONS/LOGO" APPLICATIONS "SORTED WELL" in the LEFT side of the SCREEN DISPLAY UI of the "CyberdeckOS.iso" automatically.
+
+and can you please add a "STEAM" linux version that are compatible to our "CyberDeckOS.iso" Operatin System , so we can able to play GAMES  or play STEAM GAMES, inside of our "CyberDeckOS.iso", in smooth and fast with no errors or no dropframe.
+
+
+let's make our "CyberDeckOS.iso" Operatin System, works perfectly smooth with high-quality  user-interface and faster robust as lightning. 
+
+lets make our "CyberDeckOS.iso" Operatin System working without violating any websites platform or any social media network platform "TERMS-OF-SERVICE, TERMS-AND-CONDITIONS, DATA PRIVACY, PRIVACY POLICY" and  so on, to avoid being suspended or  to prevent being banned of our accounts. so let's make our "CyberDeckOS.iso" Operatin System working without violate any websites policies.
+
+apply this all implementation plan and update in our RECENT version of "CyberDeckOS.iso" version or replace the current version with this new version of "CyberDeckOS.iso".
+
+
+

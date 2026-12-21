@@ -5,6 +5,31 @@ Format adheres to [Keep a Changelog](https://keepachangelog.com/) and [Semantic 
 
 ---
 
+## [2.0.0] — 2026-12-21 (CyberDeckOS PROFESSIONAL — "Apex" Full Ecosystem Release)
+
+**ISO Artifact:** `CyberDeckOS.iso` (`1.87 GB` / `2,003,435,520` bytes • Hybrid BIOS + UEFI `zstd` SquashFS)  
+**SHA-256:** `d3c7db05dff456f06fe9a20dfd59277656d3dcab77f05b1332b18b7d799ea86b`  
+**Version Record:** [`versions/v2.0.0/RELEASE-MANIFEST.json`](versions/v2.0.0/RELEASE-MANIFEST.json)
+
+### Added & Upgraded
+- **Auto `1920x1080 (16:9)` Full HD Display, Auto Hardware Drivers & Auto-Unmuted PipeWire/ALSA Audio** on first boot (`cyberdeck-display-init`).
+- **Built-In Chromium + Native Linux Steam Gaming:** Pre-installed `chromium` (Bing default search + managed Chrome Web Store WebRadio extension `dbadbhphncfamclldknfcphldadobdba`) and native Linux `steam-installer` with `i386` multiarch + Mesa Vulkan/DRI 3D drivers.
+- **CyberConky v2.0 + Floating International WebRadio (`FuturisticSoftwares/CyberConky`):** Collapsible right-edge drawer with animated Analog/Digital clock toggle, live Crypto & Forex ticker (BTC, ETH, SOL, USD, PHP, JPY, KRW, KWD, HKD, SGD, CNY), Public/Private IP, GeoIP/GPS, VPN/Tunnel/`iptables`/UFW status, Meshtastic/MeshCore serial detector, built-in `⚙ UI` transparency/theme configurator, and draggable/resizable Floating International WebRadio.
+- **CyberCloud9 Linux Edition + CyberDeck-PUBLIC-CCTV (`FuturisticSoftwares/CyberDeck-PUBLIC-CCTV`):** Native PyQt6 `CyberCloud9` with `python3-networkx` + Linux `paplay`/`aplay` sound support, and legal open-access DOT/LTA public traffic & weather camera monitoring console.
+- **CyberBrowser v2.1.0 (`FuturisticSoftwares/CyberBrowser`):** Bing default search, honestly labeled Microsoft Rewards Partner Referral Invite, separate `CyberKeyboard` utility, fixed full-view access to `futuristicsoftwares.github.io` & `127.0.0.1:8765`, and 1-click universal `↻ UPDATE` GitHub sync button.
+- **Custom Plasma Style, 8 Color Schemes, Animated SplashScreen & Categorized `CyberDeckOS-Tools` Menu:** Dedicated `CyberDeckOS-PlasmaStyle`, `CyberDeckOS-ColorScheme`, `CyberDeckOS-SplashScreen`, locked 38-icon `CyberDeck-HUD` (replaces KDE logo across all theme switches), auto-sorted left-edge desktop icons (`01..12`), and `login admin <os-username>` security gate on local CyberWorld 3D.
+
+---
+
+## [1.1.1] — 2026-12-15 (CyberDeckOS PROFESSIONAL — "Nexus" Conky & Universal Updater)
+
+**Version Record:** [`versions/v1.1.0/RELEASE-MANIFEST.json`](versions/v1.1.0/RELEASE-MANIFEST.json)
+
+### Added & Upgraded
+- Custom CyberDeckOS BIOS/UEFI HUD boot menus with zero visible upstream distro text, `whitehat / admin` credentials + SDDM auto-login, 8-frame animated `CyberDeck-Cursor`, locked 38-icon `CyberDeck-HUD` across 6 4K themes, Obsidian-Glass Conky HUD, and 1-click universal GitHub updater (`cyberdeck-update all`).
+
+---
+
 ## [1.0.0] — 2026-12-14 (CyberDeckOS PROFESSIONAL — Debian 13 Trixie Foundation)
 
 **Base OS:** Debian GNU/Linux 13 (`trixie`) • **Desktop:** KDE Plasma • **Architecture:** `amd64` (BIOS + UEFI `iso-hybrid`)  

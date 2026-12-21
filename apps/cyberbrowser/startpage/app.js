@@ -8,6 +8,7 @@
   const queryEl = document.getElementById('cb-query');
 
   const ENGINES = {
+    bing: (q) => `https://www.bing.com/search?q=${encodeURIComponent(q)}`,
     ddg: (q) => `https://duckduckgo.com/?q=${encodeURIComponent(q)}`,
     google: (q) => `https://www.google.com/search?q=${encodeURIComponent(q)}`,
     github: (q) => `https://github.com/search?q=${encodeURIComponent(q)}`,
@@ -34,7 +35,7 @@
         window.open(raw, '_blank', 'noopener,noreferrer');
         return;
       }
-      const fn = ENGINES[engineEl.value] || ENGINES.ddg;
+      const fn = ENGINES[engineEl.value] || ENGINES.bing;
       window.open(fn(raw), '_blank', 'noopener,noreferrer');
     });
   }

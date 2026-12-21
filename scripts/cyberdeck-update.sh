@@ -163,6 +163,11 @@ update_apps() {
   sync_repo "VirtualDisplay" "https://github.com/FuturisticSoftwares/VirtualDisplay.git"
   sync_repo "CyberKeyboard" "https://github.com/FuturisticSoftwares/CyberKeyboard.git"
   sync_repo "CyberKeyboard-FloatingUI" "https://github.com/FuturisticSoftwares/CyberKeyboard-FloatingUI.git"
+  sync_repo "CyberConky" "https://github.com/FuturisticSoftwares/CyberConky.git"
+  sync_repo "CyberDeckOS-PlasmaStyle" "https://github.com/FuturisticSoftwares/CyberDeckOS-PlasmaStyle.git"
+  sync_repo "CyberDeckOS-ColorScheme" "https://github.com/FuturisticSoftwares/CyberDeckOS-ColorScheme.git"
+  sync_repo "CyberDeckOS-SplashScreen" "https://github.com/FuturisticSoftwares/CyberDeckOS-SplashScreen.git"
+  sync_repo "CyberDeck-PUBLIC-CCTV" "https://github.com/FuturisticSoftwares/CyberDeck-PUBLIC-CCTV.git"
   sync_repo "SpoofingBrowser" "https://github.com/teamwhitehatdev/SpoofingBrowser.git"
   sync_repo "WebRadio-Extension" "https://github.com/PinoyUnknown/WebRadio-Extension.git"
   sync_repo "SHOW-INFO" "https://github.com/PinoyUnknown/SHOW-INFO.git"
@@ -171,11 +176,24 @@ update_apps() {
   [[ -d "${SYNC_DIR}/TerminalDeck-Python" ]] && sudo mkdir -p /opt/cyberdeck/terminaldeck-python && sudo cp -rf "${SYNC_DIR}/TerminalDeck-Python/." /opt/cyberdeck/terminaldeck-python/
   [[ -f "${SYNC_DIR}/VirtualDisplay/index.html" ]] && sudo mkdir -p /opt/cyberdeck/virtual-display && sudo cp -rf "${SYNC_DIR}/VirtualDisplay/." /opt/cyberdeck/virtual-display/
   [[ -f "${SYNC_DIR}/CyberKeyboard-FloatingUI/index.html" ]] && sudo mkdir -p /opt/cyberdeck/cyberkeyboard && sudo cp -rf "${SYNC_DIR}/CyberKeyboard-FloatingUI/." /opt/cyberdeck/cyberkeyboard/
+  if [[ -f "${SYNC_DIR}/CyberConky/cyberconky.py" ]]; then
+    sudo mkdir -p /opt/cyberdeck/cyberconky
+    sudo cp -rf "${SYNC_DIR}/CyberConky/." /opt/cyberdeck/cyberconky/
+    sudo chmod +x /opt/cyberdeck/cyberconky/cyberconky.py
+    if [[ -n "${DISPLAY:-}" ]]; then
+      pkill -f cyberconky.py 2>/dev/null || true
+      nohup /usr/local/bin/cyberconky >/dev/null 2>&1 &
+    fi
+  fi
+  [[ -d "${SYNC_DIR}/CyberDeckOS-PlasmaStyle/widgets" ]] && sudo mkdir -p /usr/share/plasma/desktoptheme/CyberDeckOS-PlasmaStyle && sudo cp -rf "${SYNC_DIR}/CyberDeckOS-PlasmaStyle/." /usr/share/plasma/desktoptheme/CyberDeckOS-PlasmaStyle/
+  [[ -d "${SYNC_DIR}/CyberDeckOS-ColorScheme/schemes" ]] && sudo mkdir -p /usr/share/color-schemes && sudo cp -f "${SYNC_DIR}/CyberDeckOS-ColorScheme/schemes/"*.colors /usr/share/color-schemes/
+  [[ -d "${SYNC_DIR}/CyberDeckOS-SplashScreen/contents" ]] && sudo mkdir -p /usr/share/plasma/look-and-feel/org.futuristicsoftwares.cyberdeckos.splash && sudo cp -rf "${SYNC_DIR}/CyberDeckOS-SplashScreen/." /usr/share/plasma/look-and-feel/org.futuristicsoftwares.cyberdeckos.splash/
+  [[ -f "${SYNC_DIR}/CyberDeck-PUBLIC-CCTV/cyberdeck_cctv.py" ]] && sudo mkdir -p /opt/cyberdeck/public-cctv && sudo cp -rf "${SYNC_DIR}/CyberDeck-PUBLIC-CCTV/." /opt/cyberdeck/public-cctv/
   sudo mkdir -p /opt/cyberdeck/extensions/spoofingbrowser /opt/cyberdeck/extensions/webradio /opt/cyberdeck/extensions/show-info
   [[ -d "${SYNC_DIR}/SpoofingBrowser" ]] && sudo cp -rf "${SYNC_DIR}/SpoofingBrowser/." /opt/cyberdeck/extensions/spoofingbrowser/
   [[ -d "${SYNC_DIR}/WebRadio-Extension" ]] && sudo cp -rf "${SYNC_DIR}/WebRadio-Extension/." /opt/cyberdeck/extensions/webradio/
   [[ -d "${SYNC_DIR}/SHOW-INFO" ]] && sudo cp -rf "${SYNC_DIR}/SHOW-INFO/." /opt/cyberdeck/extensions/show-info/
-  echo "[APPLIED] All CyberDeckOS ecosystem tools, VirtualDisplay, CyberKeyboard & extensions synced!"
+  echo "[APPLIED] All 14 CyberDeckOS repos, CyberConky, PlasmaStyle, ColorSchemes, SplashScreen, Public-CCTV & extensions synced!"
 }
 
 update_system_packages() {

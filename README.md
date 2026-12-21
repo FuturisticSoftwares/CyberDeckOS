@@ -50,3 +50,19 @@ Preserving `debian-kde-prototype/` intact, v1.0.0 introduces the full modular De
 - **`versions/` & `CHANGELOG.md`** — Version-by-version release archive, SHA-256 ledger, and [`SECURITY.md`](SECURITY.md).
 - **`docs/`** — Step-by-step guides: [`BUILDLAB-DEBIAN13.md`](docs/BUILDLAB-DEBIAN13.md), [`INSTALL-VIRTUALBOX.md`](docs/INSTALL-VIRTUALBOX.md), and [`RASPBERRY-PI-IOT-ROADMAP.md`](docs/RASPBERRY-PI-IOT-ROADMAP.md).
 
+---
+
+## CyberDeckOS PROFESSIONAL v2.0.0 ("Apex") Ecosystem
+
+- **Verified ISO Artifact:** `CyberDeckOS.iso` (`1.87 GB` / `2,003,435,520` bytes • Hybrid BIOS + UEFI • SHA-256: `d3c7db05dff456f06fe9a20dfd59277656d3dcab77f05b1332b18b7d799ea86b`)
+- **Built-In Suites & Separated Repositories:**
+  - `CyberBrowser v2.1.0`: <https://github.com/FuturisticSoftwares/CyberBrowser>
+  - `CyberConky v2.0` (+ Floating International WebRadio): <https://github.com/FuturisticSoftwares/CyberConky>
+  - `CyberDeckOS-PlasmaStyle`: <https://github.com/FuturisticSoftwares/CyberDeckOS-PlasmaStyle>
+  - `CyberDeckOS-ColorScheme` (8 KDE Schemes): <https://github.com/FuturisticSoftwares/CyberDeckOS-ColorScheme>
+  - `CyberDeckOS-SplashScreen` (Animated QML): <https://github.com/FuturisticSoftwares/CyberDeckOS-SplashScreen>
+  - `CyberDeck-PUBLIC-CCTV` (Open Legal DOT/LTA Feeds): <https://github.com/FuturisticSoftwares/CyberDeck-PUBLIC-CCTV>
+  - `VirtualDisplay`: <https://github.com/FuturisticSoftwares/VirtualDisplay>
+  - `CyberKeyboard` & `CyberKeyboard-FloatingUI`: <https://github.com/FuturisticSoftwares/CyberKeyboard> / <https://github.com/FuturisticSoftwares/CyberKeyboard-FloatingUI>
+  - Built-in **Chromium** (with managed WebRadio extension), native Linux **Steam** (`i386` + Mesa Vulkan), **CyberCloud9**, **CyberWorld 3D** (`login admin <user>` gate), auto `1920x1080` Full HD display, auto-detected drivers & PipeWire audio, and categorized **`CyberDeckOS-Tools`** menu.
+

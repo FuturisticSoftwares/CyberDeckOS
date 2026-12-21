@@ -19,13 +19,15 @@
   },
   "isoArtifact": {
     "filename": "CyberDeckOS.iso",
-    "version": "1.1.0",
+    "version": "1.1.1",
     "compression": "squashfs-zstd",
     "sizeBytes": 1634533376,
     "sizeGiB": 1.522,
     "sectors2048": 798112,
-    "sha256": "46639329c93a2b8b0fb62d1833dbe4e3206d213494983c341322a117cde7bcc2",
-    "previousVersionArchivedAt": "versions/v1.0.0/CyberDeckOS-v1.0.0.iso"
+    "sha256": "cf25b951cd9e7ec1b12b4333689d6635c9c8532c476569a0913d9580d60f0950",
+    "previousVersionArchivedAt": "versions/v1.0.0/CyberDeckOS-v1.0.0.iso",
+    "conkyHud": "Obsidian-Glass Tactical Conky HUD (ARGB glass, CPU sparkline, RAM/ZRAM/Storage meters, Top 3 Processes, auto NIC/IP/VPN/UFW, light/dark theme sync)",
+    "universalUpdater": "1-Click GitHub + Built-In Tools Updater (Update CyberDeck icon + CyberBrowser UPDATE button -> syncs CyberDeckOS core, Conky, themes, icons, cursor, CyberBrowser, CyberWorld 3D, VirtualDisplay, CyberKeyboard, TerminalDeck suite, SpoofingBrowser, WebRadio, SHOW-INFO + apt packages)"
   },
   "signatureUpgrades": {
     "zeroUpstreamBranding": "All visible boot menus, os-release, KDE Info Center, SDDM, terminal banner & Calamares rebranded to CyberDeckOS PROFESSIONAL",
