@@ -58,6 +58,14 @@ credentials*.json
 New Text Document*.txt
 *prompr*
 
+# Private Local Guides, Manuals & Internal Documentation (NEVER PUSH TO GITHUB!)
+docs/
+*GUIDE*.md
+*HOW-TO*.md
+*MANUAL*.md
+*USAGE*.md
+*ROADMAP*.md
+
 # VPN Configurations & Private Network Captures / Investigation Evidence
 *.ovpn
 *.wg.conf

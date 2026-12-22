@@ -23,7 +23,7 @@ if (-not (Test-Path $GitIgnorePath)) {
   $Failures++
 } else {
   $gi = Get-Content -Raw $GitIgnorePath
-  foreach ($must in @('wsl/', '*.iso', '*.vdi', '*.vhdx', '.env', '*.pem', '*.key', '*.ovpn', '*.pcap', 'evidence/', 'secrets/')) {
+  foreach ($must in @('wsl/', '*.iso', '*.vdi', '*.vhdx', '.env', '*.pem', '*.key', '*.ovpn', '*.pcap', 'evidence/', 'secrets/', 'docs/', '*GUIDE*.md', '*HOW-TO*.md')) {
     if ($gi -notmatch [regex]::Escape($must)) {
       Write-Host "[FAIL] .gitignore missing critical rule: $must" -ForegroundColor Red
       $Failures++

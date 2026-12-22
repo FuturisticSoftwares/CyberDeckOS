@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env python3
+#!/usr/bin/env python3
 """
 =============================================================================
 CyberBrowser v2.4.0 — Next-Gen Holographic Tactical Privacy & Agentic AI Browser

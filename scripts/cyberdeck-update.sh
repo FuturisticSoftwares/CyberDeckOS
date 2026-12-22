@@ -243,6 +243,22 @@ Categories=Settings;HardwareSettings;System;
 GPUDTP
     echo "[APPLIED] Universal GPU Auto-Detector & Graphics Driver Manager installed!"
   fi
+  if [[ -f "${src}/scripts/cyberdeck-security-hardening.sh" ]]; then
+    sudo cp -f "${src}/scripts/cyberdeck-security-hardening.sh" /usr/local/bin/cyberdeck-harden
+    sudo sed -i 's/\r$//' /usr/local/bin/cyberdeck-harden
+    sudo chmod +x /usr/local/bin/cyberdeck-harden
+    sudo tee /usr/share/applications/cyberdeck-security-audit.desktop >/dev/null <<'SECDTP'
+[Desktop Entry]
+Type=Application
+Name=CyberDeck Security & Kernel Audit
+Comment=Verify KSPP Kernel Hardening, Firewall, AppArmor, Loopback Lock & SHA-256 Anti-Tamper Seal
+Exec=konsole --hold -e bash -c "sudo /usr/local/bin/cyberdeck-harden --audit"
+Icon=security-high
+Terminal=false
+Categories=X-CyberDeck-Settings;X-CyberDeck-HUD;System;Security;
+SECDTP
+    echo "[APPLIED] CyberDeckOS Full-Stack Kernel & Anti-Tamper Hardener (/usr/local/bin/cyberdeck-harden) installed!"
+  fi
   if [[ -d "${src}/apps/spoofingbrowser-tools" ]]; then
     sudo mkdir -p /opt/cyberdeck/spoofingbrowser-tools
     sudo cp -rf "${src}/apps/spoofingbrowser-tools/." /opt/cyberdeck/spoofingbrowser-tools/
@@ -544,6 +560,9 @@ CCDTP
   [[ -d "${SYNC_DIR}/WebRadio-Extension" ]] && sudo cp -rf "${SYNC_DIR}/WebRadio-Extension/." /opt/cyberdeck/extensions/webradio/
   [[ -d "${SYNC_DIR}/SHOW-INFO" ]] && sudo cp -rf "${SYNC_DIR}/SHOW-INFO/." /opt/cyberdeck/extensions/show-info/
   echo "[APPLIED] All 14 CyberDeckOS repos, CyberConky, PlasmaStyle, ColorSchemes, SplashScreen, Public-CCTV & extensions synced!"
+  if [[ -x /usr/local/bin/cyberdeck-harden ]]; then
+    sudo /usr/local/bin/cyberdeck-harden --apply || true
+  fi
 }
 
 update_system_packages() {

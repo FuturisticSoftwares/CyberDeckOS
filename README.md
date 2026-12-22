@@ -48,7 +48,7 @@ Preserving `debian-kde-prototype/` intact, v1.0.0 introduces the full modular De
 - **`ai-local/`** — Local-first Agentic AI CLI (`cyberdeck-ai.py`) & localhost-only Ollama bootstrapper tuned for 4 GB+ RAM offline models.
 - **`apps/terminaldeck-integration/`** — Loopback `TerminalDeck-WebUI` systemd service & ecosystem sync helper.
 - **`versions/` & `CHANGELOG.md`** — Version-by-version release archive, SHA-256 ledger, and [`SECURITY.md`](SECURITY.md).
-- **`docs/`** — Step-by-step guides: [`BUILDLAB-DEBIAN13.md`](docs/BUILDLAB-DEBIAN13.md), [`INSTALL-VIRTUALBOX.md`](docs/INSTALL-VIRTUALBOX.md), and [`RASPBERRY-PI-IOT-ROADMAP.md`](docs/RASPBERRY-PI-IOT-ROADMAP.md).
+- **Zero-Exposure Documentation Policy** — Internal setup guides, build manuals, and operational usage docs are maintained privately offline and excluded from public GitHub repositories.
 
 ---
 

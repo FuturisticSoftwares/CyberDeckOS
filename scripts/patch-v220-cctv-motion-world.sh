@@ -121,14 +121,16 @@ cp -f "${WIN_CD}/apps/live-fx/cyberdeck_livefx.py" "${SQ_ROOT}/opt/cyberdeck/liv
 cp -f "${WIN_CD}/apps/gpu-manager/cyberdeck_gpu_gui.py" "${SQ_ROOT}/opt/cyberdeck/gpu-manager/cyberdeck_gpu_gui.py"
 cp -f "${WIN_CD}/scripts/cyberdeck-update.sh" "${SQ_ROOT}/usr/local/bin/cyberdeck-update"
 cp -f "${WIN_CD}/scripts/cyberdeck-gpu-autodriver.sh" "${SQ_ROOT}/usr/local/bin/cyberdeck-gpu-detect"
+cp -f "${WIN_CD}/scripts/cyberdeck-security-hardening.sh" "${SQ_ROOT}/usr/local/bin/cyberdeck-harden"
 cp -f "${WIN_CD}/desktop/themes/cyberdeck-theme-switch.sh" "${SQ_ROOT}/usr/local/bin/cyberdeck-theme"
-sed -i 's/\r$//' "${SQ_ROOT}/usr/local/bin/cyberdeck-update" "${SQ_ROOT}/usr/local/bin/cyberdeck-gpu-detect" "${SQ_ROOT}/usr/local/bin/cyberdeck-theme"
+sed -i 's/\r$//' "${SQ_ROOT}/usr/local/bin/cyberdeck-update" "${SQ_ROOT}/usr/local/bin/cyberdeck-gpu-detect" "${SQ_ROOT}/usr/local/bin/cyberdeck-harden" "${SQ_ROOT}/usr/local/bin/cyberdeck-theme"
 chmod +x "${SQ_ROOT}/opt/cyberdeck/webradio-app/cyberdeck_webradio.py" \
          "${SQ_ROOT}/opt/cyberdeck/ollama-ai/cyberdeck_ollama_ai.py" \
          "${SQ_ROOT}/opt/cyberdeck/live-fx/cyberdeck_livefx.py" \
          "${SQ_ROOT}/opt/cyberdeck/gpu-manager/cyberdeck_gpu_gui.py" \
          "${SQ_ROOT}/usr/local/bin/cyberdeck-update" \
          "${SQ_ROOT}/usr/local/bin/cyberdeck-gpu-detect" \
+         "${SQ_ROOT}/usr/local/bin/cyberdeck-harden" \
          "${SQ_ROOT}/usr/local/bin/cyberdeck-theme"
 mkdir -p "${SQ_ROOT}/usr/share/plasma/wallpapers/org.futuristicsoftwares.cyberdeck.livewallpaper" "${SQ_ROOT}/etc/systemd/system/multi-user.target.wants"
 cp -rf "${WIN_CD}/desktop/live-wallpaper/org.futuristicsoftwares.cyberdeck.livewallpaper/." "${SQ_ROOT}/usr/share/plasma/wallpapers/org.futuristicsoftwares.cyberdeck.livewallpaper/"
@@ -390,6 +392,26 @@ chroot "${SQ_ROOT}" python3 -m py_compile \
   /opt/cyberdeck/cyberbrowser/cyberbrowser.py \
   /opt/cyberdeck/webradio-app/cyberdeck_webradio.py \
   /opt/cyberdeck/cyberconky/cyberconky.py
+
+# Apply Full-Stack Kernel, Anti-Debug, Firewall, Root-Owned Anti-Tamper & SHA-256 Seal inside chroot
+cat > "${SQ_ROOT}/usr/share/applications/cyberdeck-security-audit.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=CyberDeck Security & Kernel Audit
+Comment=Verify KSPP Kernel Hardening, Firewall, AppArmor, Loopback Lock & SHA-256 Anti-Tamper Seal
+Exec=konsole --hold -e bash -c "sudo /usr/local/bin/cyberdeck-harden --audit"
+Icon=security-high
+Terminal=false
+Categories=X-CyberDeck-Settings;X-CyberDeck-HUD;System;Security;
+EOF
+chroot "${SQ_ROOT}" /usr/local/bin/cyberdeck-harden --apply || true
+
+# Append KSPP Kernel Boot Hardening Flags to ISO GRUB & ISOLINUX boot menus
+for bootcfg in "${ISO_ROOT}/boot/grub/grub.cfg" "${ISO_ROOT}/isolinux/live.cfg" "${ISO_ROOT}/isolinux/menu.cfg"; do
+  if [[ -f "${bootcfg}" ]] && ! grep -q "slab_nomerge" "${bootcfg}"; then
+    sed -i 's/boot=live/boot=live slab_nomerge init_on_alloc=1 init_on_free=1 page_alloc.shuffle=1 pti=on randomize_kstack_offset=on vsyscall=none/g' "${bootcfg}"
+  fi
+done
 
 echo "[5/6] Repacking Fast zstd SquashFS..."
 rm -f "${ISO_ROOT}/live/filesystem.squashfs"
