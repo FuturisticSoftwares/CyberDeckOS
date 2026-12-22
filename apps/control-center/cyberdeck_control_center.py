@@ -401,6 +401,26 @@ def run_gui() -> int:
                 r2a.addWidget(b)
             l2.addLayout(r2a)
             v2.addWidget(c2)
+
+            c2b, l2b = self._card("🔥 ADAPTIVE FIREWALL AUTO-RULES & ISOLATED SANDBOXES")
+            l2b.addWidget(QLabel("Switch dynamic UFW firewall rules (Standard / Public-WiFi / VPN-Only / Air-Gap Lockdown) or launch Firejail-isolated sessions."))
+            r2b = QHBoxLayout()
+            for fw_mode in ("Standard", "Public-WiFi", "VPN-Only", "Lockdown"):
+                bf = QPushButton(f"FW: {fw_mode.upper()}")
+                bf.clicked.connect(lambda _c=False, m=fw_mode: self._run_priv(f"Firewall {m}", ["/usr/local/bin/cyberdeck-firewall-auto", "mode", m]))
+                r2b.addWidget(bf)
+            l2b.addLayout(r2b)
+            r2c = QHBoxLayout()
+            b_sb_b = QPushButton("🌐 SANDBOX BROWSER (FIREJAIL)")
+            b_sb_a = QPushButton("🧪 AIR-GAPPED ANALYSIS SHELL")
+            b_cc_t = QPushButton("💠 CYBERCONKY: HOLO-RINGS")
+            b_sb_b.clicked.connect(lambda: subprocess.Popen(["/usr/local/bin/cyberdeck-sandbox-browser"], start_new_session=True) if Path("/usr/local/bin/cyberdeck-sandbox-browser").exists() else self._log("Run 11 Update CyberDeck first."))
+            b_sb_a.clicked.connect(lambda: self._launch_konsole("AIR-GAPPED ANALYSIS SANDBOX", "/usr/local/bin/cyberdeck-sandbox-analysis"))
+            b_cc_t.clicked.connect(lambda: subprocess.Popen(["/usr/local/bin/start-cyberconky", "holo-rings"], start_new_session=True) if Path("/usr/local/bin/start-cyberconky").exists() else self._log("start-cyberconky not installed yet."))
+            for b in (b_sb_b, b_sb_a, b_cc_t):
+                r2c.addWidget(b)
+            l2b.addLayout(r2c)
+            v2.addWidget(c2b)
             v2.addStretch(1)
             self.stack.addWidget(p2)
 

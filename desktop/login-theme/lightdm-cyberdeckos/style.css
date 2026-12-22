@@ -1,0 +1,85 @@
+:root {
+  --cd-bg: #000014;
+  --cd-cyan: #00f0ff;
+  --cd-violet: #9b00ff;
+  --cd-emerald: #6aff9c;
+  --cd-text: #e6fbff;
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--cd-bg);
+  color: var(--cd-text);
+  font-family: "JetBrains Mono", "Roboto Mono", monospace;
+}
+#holo-bg {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+}
+.login-shell {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  height: 100%;
+  padding: 16px;
+}
+.login-card {
+  width: min(410px, 100%);
+  padding: 26px 24px;
+  background: rgba(2, 8, 22, 0.84);
+  border: 1.5px solid var(--cd-cyan);
+  border-left: 3px solid var(--cd-violet);
+  border-radius: 10px;
+  box-shadow: 0 0 42px rgba(0, 240, 255, 0.24), 0 0 70px rgba(155, 0, 255, 0.16);
+  backdrop-filter: blur(12px);
+}
+.kicker { font-size: 10px; letter-spacing: 1.4px; color: var(--cd-cyan); text-align: center; }
+h1 { margin: 6px 0 2px; font-size: 24px; letter-spacing: 3px; text-align: center; color: #ffffff; }
+.clock { font-size: 12px; color: var(--cd-emerald); text-align: center; margin-bottom: 16px; }
+.field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; font-size: 10px; color: #9dd9f0; }
+.field input {
+  background: rgba(2, 10, 24, 0.92);
+  color: #ffffff;
+  border: 1px solid rgba(0, 240, 255, 0.5);
+  border-radius: 5px;
+  padding: 9px 11px;
+  font-family: inherit;
+  font-size: 13px;
+  outline: none;
+}
+.field input:focus { border-color: var(--cd-emerald); box-shadow: 0 0 12px rgba(106, 255, 156, 0.35); }
+.status { min-height: 18px; font-size: 10.5px; color: var(--cd-cyan); text-align: center; margin-bottom: 12px; }
+.btn-login {
+  width: 100%;
+  padding: 10px;
+  background: linear-gradient(90deg, rgba(0, 240, 255, 0.18), rgba(155, 0, 255, 0.22));
+  color: var(--cd-emerald);
+  border: 1.5px solid var(--cd-cyan);
+  border-radius: 5px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+  cursor: pointer;
+}
+.btn-login:hover { box-shadow: 0 0 18px rgba(0, 240, 255, 0.55); color: #ffffff; }
+.power-row { display: flex; justify-content: space-between; margin-top: 14px; gap: 8px; }
+.power-row button {
+  flex: 1;
+  background: rgba(6, 18, 36, 0.85);
+  color: #a5d8ff;
+  border: 1px solid rgba(155, 0, 255, 0.45);
+  border-radius: 4px;
+  padding: 6px;
+  font-family: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+.power-row button:hover { border-color: var(--cd-cyan); color: #ffffff; }

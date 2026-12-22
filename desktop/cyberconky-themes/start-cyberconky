@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# =============================================================================
+# CyberDeckOS PROFESSIONAL — Unified CyberConky Boot & Theme Pack Launcher
+# Usage:
+#   start-cyberconky [neon-grid|holo-rings|system-sphere|stealth-minimal] [--classic]
+# Default launches native PyQt6 CyberConky v2.6.2 synced to the chosen theme!
+# Pass --classic to run classic Conky with ~/.config/cyberconky/themes/<theme>.conf
+# =============================================================================
+set -euo pipefail
+
+THEME="${1:-neon-grid}"
+MODE="${2:-native}"
+CONF_DIR="${HOME}/.config/cyberconky"
+THEME_CONF="${CONF_DIR}/themes/${THEME}.conf"
+
+if [[ "${MODE}" == "--classic" ]] && command -v conky >/dev/null 2>&1 && [[ -f "${THEME_CONF}" ]]; then
+  pkill -x conky 2>/dev/null || true
+  pkill -f "/opt/cyberdeck/cyberconky/cyberconky.py" 2>/dev/null || true
+  sleep 0.5
+  exec conky -c "${THEME_CONF}"
+fi
+
+# Map 4-Theme Pack presets onto native CyberConky v2.6.2 Holographic HUD!
+mkdir -p "${CONF_DIR}"
+python3 - "${CONF_DIR}/config.json" "${THEME}" <<'PYCFG' 2>/dev/null || true
+import json, sys
+from pathlib import Path
+p, th = Path(sys.argv[1]), sys.argv[2]
+cfg = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+presets = {
+    "neon-grid":       {"accent": "cryo-cyan",   "clock_mode": "digital-matrix",      "bg_mode": "transparent"},
+    "holo-rings":      {"accent": "ultraviolet", "clock_mode": "smartwatch-ring",     "bg_mode": "transparent"},
+    "system-sphere":   {"accent": "emerald",     "clock_mode": "smartwatch-tactical", "bg_mode": "glass"},
+    "stealth-minimal": {"accent": "carbon",      "clock_mode": "minimal-stealth",     "bg_mode": "transparent"},
+}
+cfg.update(presets.get(th, presets["neon-grid"]))
+cfg["collapsed"] = False
+cfg["pinned_right"] = True
+p.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
+PYCFG
+
+exec /usr/local/bin/cyberconky --show

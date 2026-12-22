@@ -64,7 +64,8 @@ install_avail \
   firmware-linux-free firmware-misc-nonfree firmware-amd-graphics firmware-intel-graphics firmware-nvidia-graphics \
   libgl1-mesa-dri mesa-vulkan-drivers mesa-va-drivers mesa-vdpau-drivers intel-media-va-driver \
   xserver-xorg-video-amdgpu xserver-xorg-video-ati xserver-xorg-video-intel xserver-xorg-video-nouveau xserver-xorg-video-vmware \
-  mesa-utils vulkan-tools vainfo libgl1-mesa-dri:i386 mesa-vulkan-drivers:i386
+  mesa-utils vulkan-tools vainfo libgl1-mesa-dri:i386 mesa-vulkan-drivers:i386 \
+  plymouth plymouth-themes firejail earlyoom preload conky-all
 apt-get clean
 rm -rf /var/lib/apt/lists/*
 
@@ -247,6 +248,100 @@ EOF
 chmod +x "${SQ_ROOT}/usr/local/bin/cyberdeck-steam-telemetry"
 chroot "${SQ_ROOT}" /usr/local/bin/cyberdeck-steam-prep --skip-apt --user=whitehat || true
 chroot "${SQ_ROOT}" /usr/local/bin/cyberdeck-steam-telemetry --all --quiet || true
+
+# 3D-4. Unified Holographic Plymouth Boot Splash, SDDM/LightDM Login Themes, Adaptive Firewall, Safe MAC Privacy, Firejail Sandboxes & CyberConky 4-Theme Pack
+mkdir -p \
+  "${SQ_ROOT}/usr/share/plymouth/themes/cyberdeckos" \
+  "${SQ_ROOT}/usr/share/sddm/themes/cyberdeckos-holo" \
+  "${SQ_ROOT}/etc/sddm.conf.d" \
+  "${SQ_ROOT}/usr/share/lightdm-webkit/themes/cyberdeckos" \
+  "${SQ_ROOT}/etc/skel/.config/cyberconky/themes" \
+  "${SQ_ROOT}/home/whitehat/.config/cyberconky/themes" \
+  "${SQ_ROOT}/etc/cyberdeckos" \
+  "${SQ_ROOT}/etc/firejail" \
+  "${SQ_ROOT}/etc/network/if-pre-up.d" \
+  "${SQ_ROOT}/etc/NetworkManager/conf.d" \
+  "${SQ_ROOT}/etc/systemd/system/multi-user.target.wants"
+
+if [[ -d "${WIN_CD}/desktop/plymouth/cyberdeckos" ]]; then
+  cp -rf "${WIN_CD}/desktop/plymouth/cyberdeckos/." "${SQ_ROOT}/usr/share/plymouth/themes/cyberdeckos/"
+  chroot "${SQ_ROOT}" plymouth-set-default-theme cyberdeckos 2>/dev/null || true
+fi
+if [[ -d "${WIN_CD}/desktop/login-theme/sddm-cyberdeckos-holo" ]]; then
+  cp -rf "${WIN_CD}/desktop/login-theme/sddm-cyberdeckos-holo/." "${SQ_ROOT}/usr/share/sddm/themes/cyberdeckos-holo/"
+  cat > "${SQ_ROOT}/etc/sddm.conf.d/99-cyberdeckos-theme.conf" <<'EOF'
+[Theme]
+Current=cyberdeckos-holo
+CursorTheme=CyberDeck-Cursor
+EOF
+fi
+if [[ -d "${WIN_CD}/desktop/login-theme/lightdm-cyberdeckos" ]]; then
+  cp -rf "${WIN_CD}/desktop/login-theme/lightdm-cyberdeckos/." "${SQ_ROOT}/usr/share/lightdm-webkit/themes/cyberdeckos/"
+fi
+if [[ -d "${WIN_CD}/desktop/cyberconky-themes" ]]; then
+  cp -f "${WIN_CD}/desktop/cyberconky-themes/"*.conf "${SQ_ROOT}/etc/skel/.config/cyberconky/themes/" 2>/dev/null || true
+  cp -f "${WIN_CD}/desktop/cyberconky-themes/"*.conf "${SQ_ROOT}/home/whitehat/.config/cyberconky/themes/" 2>/dev/null || true
+  cp -f "${WIN_CD}/desktop/cyberconky-themes/start-cyberconky" "${SQ_ROOT}/usr/local/bin/start-cyberconky"
+  sed -i 's/\r$//' "${SQ_ROOT}/usr/local/bin/start-cyberconky"
+  chmod +x "${SQ_ROOT}/usr/local/bin/start-cyberconky"
+fi
+if [[ -d "${WIN_CD}/backend/security" ]]; then
+  echo "Standard" > "${SQ_ROOT}/etc/cyberdeckos/network-state"
+  cp -f "${WIN_CD}/backend/security/cyberdeck-firewall-auto.sh" "${SQ_ROOT}/usr/local/bin/cyberdeck-firewall-auto"
+  cp -f "${WIN_CD}/backend/security/cyberdeck-macspoof.sh" "${SQ_ROOT}/etc/network/if-pre-up.d/cyberdeck-macspoof"
+  cp -f "${WIN_CD}/backend/security/cyberdeck-sandbox-browser.sh" "${SQ_ROOT}/usr/local/bin/cyberdeck-sandbox-browser"
+  cp -f "${WIN_CD}/backend/security/cyberdeck-sandbox-analysis.sh" "${SQ_ROOT}/usr/local/bin/cyberdeck-sandbox-analysis"
+  sed -i 's/\r$//' \
+    "${SQ_ROOT}/usr/local/bin/cyberdeck-firewall-auto" \
+    "${SQ_ROOT}/etc/network/if-pre-up.d/cyberdeck-macspoof" \
+    "${SQ_ROOT}/usr/local/bin/cyberdeck-sandbox-browser" \
+    "${SQ_ROOT}/usr/local/bin/cyberdeck-sandbox-analysis"
+  chmod +x \
+    "${SQ_ROOT}/usr/local/bin/cyberdeck-firewall-auto" \
+    "${SQ_ROOT}/etc/network/if-pre-up.d/cyberdeck-macspoof" \
+    "${SQ_ROOT}/usr/local/bin/cyberdeck-sandbox-browser" \
+    "${SQ_ROOT}/usr/local/bin/cyberdeck-sandbox-analysis"
+  cp -f "${WIN_CD}/backend/security/firejail/"*.profile "${SQ_ROOT}/etc/firejail/" 2>/dev/null || true
+  cat > "${SQ_ROOT}/etc/NetworkManager/conf.d/99-cyberdeck-mac-privacy.conf" <<'EOF'
+[device]
+wifi.scan-rand-mac-address=yes
+EOF
+  cat > "${SQ_ROOT}/etc/systemd/system/cyberdeck-firewall.service" <<'EOF'
+[Unit]
+Description=CyberDeckOS Adaptive Firewall Auto-Rules Engine
+After=network-pre.target
+Before=network.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/cyberdeck-firewall-auto apply
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
+EOF
+  ln -sf /etc/systemd/system/cyberdeck-firewall.service "${SQ_ROOT}/etc/systemd/system/multi-user.target.wants/cyberdeck-firewall.service"
+  cat > "${SQ_ROOT}/usr/share/applications/cyberdeck-sandbox-browser.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=Isolated Sandbox Browser (Firejail)
+Comment=Launch hardened Firejail-isolated browser session (blocks ~/.ssh, ~/.gnupg, /etc/cyberdeck)
+Exec=/usr/local/bin/cyberdeck-sandbox-browser
+Icon=security-high
+Terminal=false
+Categories=X-CyberDeck-Browsers;X-CyberDeck-NetSec;Network;Security;
+EOF
+  cat > "${SQ_ROOT}/usr/share/applications/cyberdeck-sandbox-analysis.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=Air-Gapped Analysis Sandbox (Net=None)
+Comment=Offline Firejail/Bubblewrap isolated shell for safe malware & forensic inspection
+Exec=konsole --profile CyberDeckOS.profile -p "tabtitle=AIR-GAPPED SANDBOX" -e /usr/local/bin/cyberdeck-sandbox-analysis
+Icon=security-high
+Terminal=false
+Categories=X-CyberDeck-DFIR;X-CyberDeck-NetSec;System;Security;
+EOF
+fi
 mkdir -p "${SQ_ROOT}/usr/share/plasma/wallpapers/org.futuristicsoftwares.cyberdeck.livewallpaper" "${SQ_ROOT}/etc/systemd/system/multi-user.target.wants"
 cp -rf "${WIN_CD}/desktop/live-wallpaper/org.futuristicsoftwares.cyberdeck.livewallpaper/." "${SQ_ROOT}/usr/share/plasma/wallpapers/org.futuristicsoftwares.cyberdeck.livewallpaper/"
 cat > "${SQ_ROOT}/etc/systemd/system/cyberdeck-gpu-autodriver.service" <<'EOF'
@@ -501,12 +596,14 @@ chmod +x "${SQ_ROOT}/etc/skel/Desktop/19-cyberconky.desktop"
 cp -f "${SQ_ROOT}/etc/skel/Desktop/19-cyberconky.desktop" "${SQ_ROOT}/home/whitehat/Desktop/19-cyberconky.desktop"
 chown -R 1000:1000 "${SQ_ROOT}/home/whitehat/.config" "${SQ_ROOT}/home/whitehat/Desktop" 2>/dev/null || true
 
-# Verify Python syntax of ALL 4 updated Python apps inside chroot squashfs
+# Verify Python syntax of ALL updated Python apps inside chroot squashfs
 chroot "${SQ_ROOT}" python3 -m py_compile \
   /opt/cyberdeck/public-cctv/cyberdeck_cctv.py \
   /opt/cyberdeck/cyberbrowser/cyberbrowser.py \
   /opt/cyberdeck/webradio-app/cyberdeck_webradio.py \
-  /opt/cyberdeck/cyberconky/cyberconky.py
+  /opt/cyberdeck/cyberconky/cyberconky.py \
+  /opt/cyberdeck/cyberexplorer/cyberdeck_explorer.py \
+  /opt/cyberdeck/control-center/cyberdeck_control_center.py
 
 # Apply Full-Stack Kernel, Anti-Debug, Firewall, Root-Owned Anti-Tamper & SHA-256 Seal inside chroot
 cat > "${SQ_ROOT}/usr/share/applications/cyberdeck-security-audit.desktop" <<'EOF'
@@ -521,10 +618,10 @@ Categories=X-CyberDeck-Settings;X-CyberDeck-HUD;System;Security;
 EOF
 chroot "${SQ_ROOT}" /usr/local/bin/cyberdeck-harden --apply || true
 
-# Append KSPP Kernel Boot Hardening Flags to ISO GRUB & ISOLINUX boot menus
+# Append KSPP Kernel Boot Hardening Flags + zswap to ISO GRUB & ISOLINUX boot menus
 for bootcfg in "${ISO_ROOT}/boot/grub/grub.cfg" "${ISO_ROOT}/isolinux/live.cfg" "${ISO_ROOT}/isolinux/menu.cfg"; do
   if [[ -f "${bootcfg}" ]] && ! grep -q "slab_nomerge" "${bootcfg}"; then
-    sed -i 's/boot=live/boot=live slab_nomerge init_on_alloc=1 init_on_free=1 page_alloc.shuffle=1 pti=on randomize_kstack_offset=on vsyscall=none/g' "${bootcfg}"
+    sed -i 's/boot=live/boot=live splash quiet zswap.enabled=1 slab_nomerge init_on_alloc=1 init_on_free=1 page_alloc.shuffle=1 pti=on randomize_kstack_offset=on vsyscall=none/g' "${bootcfg}"
   fi
 done
 

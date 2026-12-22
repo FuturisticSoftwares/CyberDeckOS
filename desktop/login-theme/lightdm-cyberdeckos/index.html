@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CyberDeckOS // Holographic Login</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <canvas id="holo-bg" aria-hidden="true"></canvas>
+  <main class="login-shell">
+    <section class="login-card" aria-label="CyberDeckOS Login">
+      <div class="kicker">◈ FUTURISTICSOFTWARES // TEAM WHITE HAT</div>
+      <h1>CYBERDECK OS</h1>
+      <div id="clock" class="clock">--:--:--</div>
+      <form id="login-form" autocomplete="off">
+        <label class="field">
+          <span>OPERATOR ID</span>
+          <input id="username" type="text" value="whitehat" required />
+        </label>
+        <label class="field">
+          <span>PASSPHRASE</span>
+          <input id="password" type="password" placeholder="Enter passphrase..." required autofocus />
+        </label>
+        <div id="status" class="status" role="status">HOLOGRAPHIC SECURITY LAYER ACTIVE</div>
+        <button type="submit" class="btn-login">AUTHENTICATE SESSION ▸</button>
+      </form>
+      <div class="power-row">
+        <button type="button" id="btn-reboot">↻ REBOOT</button>
+        <button type="button" id="btn-shutdown">⏻ SHUTDOWN</button>
+      </div>
+    </section>
+  </main>
+  <script src="script.js" defer></script>
+</body>
+</html>

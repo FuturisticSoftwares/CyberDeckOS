@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=CyberDeckOS Holographic
+Description=Unified Neon Cyan & Electric Violet Holographic Boot Splash (FuturisticSoftwares)
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/cyberdeckos
+ScriptFile=/usr/share/plymouth/themes/cyberdeckos/cyberdeckos.script

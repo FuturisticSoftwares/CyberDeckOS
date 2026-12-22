@@ -557,6 +557,89 @@ CCCDTP
     sudo cp -rf "${src}/apps/spoofingbrowser-tools/." /opt/cyberdeck/spoofingbrowser-tools/
     sudo chmod +x /opt/cyberdeck/spoofingbrowser-tools/spoofing_tools_app.py
   fi
+  # Unified Holographic Plymouth Boot Splash, SDDM/LightDM Login Themes, Adaptive Firewall, Sandboxes & CyberConky 4-Theme Pack
+  if [[ -d "${src}/desktop/plymouth/cyberdeckos" ]]; then
+    sudo mkdir -p /usr/share/plymouth/themes/cyberdeckos
+    sudo cp -rf "${src}/desktop/plymouth/cyberdeckos/." /usr/share/plymouth/themes/cyberdeckos/
+    if command -v plymouth-set-default-theme >/dev/null 2>&1; then
+      sudo plymouth-set-default-theme cyberdeckos 2>/dev/null || true
+    fi
+  fi
+  if [[ -d "${src}/desktop/login-theme/sddm-cyberdeckos-holo" ]]; then
+    sudo mkdir -p /usr/share/sddm/themes/cyberdeckos-holo /etc/sddm.conf.d
+    sudo cp -rf "${src}/desktop/login-theme/sddm-cyberdeckos-holo/." /usr/share/sddm/themes/cyberdeckos-holo/
+    sudo tee /etc/sddm.conf.d/99-cyberdeckos-theme.conf >/dev/null <<'SDDMCONF'
+[Theme]
+Current=cyberdeckos-holo
+CursorTheme=CyberDeck-Cursor
+SDDMCONF
+  fi
+  if [[ -d "${src}/desktop/login-theme/lightdm-cyberdeckos" ]]; then
+    sudo mkdir -p /usr/share/lightdm-webkit/themes/cyberdeckos
+    sudo cp -rf "${src}/desktop/login-theme/lightdm-cyberdeckos/." /usr/share/lightdm-webkit/themes/cyberdeckos/
+  fi
+  if [[ -d "${src}/desktop/cyberconky-themes" ]]; then
+    mkdir -p "${HOME}/.config/cyberconky/themes"
+    sudo mkdir -p /etc/skel/.config/cyberconky/themes
+    cp -f "${src}/desktop/cyberconky-themes/"*.conf "${HOME}/.config/cyberconky/themes/" 2>/dev/null || true
+    sudo cp -f "${src}/desktop/cyberconky-themes/"*.conf /etc/skel/.config/cyberconky/themes/ 2>/dev/null || true
+    sudo cp -f "${src}/desktop/cyberconky-themes/start-cyberconky" /usr/local/bin/start-cyberconky
+    sudo sed -i 's/\r$//' /usr/local/bin/start-cyberconky
+    sudo chmod +x /usr/local/bin/start-cyberconky
+  fi
+  if [[ -d "${src}/backend/security" ]]; then
+    sudo mkdir -p /etc/cyberdeckos /etc/firejail /etc/network/if-pre-up.d /etc/NetworkManager/conf.d
+    [[ -f /etc/cyberdeckos/network-state ]] || echo "Standard" | sudo tee /etc/cyberdeckos/network-state >/dev/null
+    sudo cp -f "${src}/backend/security/cyberdeck-firewall-auto.sh" /usr/local/bin/cyberdeck-firewall-auto
+    sudo cp -f "${src}/backend/security/cyberdeck-macspoof.sh" /etc/network/if-pre-up.d/cyberdeck-macspoof
+    sudo cp -f "${src}/backend/security/cyberdeck-sandbox-browser.sh" /usr/local/bin/cyberdeck-sandbox-browser
+    sudo cp -f "${src}/backend/security/cyberdeck-sandbox-analysis.sh" /usr/local/bin/cyberdeck-sandbox-analysis
+    sudo sed -i 's/\r$//' /usr/local/bin/cyberdeck-firewall-auto /etc/network/if-pre-up.d/cyberdeck-macspoof /usr/local/bin/cyberdeck-sandbox-browser /usr/local/bin/cyberdeck-sandbox-analysis
+    sudo chmod +x /usr/local/bin/cyberdeck-firewall-auto /etc/network/if-pre-up.d/cyberdeck-macspoof /usr/local/bin/cyberdeck-sandbox-browser /usr/local/bin/cyberdeck-sandbox-analysis
+    sudo cp -f "${src}/backend/security/firejail/"*.profile /etc/firejail/ 2>/dev/null || true
+    sudo tee /etc/NetworkManager/conf.d/99-cyberdeck-mac-privacy.conf >/dev/null <<'NMMAC'
+[device]
+wifi.scan-rand-mac-address=yes
+NMMAC
+    sudo tee /etc/systemd/system/cyberdeck-firewall.service >/dev/null <<'FWSVC'
+[Unit]
+Description=CyberDeckOS Adaptive Firewall Auto-Rules Engine
+After=network-pre.target
+Before=network.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/cyberdeck-firewall-auto apply
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
+FWSVC
+    sudo systemctl daemon-reload 2>/dev/null || true
+    sudo systemctl enable cyberdeck-firewall.service 2>/dev/null || true
+    sudo /usr/local/bin/cyberdeck-firewall-auto apply >/dev/null 2>&1 || true
+    sudo tee /usr/share/applications/cyberdeck-sandbox-browser.desktop >/dev/null <<'SBXD1'
+[Desktop Entry]
+Type=Application
+Name=Isolated Sandbox Browser (Firejail)
+Comment=Launch hardened Firejail-isolated browser session (blocks ~/.ssh, ~/.gnupg, /etc/cyberdeck)
+Exec=/usr/local/bin/cyberdeck-sandbox-browser
+Icon=security-high
+Terminal=false
+Categories=X-CyberDeck-Browsers;X-CyberDeck-NetSec;Network;Security;
+SBXD1
+    sudo tee /usr/share/applications/cyberdeck-sandbox-analysis.desktop >/dev/null <<'SBXD2'
+[Desktop Entry]
+Type=Application
+Name=Air-Gapped Analysis Sandbox (Net=None)
+Comment=Offline Firejail/Bubblewrap isolated shell for safe malware & forensic inspection
+Exec=konsole --profile CyberDeckOS.profile -p "tabtitle=AIR-GAPPED SANDBOX" -e /usr/local/bin/cyberdeck-sandbox-analysis
+Icon=security-high
+Terminal=false
+Categories=X-CyberDeck-DFIR;X-CyberDeck-NetSec;System;Security;
+SBXD2
+    echo "[APPLIED] Unified Holographic Plymouth, SDDM/LightDM Login, Adaptive Firewall, MAC Privacy, Sandboxes & CyberConky 4-Theme Pack!"
+  fi
   drop_repo "CyberDeckOS"
   echo "[APPLIED] CyberDeckOS HUDs, Steam Fix, CyberExplorer, Control Center, CYBER // ANONYMOUS MODE, Themes & AI synced!"
 }

@@ -1,0 +1,12 @@
+[SddmGreeterTheme]
+Name=CyberDeckOS Holographic
+Description=Unified Neon Cyan & Electric Violet Holographic SDDM Login Theme
+Author=FuturisticSoftwares (Team White Hat)
+Copyright=FuturisticSoftwares
+License=MIT
+Type=sddm-theme
+Version=2.3.0
+Website=https://futuristicsoftwares.github.io
+MainScript=Main.qml
+ConfigFile=theme.conf
+QtVersion=6

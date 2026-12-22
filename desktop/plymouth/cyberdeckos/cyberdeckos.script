@@ -1,0 +1,55 @@
+// CyberDeckOS PROFESSIONAL — Unified Holographic Plymouth Boot Splash
+// Visual Identity: Deep Space Black (#000014), Neon Cyan (#00f0ff), Electric Violet (#9b00ff)
+
+Window.SetBackgroundTopColor(0.0, 0.0, 0.08);
+Window.SetBackgroundBottomColor(0.0, 0.02, 0.10);
+
+bg_img = Image("background.png");
+bg_scaled = bg_img.Scale(Window.GetWidth(), Window.GetHeight());
+bg_sprite = Sprite(bg_scaled);
+bg_sprite.SetPosition(0, 0, -100);
+
+cx = Window.GetWidth() / 2;
+cy = Window.GetHeight() / 2;
+
+ring_outer_img = Image("ring-outer.png");
+ring_inner_img = Image("ring-inner.png");
+logo_img = Image("logo.png");
+
+ring_outer_sprite = Sprite();
+ring_inner_sprite = Sprite();
+logo_sprite = Sprite(logo_img);
+logo_sprite.SetPosition(cx - logo_img.GetWidth() / 2, cy - logo_img.GetHeight() / 2, 20);
+
+progress_bar_bg = Image.Text("CYBERDECK OS // INITIALIZING HARDENED KERNEL & HOLOGRAPHIC HUD", 0.0, 0.94, 1.0, 1.0, "JetBrains Mono Bold 12");
+progress_sprite = Sprite(progress_bar_bg);
+progress_sprite.SetPosition(cx - progress_bar_bg.GetWidth() / 2, cy + 170, 30);
+
+angle = 0.0;
+tick = 0;
+
+fun refresh_callback() {
+    tick++;
+    angle += 0.028;
+
+    rot_out = ring_outer_img.Rotate(angle);
+    ring_outer_sprite.SetImage(rot_out);
+    ring_outer_sprite.SetPosition(cx - rot_out.GetWidth() / 2, cy - rot_out.GetHeight() / 2, 5);
+
+    rot_in = ring_inner_img.Rotate(-angle * 1.45);
+    ring_inner_sprite.SetImage(rot_in);
+    ring_inner_sprite.SetPosition(cx - rot_in.GetWidth() / 2, cy - rot_in.GetHeight() / 2, 10);
+
+    pulse = 0.78 + 0.22 * Math.Sin(tick * 0.08);
+    logo_sprite.SetOpacity(pulse);
+}
+
+Plymouth.SetRefreshFunction(refresh_callback);
+
+fun message_callback(text) {
+    msg_img = Image.Text(text, 0.61, 0.0, 1.0, 1.0, "JetBrains Mono 11");
+    progress_sprite.SetImage(msg_img);
+    progress_sprite.SetPosition(cx - msg_img.GetWidth() / 2, cy + 170, 30);
+}
+
+Plymouth.SetMessageFunction(message_callback);
