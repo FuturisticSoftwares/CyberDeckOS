@@ -41,3 +41,23 @@ traceroute
 nmap
 tcpdump
 ufw
+
+# Universal GPU & Graphics Drivers (Intel, AMD, NVIDIA, VirtualBox/KVM/VMware & Vulkan/VA-API)
+firmware-linux-free
+firmware-misc-nonfree
+firmware-amd-graphics
+firmware-intel-graphics
+firmware-nvidia-graphics
+libgl1-mesa-dri
+mesa-vulkan-drivers
+mesa-va-drivers
+mesa-vdpau-drivers
+intel-media-va-driver
+xserver-xorg-video-amdgpu
+xserver-xorg-video-ati
+xserver-xorg-video-intel
+xserver-xorg-video-nouveau
+xserver-xorg-video-vmware
+mesa-utils
+vulkan-tools
+vainfo

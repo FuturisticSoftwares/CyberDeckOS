@@ -190,6 +190,49 @@ ASE
     fi
     echo "[APPLIED] Native KDE Plasma 6 Live Holographic Wallpaper & Counter-Rotating Gauge Lockscreen installed!"
   fi
+  if [[ -f "${src}/scripts/cyberdeck-gpu-autodriver.sh" ]]; then
+    sudo cp -f "${src}/scripts/cyberdeck-gpu-autodriver.sh" /usr/local/bin/cyberdeck-gpu-detect
+    sudo sed -i 's/\r$//' /usr/local/bin/cyberdeck-gpu-detect
+    sudo chmod +x /usr/local/bin/cyberdeck-gpu-detect
+    sudo tee /etc/systemd/system/cyberdeck-gpu-autodriver.service >/dev/null <<'GPUSVC'
+[Unit]
+Description=CyberDeckOS Universal GPU Hardware Auto-Detector & Profile Configurator
+After=systemd-udevd.service local-fs.target
+Before=display-manager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/cyberdeck-gpu-detect --boot
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
+GPUSVC
+    sudo systemctl daemon-reload 2>/dev/null || true
+    sudo systemctl enable cyberdeck-gpu-autodriver.service 2>/dev/null || true
+    /usr/local/bin/cyberdeck-gpu-detect --boot 2>/dev/null || true
+  fi
+  if [[ -d "${src}/apps/gpu-manager" ]]; then
+    sudo mkdir -p /opt/cyberdeck/gpu-manager
+    sudo cp -rf "${src}/apps/gpu-manager/." /opt/cyberdeck/gpu-manager/
+    sudo chmod +x /opt/cyberdeck/gpu-manager/cyberdeck_gpu_gui.py
+    sudo tee /usr/local/bin/cyberdeck-gpu-gui >/dev/null <<'GPUGUI'
+#!/usr/bin/env bash
+exec python3 /opt/cyberdeck/gpu-manager/cyberdeck_gpu_gui.py "$@"
+GPUGUI
+    sudo chmod +x /usr/local/bin/cyberdeck-gpu-gui
+    sudo tee /usr/share/applications/cyberdeck-gpu-manager.desktop >/dev/null <<'GPUDTP'
+[Desktop Entry]
+Type=Application
+Name=CyberDeck GPU & Graphics Driver Auto-Detector
+Comment=Auto-detect Intel, AMD, NVIDIA & VM GPUs and install optimal Vulkan/OpenGL/VA-API drivers
+Exec=/usr/local/bin/cyberdeck-gpu-gui
+Icon=video-display
+Terminal=false
+Categories=Settings;HardwareSettings;System;
+GPUDTP
+    echo "[APPLIED] Universal GPU Auto-Detector & Graphics Driver Manager installed!"
+  fi
   if [[ -d "${src}/apps/spoofingbrowser-tools" ]]; then
     sudo mkdir -p /opt/cyberdeck/spoofingbrowser-tools
     sudo cp -rf "${src}/apps/spoofingbrowser-tools/." /opt/cyberdeck/spoofingbrowser-tools/
@@ -379,6 +422,9 @@ update_system_packages() {
     sudo DEBIAN_FRONTEND=noninteractive apt-get update -qq || echo "[WARN] apt update offline/skipped."
     sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends dbus-user-session rtkit pavucontrol libcanberra-pulse pipewire pipewire-pulse pipewire-alsa wireplumber pulseaudio-utils plasma-pa gstreamer1.0-pipewire earlyoom 2>/dev/null || true
     sudo DEBIAN_FRONTEND=noninteractive apt-get upgrade -y -qq || echo "[WARN] apt upgrade skipped."
+    if [[ -x /usr/local/bin/cyberdeck-gpu-detect ]]; then
+      sudo /usr/local/bin/cyberdeck-gpu-detect --install || true
+    fi
     if [[ -x /usr/local/bin/cyberdeck-audio-init ]]; then
       /usr/local/bin/cyberdeck-audio-init || true
     else

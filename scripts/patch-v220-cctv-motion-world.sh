@@ -48,19 +48,33 @@ trap 'umount -lf "${SQ_ROOT}/sys" "${SQ_ROOT}/proc" "${SQ_ROOT}/dev/pts" "${SQ_R
 
 chroot "${SQ_ROOT}" /usr/bin/env -i HOME=/root PATH=/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin DEBIAN_FRONTEND=noninteractive bash -c '
 set -euo pipefail
+# Enable non-free & non-free-firmware so universal Intel/AMD/NVIDIA GPU firmware & drivers are built right into CyberDeckOS.iso!
+if [[ -f /etc/apt/sources.list ]] && ! grep -q "non-free-firmware" /etc/apt/sources.list 2>/dev/null; then
+  sed -i "s/ main$/ main contrib non-free non-free-firmware/g" /etc/apt/sources.list || true
+fi
+dpkg --add-architecture i386 2>/dev/null || true
+apt-get update -qq || true
+install_avail() {
+  local pkgs=()
+  for p in "$@"; do apt-cache show "$p" >/dev/null 2>&1 && pkgs+=("$p"); done
+  (( ${#pkgs[@]} > 0 )) && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${pkgs[@]}" || true
+}
+echo "  -> Installing Universal Offline GPU Firmware, OpenGL, Vulkan, VA-API & 32-bit Steam Drivers (Intel/AMD/NVIDIA/VM/ARM)..."
+install_avail \
+  firmware-linux-free firmware-misc-nonfree firmware-amd-graphics firmware-intel-graphics firmware-nvidia-graphics \
+  libgl1-mesa-dri mesa-vulkan-drivers mesa-va-drivers mesa-vdpau-drivers intel-media-va-driver \
+  xserver-xorg-video-amdgpu xserver-xorg-video-ati xserver-xorg-video-intel xserver-xorg-video-nouveau xserver-xorg-video-vmware \
+  mesa-utils vulkan-tools vainfo libgl1-mesa-dri:i386 mesa-vulkan-drivers:i386
+apt-get clean
+rm -rf /var/lib/apt/lists/*
+
 curl -fSL --connect-timeout 15 --max-time 60 https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o /usr/local/bin/yt-dlp || true
 if [[ -s /usr/local/bin/yt-dlp ]]; then
   chmod 0755 /usr/local/bin/yt-dlp
-else
-  rm -f /usr/local/bin/yt-dlp
-  apt-get update -qq
-  apt-get install -y --no-install-recommends yt-dlp
-  apt-get clean
-  rm -rf /var/lib/apt/lists/*
 fi
 which ffmpeg yt-dlp ollama || true
 ffmpeg -version | head -n 1
-yt-dlp --version
+yt-dlp --version || true
 ollama --version || true
 '
 
@@ -99,13 +113,40 @@ exec python3 /opt/cyberdeck/cyberbrowser/cyberbrowser.py --vdisplay "$@"
 EOF
 chmod +x "${SQ_ROOT}/usr/local/bin/cyberdeck-vdisplay"
 
-# 3D. Standalone Intl WebRadio v2.4.0 & Ollama Local AI Deck v1.1.0 (Built-In Update & Model Guide)
-mkdir -p "${SQ_ROOT}/opt/cyberdeck/webradio-app" "${SQ_ROOT}/opt/cyberdeck/ollama-ai"
+# 3D. Standalone Intl WebRadio v2.4.0, Ollama Local AI Deck v1.1.0, LiveFX Suite & Universal GPU Auto-Driver
+mkdir -p "${SQ_ROOT}/opt/cyberdeck/webradio-app" "${SQ_ROOT}/opt/cyberdeck/ollama-ai" "${SQ_ROOT}/opt/cyberdeck/live-fx" "${SQ_ROOT}/opt/cyberdeck/gpu-manager"
 cp -f "${WIN_CD}/apps/webradio-app/cyberdeck_webradio.py" "${SQ_ROOT}/opt/cyberdeck/webradio-app/cyberdeck_webradio.py"
 cp -f "${WIN_CD}/apps/ollama-ai/cyberdeck_ollama_ai.py" "${SQ_ROOT}/opt/cyberdeck/ollama-ai/cyberdeck_ollama_ai.py"
+cp -f "${WIN_CD}/apps/live-fx/cyberdeck_livefx.py" "${SQ_ROOT}/opt/cyberdeck/live-fx/cyberdeck_livefx.py"
+cp -f "${WIN_CD}/apps/gpu-manager/cyberdeck_gpu_gui.py" "${SQ_ROOT}/opt/cyberdeck/gpu-manager/cyberdeck_gpu_gui.py"
 cp -f "${WIN_CD}/scripts/cyberdeck-update.sh" "${SQ_ROOT}/usr/local/bin/cyberdeck-update"
-sed -i 's/\r$//' "${SQ_ROOT}/usr/local/bin/cyberdeck-update"
-chmod +x "${SQ_ROOT}/opt/cyberdeck/webradio-app/cyberdeck_webradio.py" "${SQ_ROOT}/opt/cyberdeck/ollama-ai/cyberdeck_ollama_ai.py" "${SQ_ROOT}/usr/local/bin/cyberdeck-update"
+cp -f "${WIN_CD}/scripts/cyberdeck-gpu-autodriver.sh" "${SQ_ROOT}/usr/local/bin/cyberdeck-gpu-detect"
+cp -f "${WIN_CD}/desktop/themes/cyberdeck-theme-switch.sh" "${SQ_ROOT}/usr/local/bin/cyberdeck-theme"
+sed -i 's/\r$//' "${SQ_ROOT}/usr/local/bin/cyberdeck-update" "${SQ_ROOT}/usr/local/bin/cyberdeck-gpu-detect" "${SQ_ROOT}/usr/local/bin/cyberdeck-theme"
+chmod +x "${SQ_ROOT}/opt/cyberdeck/webradio-app/cyberdeck_webradio.py" \
+         "${SQ_ROOT}/opt/cyberdeck/ollama-ai/cyberdeck_ollama_ai.py" \
+         "${SQ_ROOT}/opt/cyberdeck/live-fx/cyberdeck_livefx.py" \
+         "${SQ_ROOT}/opt/cyberdeck/gpu-manager/cyberdeck_gpu_gui.py" \
+         "${SQ_ROOT}/usr/local/bin/cyberdeck-update" \
+         "${SQ_ROOT}/usr/local/bin/cyberdeck-gpu-detect" \
+         "${SQ_ROOT}/usr/local/bin/cyberdeck-theme"
+mkdir -p "${SQ_ROOT}/usr/share/plasma/wallpapers/org.futuristicsoftwares.cyberdeck.livewallpaper" "${SQ_ROOT}/etc/systemd/system/multi-user.target.wants"
+cp -rf "${WIN_CD}/desktop/live-wallpaper/org.futuristicsoftwares.cyberdeck.livewallpaper/." "${SQ_ROOT}/usr/share/plasma/wallpapers/org.futuristicsoftwares.cyberdeck.livewallpaper/"
+cat > "${SQ_ROOT}/etc/systemd/system/cyberdeck-gpu-autodriver.service" <<'EOF'
+[Unit]
+Description=CyberDeckOS Universal GPU Hardware Auto-Detector & Profile Configurator
+After=systemd-udevd.service local-fs.target
+Before=display-manager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/cyberdeck-gpu-detect --boot
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
+EOF
+ln -sf /etc/systemd/system/cyberdeck-gpu-autodriver.service "${SQ_ROOT}/etc/systemd/system/multi-user.target.wants/cyberdeck-gpu-autodriver.service"
 
 # 3E. Built-In Local Ollama Environment (Zero Install Needed!)
 mkdir -p "${SQ_ROOT}/etc/profile.d"
