@@ -101,8 +101,17 @@ gaming_on() {
   local profile="${1:-desktop-max}"
   require_root "${ACTION}"
   mkdir -p "${STATE_DIR}" "${LOG_DIR}"
+  local steam_detected="false"
+  if pgrep -x "steam" >/dev/null 2>&1 || pgrep -f "steamwebhelper" >/dev/null 2>&1; then
+    steam_detected="true"
+    if [[ -r /usr/lib/cyberdeckos/gaming-profiles/steam.conf ]]; then
+      # shellcheck disable=SC1091
+      source /usr/lib/cyberdeckos/gaming-profiles/steam.conf
+      [[ "${profile}" == "desktop-max" ]] && profile="steam-optimized"
+    fi
+  fi
   echo "========================================================================"
-  echo "  CYBERDECK OS // ACTIVATING GAMING MODE (${profile^^})"
+  echo "  CYBERDECK OS // ACTIVATING GAMING MODE (${profile^^} | STEAM=${steam_detected})"
   echo "========================================================================"
 
   local gov="performance"

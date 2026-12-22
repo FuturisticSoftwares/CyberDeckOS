@@ -364,6 +364,89 @@ EOF
     fi
     [[ -d "${src}/kernel-patches" ]] && sudo cp -rf "${src}/kernel-patches/." /opt/cyberdeck/kernel-patches/
     [[ -d "${src}/repo-engine" ]] && sudo cp -rf "${src}/repo-engine/." /opt/cyberdeck/repo-engine/ && sudo chmod +x /opt/cyberdeck/repo-engine/*.sh 2>/dev/null || true
+    if [[ -d "${src}/backend/steam" ]]; then
+      sudo mkdir -p /usr/lib/cyberdeckos/gaming-profiles /var/lib/cyberdeckos /usr/share/cyberdeckos/launchers
+      sudo cp -f "${src}/backend/steam/steam.conf" /usr/lib/cyberdeckos/gaming-profiles/steam.conf
+      sudo cp -f "${src}/backend/steam/build-cyberdeckos-steam.sh" /usr/local/bin/cyberdeck-steam-prep
+      sudo cp -f "${src}/backend/steam/cyberdeck-steam-repair.sh" /usr/local/bin/cyberdeck-steam-repair
+      sudo cp -f "${src}/backend/steam/cyberdeck-steam-telemetry.py" /usr/lib/cyberdeckos/cyberdeck-steam-telemetry.py
+      sudo sed -i 's/\r$//' /usr/local/bin/cyberdeck-steam-prep /usr/local/bin/cyberdeck-steam-repair /usr/lib/cyberdeckos/gaming-profiles/steam.conf
+      sudo chmod +x /usr/local/bin/cyberdeck-steam-prep /usr/local/bin/cyberdeck-steam-repair /usr/lib/cyberdeckos/cyberdeck-steam-telemetry.py
+      sudo tee /usr/local/bin/cyberdeck-steam-cloud >/dev/null <<'STCLD'
+#!/usr/bin/env bash
+exec /usr/local/bin/cyberdeck-steam-repair --cloud-sync
+STCLD
+      sudo tee /usr/local/bin/cyberdeck-steam-telemetry >/dev/null <<'STTEL'
+#!/usr/bin/env bash
+exec python3 /usr/lib/cyberdeckos/cyberdeck-steam-telemetry.py "$@"
+STTEL
+      sudo chmod +x /usr/local/bin/cyberdeck-steam-cloud /usr/local/bin/cyberdeck-steam-telemetry
+      for alias_pair in \
+        "cyberdeck-steam-status:steam-status" \
+        "cyberdeck-steam-performance:steam-performance" \
+        "cyberdeck-gamebooster-ai:gamebooster" \
+        "cyberdeck-proton-compat:proton-compat" \
+        "cyberdeck-controller-overlay:controller" \
+        "cyberdeck-ai-autotuner:ai-autotuner" \
+        "cyberdeck-library-browser:library" \
+        "cyberdeck-launcher-carousel:carousel" \
+        "cyberdeck-resource-sphere:resourcesphere" \
+        "cyberdeck-latency-constellation:latency" \
+        "cyberdeck-modconflict:modconflicts"; do
+        aname="${alias_pair%%:*}"; amod="${alias_pair##*:}"
+        sudo tee "/usr/local/bin/${aname}" >/dev/null <<EOF
+#!/usr/bin/env bash
+exec /usr/local/bin/cyberdeck-steam-telemetry --module "${amod}"
+EOF
+        sudo chmod +x "/usr/local/bin/${aname}"
+      done
+      sudo tee /etc/systemd/system/cyberdeck-steam-telemetry.service >/dev/null <<'STSVC'
+[Unit]
+Description=CyberDeckOS Unified Steam & AI Holographic Telemetry Updater (30 JSON Feeds)
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/cyberdeck-steam-telemetry --all --quiet
+STSVC
+      sudo tee /etc/systemd/system/cyberdeck-steam-telemetry.timer >/dev/null <<'STTMR'
+[Unit]
+Description=Refresh CyberDeckOS Steam & AI JSON Telemetry Every 5 Seconds
+
+[Timer]
+OnBootSec=12s
+OnUnitActiveSec=5s
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target
+STTMR
+      sudo tee /etc/systemd/system/cyberdeck-steam-repair.service >/dev/null <<'SRSVC'
+[Unit]
+Description=CyberDeckOS Steam Self-Healing & Cloud-Sync Health Check
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/cyberdeck-steam-repair --cloud-sync
+SRSVC
+      sudo tee /etc/systemd/system/cyberdeck-steam-repair.timer >/dev/null <<'SRTMR'
+[Unit]
+Description=Run CyberDeckOS Steam Auto-Repair & Cloud-Sync Check Every 30 Minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=30min
+
+[Install]
+WantedBy=timers.target
+SRTMR
+      sudo systemctl daemon-reload 2>/dev/null || true
+      sudo systemctl enable --now cyberdeck-steam-telemetry.timer cyberdeck-steam-repair.timer 2>/dev/null || true
+      sudo /usr/local/bin/cyberdeck-steam-prep --skip-apt >/dev/null 2>&1 || true
+      sudo /usr/local/bin/cyberdeck-steam-telemetry --all --full --quiet >/dev/null 2>&1 || true
+      echo "[APPLIED] Built-In Steam Suite, Auto-Repair, Cloud-Sync & ALL 30 /var/lib/cyberdeckos/*.json Telemetry Feeds LIVE!"
+    fi
     sudo /usr/local/bin/cyberdeck-optimize --fast >/dev/null 2>&1 || true
     echo "[APPLIED] CyberDeckOS Gaming Mode, Security Mode, FS-Proton, Kernel Profiles, CPU-Arch & Auto-Installer installed!"
   fi

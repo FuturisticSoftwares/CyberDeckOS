@@ -201,6 +201,22 @@ EOF
 cp -f "${SQ_ROOT}/usr/share/applications/cyberdeck-control-center.desktop" "${SQ_ROOT}/etc/skel/Desktop/22-cyberdeck-control-center.desktop"
 cp -f "${SQ_ROOT}/usr/share/applications/cyberdeck-control-center.desktop" "${SQ_ROOT}/home/whitehat/Desktop/22-cyberdeck-control-center.desktop"
 chmod +x "${SQ_ROOT}/etc/skel/Desktop/22-cyberdeck-control-center.desktop" "${SQ_ROOT}/home/whitehat/Desktop/22-cyberdeck-control-center.desktop"
+
+# 3D-3. Built-In Steam Pre-Config, Auto-Repair, Cloud-Sync & 30-Feed Holographic Telemetry Engine
+mkdir -p "${SQ_ROOT}/usr/lib/cyberdeckos/gaming-profiles" "${SQ_ROOT}/var/lib/cyberdeckos" "${SQ_ROOT}/usr/share/cyberdeckos/launchers" "${SQ_ROOT}/etc/systemd/system/timers.target.wants"
+cp -f "${WIN_CD}/backend/steam/steam.conf" "${SQ_ROOT}/usr/lib/cyberdeckos/gaming-profiles/steam.conf"
+cp -f "${WIN_CD}/backend/steam/build-cyberdeckos-steam.sh" "${SQ_ROOT}/usr/local/bin/cyberdeck-steam-prep"
+cp -f "${WIN_CD}/backend/steam/cyberdeck-steam-repair.sh" "${SQ_ROOT}/usr/local/bin/cyberdeck-steam-repair"
+cp -f "${WIN_CD}/backend/steam/cyberdeck-steam-telemetry.py" "${SQ_ROOT}/usr/lib/cyberdeckos/cyberdeck-steam-telemetry.py"
+sed -i 's/\r$//' "${SQ_ROOT}/usr/local/bin/cyberdeck-steam-prep" "${SQ_ROOT}/usr/local/bin/cyberdeck-steam-repair" "${SQ_ROOT}/usr/lib/cyberdeckos/gaming-profiles/steam.conf"
+chmod +x "${SQ_ROOT}/usr/local/bin/cyberdeck-steam-prep" "${SQ_ROOT}/usr/local/bin/cyberdeck-steam-repair" "${SQ_ROOT}/usr/lib/cyberdeckos/cyberdeck-steam-telemetry.py"
+cat > "${SQ_ROOT}/usr/local/bin/cyberdeck-steam-telemetry" <<'EOF'
+#!/usr/bin/env bash
+exec python3 /usr/lib/cyberdeckos/cyberdeck-steam-telemetry.py "$@"
+EOF
+chmod +x "${SQ_ROOT}/usr/local/bin/cyberdeck-steam-telemetry"
+chroot "${SQ_ROOT}" /usr/local/bin/cyberdeck-steam-prep --skip-apt --user=whitehat || true
+chroot "${SQ_ROOT}" /usr/local/bin/cyberdeck-steam-telemetry --all --quiet || true
 mkdir -p "${SQ_ROOT}/usr/share/plasma/wallpapers/org.futuristicsoftwares.cyberdeck.livewallpaper" "${SQ_ROOT}/etc/systemd/system/multi-user.target.wants"
 cp -rf "${WIN_CD}/desktop/live-wallpaper/org.futuristicsoftwares.cyberdeck.livewallpaper/." "${SQ_ROOT}/usr/share/plasma/wallpapers/org.futuristicsoftwares.cyberdeck.livewallpaper/"
 cat > "${SQ_ROOT}/etc/systemd/system/cyberdeck-gpu-autodriver.service" <<'EOF'
