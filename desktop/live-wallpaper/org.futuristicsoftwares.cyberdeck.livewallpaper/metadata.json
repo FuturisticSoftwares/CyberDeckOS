@@ -1,0 +1,20 @@
+{
+  "KPackageStructure": "Plasma/Wallpaper",
+  "KPlugin": {
+    "Authors": [
+      {
+        "Email": "security@futuristicsoftwares.github.io",
+        "Name": "FuturisticSoftwares (Team White Hat / PinoyUnknown)"
+      }
+    ],
+    "Category": "Graphics",
+    "Description": "CyberDeckOS Live Animated Holographic Desktop & Lockscreen Wallpaper (9 Procedural Sci-Fi Scenes + Theme Color Sync)",
+    "Icon": "preferences-desktop-wallpaper",
+    "Id": "org.futuristicsoftwares.cyberdeck.livewallpaper",
+    "License": "GPL-3.0-or-later",
+    "Name": "CyberDeckOS Live Holographic",
+    "Version": "1.0.0",
+    "Website": "https://github.com/FuturisticSoftwares/CyberDeckOS"
+  },
+  "X-Plasma-API-Minimum-Version": "6.0"
+}

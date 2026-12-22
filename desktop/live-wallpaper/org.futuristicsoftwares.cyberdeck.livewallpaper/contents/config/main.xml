@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name=""/>
+  <group name="General">
+    <entry name="Scene" type="String">
+      <default>orbital-earth</default>
+    </entry>
+    <entry name="PrimaryColor" type="String">
+      <default>#38ecff</default>
+    </entry>
+    <entry name="SecondaryColor" type="String">
+      <default>#6aff9c</default>
+    </entry>
+    <entry name="BackgroundColor" type="String">
+      <default>#020712</default>
+    </entry>
+    <entry name="Speed" type="Double">
+      <default>1.0</default>
+    </entry>
+    <entry name="AutoCycle" type="Bool">
+      <default>false</default>
+    </entry>
+  </group>
+</kcfg>

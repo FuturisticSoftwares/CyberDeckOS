@@ -69,9 +69,10 @@ update_os_core() {
   rm -f "${HOME}/.config/autostart/cyberdeck-conky.desktop" "${HOME}/Desktop/calamares-install-debian.desktop" "${HOME}/Desktop/install-debian.desktop" 2>/dev/null || true
   sudo rm -f /etc/skel/.config/autostart/cyberdeck-conky.desktop /usr/share/applications/calamares-install-debian.desktop 2>/dev/null || true
 
-  # 2. Hot-update 6-Theme Switcher & 4K Wallpapers
+  # 2. Hot-update 16-Theme Full-System Panel/HUD/LiveFX Switcher & 4K Wallpapers
   if [[ -f "${src}/desktop/themes/cyberdeck-theme-switch.sh" ]]; then
     sudo cp -f "${src}/desktop/themes/cyberdeck-theme-switch.sh" /usr/local/bin/cyberdeck-theme
+    sudo sed -i 's/\r$//' /usr/local/bin/cyberdeck-theme
     sudo chmod +x /usr/local/bin/cyberdeck-theme
   fi
   if [[ -d "${src}/desktop/wallpapers" ]]; then
@@ -118,6 +119,7 @@ update_os_core() {
   fi
   if [[ -f "${src}/scripts/cyberdeck-update.sh" ]]; then
     sudo cp -f "${src}/scripts/cyberdeck-update.sh" /usr/local/bin/cyberdeck-update
+    sudo sed -i 's/\r$//' /usr/local/bin/cyberdeck-update
     sudo chmod +x /usr/local/bin/cyberdeck-update
   fi
   if [[ -d "${src}/apps/cyber-anonymous-mode" ]]; then
@@ -136,6 +138,52 @@ update_os_core() {
     sudo mkdir -p /opt/cyberdeck/ollama-ai
     sudo cp -rf "${src}/apps/ollama-ai/." /opt/cyberdeck/ollama-ai/
     sudo chmod +x /opt/cyberdeck/ollama-ai/cyberdeck_ollama_ai.py
+  fi
+  if [[ -d "${src}/apps/live-fx" ]]; then
+    sudo mkdir -p /opt/cyberdeck/live-fx
+    sudo cp -rf "${src}/apps/live-fx/." /opt/cyberdeck/live-fx/
+    sudo chmod +x /opt/cyberdeck/live-fx/cyberdeck_livefx.py
+    sudo tee /usr/local/bin/cyberdeck-livefx >/dev/null <<'LFE'
+#!/usr/bin/env bash
+exec python3 /opt/cyberdeck/live-fx/cyberdeck_livefx.py "$@"
+LFE
+    sudo tee /usr/local/bin/cyberdeck-screensaver >/dev/null <<'SSE'
+#!/usr/bin/env bash
+exec python3 /opt/cyberdeck/live-fx/cyberdeck_livefx.py --screensaver "$@"
+SSE
+    sudo chmod +x /usr/local/bin/cyberdeck-livefx /usr/local/bin/cyberdeck-screensaver
+    cat > "${HOME}/Desktop/20-live-wallpaper.desktop" <<'DTE'
+[Desktop Entry]
+Type=Application
+Name=20 Live Wallpaper & Screensaver
+Comment=CyberDeckOS Holographic Live Wallpaper & Interactive Screensaver Studio (9 Animations)
+Exec=/usr/local/bin/cyberdeck-livefx
+Icon=preferences-desktop-wallpaper
+Terminal=false
+Categories=Settings;System;Utility;
+DTE
+    chmod +x "${HOME}/Desktop/20-live-wallpaper.desktop"
+    sudo cp -f "${HOME}/Desktop/20-live-wallpaper.desktop" /usr/share/applications/cyberdeck-livefx.desktop
+    mkdir -p "${HOME}/.config/autostart"
+    cat > "${HOME}/.config/autostart/cyberdeck-screensaver-daemon.desktop" <<'ASE'
+[Desktop Entry]
+Type=Application
+Name=CyberDeckOS Interactive Holographic Screensaver Daemon
+Exec=/usr/local/bin/cyberdeck-livefx --idle-daemon
+Icon=preferences-desktop-wallpaper
+Terminal=false
+X-KDE-autostart-after=panel
+X-GNOME-Autostart-enabled=true
+NoDisplay=true
+ASE
+    pgrep -f "cyberdeck_livefx.py --idle-daemon" >/dev/null 2>&1 || nohup /usr/local/bin/cyberdeck-livefx --idle-daemon >/tmp/cyberdeck-livefx.log 2>&1 &
+  fi
+  if [[ -d "${src}/desktop/live-wallpaper/org.futuristicsoftwares.cyberdeck.livewallpaper" ]]; then
+    sudo mkdir -p /usr/share/plasma/wallpapers/org.futuristicsoftwares.cyberdeck.livewallpaper
+    sudo cp -rf "${src}/desktop/live-wallpaper/org.futuristicsoftwares.cyberdeck.livewallpaper/." /usr/share/plasma/wallpapers/org.futuristicsoftwares.cyberdeck.livewallpaper/
+    mkdir -p "${HOME}/.local/share/plasma/wallpapers/org.futuristicsoftwares.cyberdeck.livewallpaper"
+    cp -rf "${src}/desktop/live-wallpaper/org.futuristicsoftwares.cyberdeck.livewallpaper/." "${HOME}/.local/share/plasma/wallpapers/org.futuristicsoftwares.cyberdeck.livewallpaper/"
+    echo "[APPLIED] Native KDE Plasma 6 Live Holographic Wallpaper & Lockscreen plugin installed!"
   fi
   if [[ -d "${src}/apps/spoofingbrowser-tools" ]]; then
     sudo mkdir -p /opt/cyberdeck/spoofingbrowser-tools
@@ -210,13 +258,99 @@ update_apps() {
     sudo mkdir -p /opt/cyberdeck/cyberconky
     sudo cp -rf "${SYNC_DIR}/CyberConky/." /opt/cyberdeck/cyberconky/
     sudo chmod +x /opt/cyberdeck/cyberconky/cyberconky.py
-    if [[ -n "${DISPLAY:-}" ]]; then
-      pkill -x conky 2>/dev/null || true
-      pkill -f cyberconky.py 2>/dev/null || true
-      sleep 0.4
-      QT_QPA_PLATFORM=xcb nohup /usr/local/bin/cyberconky >/dev/null 2>&1 &
+
+    # Fix Plasma 6 systemd-xdg-autostart cgroup kill + dynamic Wayland/X11 detection!
+    sudo tee /usr/local/bin/cyberconky >/dev/null <<'CCBIN'
+#!/usr/bin/env bash
+if [[ -z "${QT_QPA_PLATFORM:-}" ]]; then
+  if [[ -n "${DISPLAY:-}" ]]; then
+    SNUM="${DISPLAY#:}"; SNUM="${SNUM%%.*}"
+    [[ -S "/tmp/.X11-unix/X${SNUM}" ]] && export QT_QPA_PLATFORM=xcb
+  fi
+  if [[ -z "${QT_QPA_PLATFORM:-}" ]]; then
+    for sock in /tmp/.X11-unix/X*; do
+      if [[ -S "$sock" ]]; then
+        export DISPLAY=":${sock##*X}"
+        export QT_QPA_PLATFORM=xcb
+        break
+      fi
+    done
+  fi
+  [[ -z "${QT_QPA_PLATFORM:-}" && -n "${WAYLAND_DISPLAY:-}" ]] && export QT_QPA_PLATFORM=wayland
+fi
+exec python3 /opt/cyberdeck/cyberconky/cyberconky.py "$@"
+CCBIN
+    sudo tee /usr/local/bin/cyberconky-autostart >/dev/null <<'CCAUTO'
+#!/usr/bin/env bash
+UID_NUM="$(id -u)"
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/${UID_NUM}}"
+export HOME="${HOME:-/home/whitehat}"
+for _ in $(seq 1 40); do
+  if pgrep -u "${UID_NUM}" -x plasmashell >/dev/null 2>&1; then
+    [[ -n "${WAYLAND_DISPLAY:-}" && -S "${XDG_RUNTIME_DIR}/${WAYLAND_DISPLAY}" ]] && break
+    ls /tmp/.X11-unix/X* >/dev/null 2>&1 && break
+  fi
+  sleep 1
+done
+sleep 2
+PPID_PLASMA="$(pgrep -u "${UID_NUM}" -x plasmashell | head -n 1 || true)"
+if [[ -n "${PPID_PLASMA}" && -r "/proc/${PPID_PLASMA}/environ" ]]; then
+  while IFS= read -r -d '' kv; do
+    case "$kv" in
+      DISPLAY=*|WAYLAND_DISPLAY=*|XAUTHORITY=*|DBUS_SESSION_BUS_ADDRESS=*) export "$kv" ;;
+    esac
+  done < "/proc/${PPID_PLASMA}/environ"
+fi
+pgrep -u "${UID_NUM}" -f "/opt/cyberdeck/cyberconky/cyberconky.py" >/dev/null 2>&1 && exit 0
+exec /usr/local/bin/cyberconky >> /tmp/cyberconky.log 2>&1
+CCAUTO
+    sudo chmod +x /usr/local/bin/cyberconky /usr/local/bin/cyberconky-autostart
+
+    mkdir -p "${HOME}/.config/systemd/user/plasma-workspace.target.wants" "${HOME}/.config/autostart" "${HOME}/Desktop"
+    cat > "${HOME}/.config/systemd/user/cyberconky.service" <<'CCUNIT'
+[Unit]
+Description=CyberConky v2.6 Transparent Right-Panel Tactical HUD
+After=plasma-workspace.target plasma-plasmashell.service
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/cyberconky-autostart
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=plasma-workspace.target
+CCUNIT
+    ln -sf "${HOME}/.config/systemd/user/cyberconky.service" "${HOME}/.config/systemd/user/plasma-workspace.target.wants/cyberconky.service"
+    cat > "${HOME}/Desktop/19-cyberconky.desktop" <<'CCDTP'
+[Desktop Entry]
+Type=Application
+Name=19 CyberConky HUD
+Comment=Launch / Dock CyberConky Right-Panel Live Telemetry HUD
+Exec=/usr/local/bin/cyberconky
+Icon=cyberdeck-world
+Terminal=false
+Categories=System;Utility;
+CCDTP
+    chmod +x "${HOME}/Desktop/19-cyberconky.desktop"
+
+    # Restart CyberConky cleanly RIGHT NOW onto the Right Panel!
+    pkill -x conky 2>/dev/null || true
+    pkill -f "/opt/cyberdeck/cyberconky/cyberconky.py" 2>/dev/null || true
+    sleep 0.4
+    rm -f /tmp/cyberconky.log
+    systemctl --user daemon-reload 2>/dev/null || true
+    if ! systemctl --user restart cyberconky.service 2>/dev/null; then
+      nohup /usr/local/bin/cyberconky >> /tmp/cyberconky.log 2>&1 &
     fi
-    echo "[APPLIED] CyberConky v2.1 (Auto Right-Docked, Draggable & Mini HUD Buttons) live-reloaded!"
+    sleep 1
+    if pgrep -f "/opt/cyberdeck/cyberconky/cyberconky.py" >/dev/null 2>&1; then
+      echo "[APPLIED] CyberConky v2.6.0 LIVE & DOCKED on Right Panel!"
+    else
+      echo "[WARN] CyberConky exited — check /tmp/cyberconky.log:"
+      tail -n 10 /tmp/cyberconky.log 2>/dev/null || true
+    fi
   fi
   [[ -d "${SYNC_DIR}/CyberDeckOS-PlasmaStyle/widgets" ]] && sudo mkdir -p /usr/share/plasma/desktoptheme/CyberDeckOS-PlasmaStyle && sudo cp -rf "${SYNC_DIR}/CyberDeckOS-PlasmaStyle/." /usr/share/plasma/desktoptheme/CyberDeckOS-PlasmaStyle/
   [[ -d "${SYNC_DIR}/CyberDeckOS-ColorScheme/schemes" ]] && sudo mkdir -p /usr/share/color-schemes && sudo cp -f "${SYNC_DIR}/CyberDeckOS-ColorScheme/schemes/"*.colors /usr/share/color-schemes/
