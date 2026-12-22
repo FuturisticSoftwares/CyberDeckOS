@@ -568,11 +568,15 @@ mkdir -p "${SQ_ROOT}/home/whitehat/.config/autostart" "${SQ_ROOT}/home/whitehat/
 cp -f "${SQ_ROOT}/etc/skel/.config/kwinrulesrc" "${SQ_ROOT}/home/whitehat/.config/kwinrulesrc"
 rm -f "${SQ_ROOT}/home/whitehat/.config/cyberconky/config.json"
 
-# ZERO "Lost & Found" cleanup: remove legacy Conky desktop files & mirror XDG menu to plasma-applications-merged
+# ZERO "Lost & Found" cleanup: remove ALL legacy CyberConky desktop files by name & content, and mirror XDG menu to plasma-applications-merged
 rm -f \
   "${SQ_ROOT}/usr/share/applications/cyberdeck-settings-conky.desktop" \
   "${SQ_ROOT}/usr/share/applications/cyberdeck-conky.desktop" \
   "${SQ_ROOT}/usr/share/applications/19-cyberconky.desktop" 2>/dev/null || true
+for old_cc in $(grep -lriE 'CyberConky|cyberconky' "${SQ_ROOT}/usr/share/applications/" 2>/dev/null || true); do
+  [[ "${old_cc}" == "${SQ_ROOT}/usr/share/applications/cyberconky.desktop" ]] && continue
+  rm -f "${old_cc}" 2>/dev/null || true
+done
 if [[ -f "${SQ_ROOT}/etc/xdg/menus/applications-merged/cyberdeckos-tools.menu" ]]; then
   cp -f "${SQ_ROOT}/etc/xdg/menus/applications-merged/cyberdeckos-tools.menu" "${SQ_ROOT}/etc/xdg/menus/plasma-applications-merged/cyberdeckos-tools.menu"
 fi

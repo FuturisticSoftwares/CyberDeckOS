@@ -825,11 +825,18 @@ CCUNIT
     ln -sf "${HOME}/.config/systemd/user/cyberconky.service" "${HOME}/.config/systemd/user/plasma-workspace.target.wants/cyberconky.service"
 
     # ZERO "Lost & Found" Guarantee:
-    # 1. Remove legacy/duplicate Conky desktop files (especially cyberdeck-settings-conky.desktop that lacked System/Utility!)
+    # 1. Sweep & delete EVERY stale/legacy CyberConky .desktop file by filename AND by Name= content (wipes "CyberConky v2.5.3 Holographic HUD" regardless of filename!)
     sudo rm -f \
       /usr/share/applications/cyberdeck-settings-conky.desktop \
       /usr/share/applications/cyberdeck-conky.desktop \
       /usr/share/applications/19-cyberconky.desktop 2>/dev/null || true
+    for old_cc in $(grep -lriE 'CyberConky|cyberconky' /usr/share/applications/ 2>/dev/null || true); do
+      [[ "${old_cc}" == "/usr/share/applications/cyberconky.desktop" ]] && continue
+      sudo rm -f "${old_cc}" 2>/dev/null || true
+    done
+    for old_cc in $(grep -lriE 'CyberConky|cyberconky' "${HOME}/.local/share/applications/" 2>/dev/null || true); do
+      rm -f "${old_cc}" 2>/dev/null || true
+    done
     rm -f \
       "${HOME}/.local/share/applications/cyberconky.desktop" \
       "${HOME}/.local/share/applications/cyberdeck-settings-conky.desktop" \
