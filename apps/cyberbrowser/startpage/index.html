@@ -3,86 +3,167 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' http://127.0.0.1:8780 http://127.0.0.1:11434; base-uri 'self'; form-action 'self' https:;">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' http://127.0.0.1:8765 http://127.0.0.1:8780 http://127.0.0.1:11434; base-uri 'self'; form-action 'self' https: http://127.0.0.1:*;">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <title>CyberBrowser // CyberDeckOS OSINT Start Page</title>
+  <title>CyberBrowser v2.4 // Holographic Command Startpage</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <canvas id="cb-bg-canvas" class="cb-bg-canvas" aria-hidden="true"></canvas>
+  <div class="cb-scanlines" aria-hidden="true"></div>
+
   <header class="cb-topbar">
-    <div class="cb-brand">CYBERBROWSER // CYBERDECKOS PROFESSIONAL v1.0</div>
+    <div class="cb-brand-wrap">
+      <span class="cb-brand-dot" aria-hidden="true"></span>
+      <span class="cb-brand">CYBERBROWSER v2.4</span>
+      <span class="cb-brand-sub">// CYBERDECKOS PROFESSIONAL v2.2</span>
+    </div>
     <div class="cb-meta">
+      <span class="cb-pill cb-pill--ok">● SHIELD ACTIVE</span>
       <span class="cb-pill">ZERO-TELEMETRY</span>
-      <span class="cb-pill cb-pill--ok">HTTPS-FIRST</span>
+      <span class="cb-pill">DNT + GPC</span>
+      <span class="cb-pill">HTTPS-FIRST</span>
       <span id="cb-clock" class="cb-clock">--:--:-- UTC</span>
     </div>
   </header>
 
   <main class="cb-main">
-    <section class="cb-hero">
-      <h1>CYBERBROWSER</h1>
-      <p>Cross-Platform Hardened OSINT, Research &amp; Daily Web Workspace (Linux • Windows • WebOS)</p>
-      <form id="cb-search-form" class="cb-search">
-        <select id="cb-engine" class="cb-select" aria-label="Search engine">
-          <option value="bing" selected>Bing (Default)</option>
-          <option value="ddg">DuckDuckGo</option>
-          <option value="google">Google</option>
-          <option value="github">GitHub</option>
-          <option value="shodan">Shodan</option>
-          <option value="crtsh">crt.sh (Certs)</option>
-          <option value="virustotal">VirusTotal</option>
-        </select>
-        <input id="cb-query" class="cb-input" type="text" autocomplete="off" spellcheck="false" placeholder="Search with Bing, or inspect domain, IP, CVE, repository or handle..." />
-        <button type="submit" class="cb-btn">SEARCH ↵</button>
+    <section class="cb-hero" aria-label="CyberBrowser Omni-Search Deck">
+      <div class="cb-hero-badge">HOLOGRAPHIC PRIVACY &amp; AGENTIC OSINT ENGINE</div>
+      <h1 class="cb-title">CYBER<span>BROWSER</span></h1>
+      <p class="cb-subtitle">Next-Gen Tactical Web Workspace — Fast Search, Direct URL Routing &amp; Authorized Intelligence</p>
+
+      <div id="cb-engine-pills" class="cb-engine-pills" role="tablist" aria-label="Select Search Engine">
+        <button type="button" class="cb-epill is-active" data-engine="bing" role="tab" aria-selected="true">BING</button>
+        <button type="button" class="cb-epill" data-engine="ddg" role="tab" aria-selected="false">DUCKDUCKGO</button>
+        <button type="button" class="cb-epill" data-engine="google" role="tab" aria-selected="false">GOOGLE</button>
+        <button type="button" class="cb-epill" data-engine="github" role="tab" aria-selected="false">GITHUB</button>
+        <button type="button" class="cb-epill" data-engine="youtube" role="tab" aria-selected="false">YOUTUBE</button>
+        <button type="button" class="cb-epill" data-engine="wikipedia" role="tab" aria-selected="false">WIKIPEDIA</button>
+        <button type="button" class="cb-epill" data-engine="shodan" role="tab" aria-selected="false">SHODAN</button>
+        <button type="button" class="cb-epill" data-engine="crtsh" role="tab" aria-selected="false">CRT.SH</button>
+        <button type="button" class="cb-epill" data-engine="virustotal" role="tab" aria-selected="false">VIRUSTOTAL</button>
+      </div>
+
+      <form id="cb-search-form" class="cb-search" action="https://www.bing.com/search" method="GET">
+        <div class="cb-search__shell">
+          <select id="cb-engine" class="cb-select" aria-label="Active search engine">
+            <option value="bing" selected>Bing (Default)</option>
+            <option value="ddg">DuckDuckGo</option>
+            <option value="google">Google</option>
+            <option value="github">GitHub</option>
+            <option value="youtube">YouTube</option>
+            <option value="wikipedia">Wikipedia</option>
+            <option value="shodan">Shodan</option>
+            <option value="crtsh">crt.sh</option>
+            <option value="virustotal">VirusTotal</option>
+          </select>
+          <input id="cb-query" name="q" class="cb-input" type="text" autocomplete="off" spellcheck="false" autofocus
+                 placeholder="Search with Bing or type any URL (e.g., github.com, 127.0.0.1:8765, CVE-2026)..." />
+          <span class="cb-kbd-hint" title="Press / to focus search">/</span>
+          <button type="button" id="cb-clear-btn" class="cb-clear-btn" title="Clear query" hidden>✕</button>
+          <button type="submit" id="cb-search-submit" class="cb-btn">SEARCH ↵</button>
+        </div>
+        <div class="cb-search-foot">
+          <span id="cb-search-status" class="cb-search-status">ENGINE: BING • ENTER TO SEARCH • CTRL+ENTER FOR NEW TAB</span>
+          <span class="cb-rewards-line">
+            Earn rewards on Bing:
+            <a href="https://rewards.bing.com/welcome?rh=KUrBj-Lpxm4&amp;ref=rafsrchae" class="cb-link-ok">Microsoft Rewards (Official Partner Referral Invite)</a>
+          </span>
+        </div>
       </form>
-      <p style="margin-top:12px;font-size:12px;color:#8ae6ff">
-        Earn free rewards while searching on Bing —
-        <a href="https://rewards.bing.com/welcome?rh=KUrBj-Lpxm4&amp;ref=rafsrchae" target="_blank" rel="noopener noreferrer" style="color:#6aff9c;font-weight:700;text-decoration:underline">Join Microsoft Rewards (Official Partner Referral Invite)</a>
-        &nbsp;•&nbsp;
-        <a href="https://chromewebstore.google.com/detail/dbadbhphncfamclldknfcphldadobdba" target="_blank" rel="noopener noreferrer" style="color:#38ecff;font-weight:700;text-decoration:underline">Get WebRadio Extension (Chrome Store)</a>
-      </p>
+
+      <div id="cb-recent-wrap" class="cb-recent-wrap" hidden>
+        <span class="cb-recent-lbl">RECENT:</span>
+        <div id="cb-recent-list" class="cb-recent-list"></div>
+        <button type="button" id="cb-recent-clear" class="cb-recent-clear">CLEAR</button>
+      </div>
     </section>
 
-    <section class="cb-grid">
+    <section class="cb-dials" aria-label="Quick Launch Speed Dial">
+      <a class="cb-dial cb-dial--ok" href="http://127.0.0.1:8765/index.html?open=world">
+        <span class="cb-dial__ico">◎</span>
+        <span class="cb-dial__name">CyberWorld 3D</span>
+        <span class="cb-dial__sub">God's Eye Earth</span>
+      </a>
+      <a class="cb-dial" href="file:///opt/cyberdeck/virtual-display/index.html">
+        <span class="cb-dial__ico">▣</span>
+        <span class="cb-dial__name">Virtual Display</span>
+        <span class="cb-dial__sub">Monitor-01 OS</span>
+      </a>
+      <a class="cb-dial" href="http://127.0.0.1:8765/index.html">
+        <span class="cb-dial__ico">⌘</span>
+        <span class="cb-dial__name">TerminalDeck</span>
+        <span class="cb-dial__sub">FS-OS WebUI</span>
+      </a>
+      <a class="cb-dial" href="https://futuristicsoftwares.github.io/">
+        <span class="cb-dial__ico">◈</span>
+        <span class="cb-dial__name">FuturisticSoft</span>
+        <span class="cb-dial__sub">Official Portal</span>
+      </a>
+      <a class="cb-dial" href="https://github.com/FuturisticSoftwares">
+        <span class="cb-dial__ico">⬡</span>
+        <span class="cb-dial__name">GitHub Org</span>
+        <span class="cb-dial__sub">Source &amp; Repos</span>
+      </a>
+      <a class="cb-dial" href="https://spoofingbrowser.vercel.app/">
+        <span class="cb-dial__ico">🛡</span>
+        <span class="cb-dial__name">SpoofingBrowser</span>
+        <span class="cb-dial__sub">Privacy Tools</span>
+      </a>
+      <a class="cb-dial" href="https://pinoyunknown.github.io/">
+        <span class="cb-dial__ico">✦</span>
+        <span class="cb-dial__name">PinoyUnknown</span>
+        <span class="cb-dial__sub">Creator Hub</span>
+      </a>
+      <a class="cb-dial" href="https://www.youtube.com/">
+        <span class="cb-dial__ico">▶</span>
+        <span class="cb-dial__name">YouTube</span>
+        <span class="cb-dial__sub">Video &amp; Streams</span>
+      </a>
+    </section>
+
+    <section class="cb-grid" aria-label="Tactical Command Bookmarks">
       <article class="cb-card">
-        <h2>01 // CYBERDECK LOCAL SERVICES</h2>
+        <h2><span>01</span> CYBERDECK LOCAL &amp; ECOSYSTEM</h2>
         <div class="cb-links">
-          <a href="http://127.0.0.1:8765/index.html?open=world">WORLD 3D // God's Eye 3D Earth &amp; OSINT</a>
-          <a href="http://127.0.0.1:8765/index.html">TerminalDeck // FS-OS Cyberdeck UI</a>
-          <a href="https://github.com/FuturisticSoftwares/CyberDeckOS" target="_blank" rel="noopener noreferrer">CyberDeckOS GitHub Repo</a>
-          <a href="https://github.com/FuturisticSoftwares/TerminalDeck" target="_blank" rel="noopener noreferrer">TerminalDeck Core CLI</a>
+          <a href="http://127.0.0.1:8765/index.html?open=world">CyberWorld 3D // God's Eye 3D Earth &amp; OSINT</a>
+          <a href="http://127.0.0.1:8765/index.html">TerminalDeck // FS-OS Cyberdeck WebUI</a>
+          <a href="https://github.com/FuturisticSoftwares/CyberDeckOS">CyberDeckOS PROFESSIONAL GitHub Repository</a>
+          <a href="https://github.com/FuturisticSoftwares/CyberBrowser">CyberBrowser Engine &amp; Releases</a>
+          <a href="https://github.com/FuturisticSoftwares/TerminalDeck">TerminalDeck Core CLI</a>
         </div>
       </article>
 
       <article class="cb-card">
-        <h2>02 // AUTHORIZED OSINT &amp; THREAT INTEL</h2>
+        <h2><span>02</span> AUTHORIZED OSINT &amp; THREAT INTEL</h2>
         <div class="cb-links">
-          <a href="https://crt.sh/" target="_blank" rel="noopener noreferrer">crt.sh — Certificate Transparency</a>
-          <a href="https://www.shodan.io/" target="_blank" rel="noopener noreferrer">Shodan — Internet Exposure</a>
-          <a href="https://www.virustotal.com/" target="_blank" rel="noopener noreferrer">VirusTotal — Passive IOC Check</a>
-          <a href="https://bgp.he.net/" target="_blank" rel="noopener noreferrer">Hurricane Electric BGP / ASN</a>
-          <a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog" target="_blank" rel="noopener noreferrer">CISA KEV Advisory Catalog</a>
+          <a href="https://crt.sh/">crt.sh — Certificate Transparency Logs</a>
+          <a href="https://www.shodan.io/">Shodan — Internet Exposure Telemetry</a>
+          <a href="https://www.virustotal.com/">VirusTotal — Passive File &amp; URL Intel</a>
+          <a href="https://bgp.he.net/">Hurricane Electric — BGP &amp; ASN Explorer</a>
+          <a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog">CISA KEV — Known Exploited Vulnerabilities</a>
         </div>
       </article>
 
       <article class="cb-card">
-        <h2>03 // SOCIAL MEDIA &amp; COMMUNITY CHANNELS</h2>
+        <h2><span>03</span> DEVELOPER &amp; SOCIAL CHANNELS</h2>
         <div class="cb-links">
-          <a href="https://github.com/FuturisticSoftwares" target="_blank" rel="noopener noreferrer">GitHub // FuturisticSoftwares</a>
-          <a href="https://www.instagram.com/pinoyunknown" target="_blank" rel="noopener noreferrer">Instagram // PinoyUnknown</a>
-          <a href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer">YouTube</a>
-          <a href="https://www.facebook.com/" target="_blank" rel="noopener noreferrer">Facebook</a>
-          <a href="https://x.com/" target="_blank" rel="noopener noreferrer">X / Twitter</a>
-          <a href="https://www.reddit.com/" target="_blank" rel="noopener noreferrer">Reddit</a>
+          <a href="https://github.com/FuturisticSoftwares">GitHub // FuturisticSoftwares</a>
+          <a href="https://www.instagram.com/pinoyunknown">Instagram // @pinoyunknown</a>
+          <a href="https://www.reddit.com/">Reddit — Tech &amp; NetSec Communities</a>
+          <a href="https://www.facebook.com/">Facebook</a>
+          <a href="https://x.com/">X / Twitter</a>
         </div>
       </article>
     </section>
   </main>
 
   <footer class="cb-footer">
-    <span>FUTURISTICSOFTWARES // TEAM WHITE HAT // CROSS-PLATFORM CYBERBROWSER</span>
+    <span>FUTURISTICSOFTWARES // TEAM WHITE HAT // CYBERBROWSER v2.4 HOLOGRAPHIC ENGINE</span>
     <span id="cb-env">PLATFORM: DETECTING...</span>
   </footer>
+
   <script src="app.js" defer></script>
 </body>
 </html>

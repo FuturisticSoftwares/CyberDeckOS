@@ -8,7 +8,7 @@ Format adheres to [Keep a Changelog](https://keepachangelog.com/) and [Semantic 
 ## [2.2.0] — 2026-12-22 (CyberDeckOS PROFESSIONAL — "HoloNova Ultimate" Full-System Themes, CYBER // ANONYMOUS MODE, Built-In VS Code/Steam/Python 3.13 & Holographic Suite)
 
 **ISO Artifact:** `CyberDeckOS.iso` (`2.87 GiB` / `3,080,978,432` bytes • Hybrid BIOS + UEFI `zstd` SquashFS, `176,872` files)  
-**SHA-256:** `0f57fcf3486ae11936fab3bc210b8c90a9bfa7d24526485e0b2a1c1e45072d28`  
+**SHA-256:** `603a319482ef6f2010afe47041d0953f43662e99eb25f6bd854b4137abd21236`  
 **Version Record:** [`versions/v2.2.0/RELEASE-MANIFEST.json`](versions/v2.2.0/RELEASE-MANIFEST.json)
 
 ### Added & Upgraded

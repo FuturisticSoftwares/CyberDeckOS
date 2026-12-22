@@ -467,6 +467,17 @@ def run_browser(initial_urls: list[str]) -> int:
         text_ready = pyqtSignal(str)
         ai_ready = pyqtSignal(str)
 
+    class CyberWebPage(QWebEnginePage):
+        """Custom QWebEnginePage that opens window.open / target=_blank in a real CyberBrowser tab."""
+        def __init__(self, profile, parent, browser_win, ghost: bool = False):
+            super().__init__(profile, parent)
+            self._browser_win = browser_win
+            self._ghost = ghost
+
+        def createWindow(self, _win_type):
+            new_view = self._browser_win.open_tab("about:blank", "NEW TAB", ghost=self._ghost)
+            return new_view.page()
+
     class CyberBrowserV2(QMainWindow):
         def __init__(self, urls: list[str]):
             super().__init__()
@@ -681,7 +692,7 @@ def run_browser(initial_urls: list[str]) -> int:
         def open_tab(self, url_str: str, label: str = "Loading...", ghost: bool = False):
             view = QWebEngineView()
             prof = self.ghost_profile if ghost else self.profile
-            page = QWebEnginePage(prof, view)
+            page = CyberWebPage(prof, view, self, ghost=ghost)
             view.setPage(page)
 
             s = view.settings()
@@ -689,6 +700,8 @@ def run_browser(initial_urls: list[str]) -> int:
             s.setAttribute(QWebEngineSettings.WebAttribute.WebGLEnabled, True)
             s.setAttribute(QWebEngineSettings.WebAttribute.Accelerated2dCanvasEnabled, True)
             s.setAttribute(QWebEngineSettings.WebAttribute.LocalStorageEnabled, not ghost)
+            s.setAttribute(QWebEngineSettings.WebAttribute.LocalContentCanAccessRemoteUrls, True)
+            s.setAttribute(QWebEngineSettings.WebAttribute.LocalContentCanAccessFileUrls, True)
             s.setAttribute(QWebEngineSettings.WebAttribute.FullScreenSupportEnabled, True)
             s.setAttribute(QWebEngineSettings.WebAttribute.WebRTCPublicInterfacesOnly, True)
 
@@ -702,7 +715,8 @@ def run_browser(initial_urls: list[str]) -> int:
                     f"LOADING {prog}%..." if prog < 100 else f"CYBERBROWSER v{APP_VERSION} READY // SHIELD BLOCKED: {self.shield.blocked_count}"
                 )
             )
-            view.setUrl(QUrl(url_str))
+            if url_str and url_str != "about:blank":
+                view.setUrl(QUrl(url_str))
             return view
 
         def _close_tab(self, index: int):
