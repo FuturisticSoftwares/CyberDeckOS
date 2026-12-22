@@ -368,7 +368,13 @@ Terminal=false
 Categories=X-CyberDeck-Settings;X-CyberDeck-HUD;Settings;DesktopSettings;
 WPDTP
     command -v xdg-mime >/dev/null 2>&1 && xdg-mime default cyberdeck-explorer.desktop inode/directory 2>/dev/null || true
-    echo "[APPLIED] 21 CyberExplorer HUD (Futuristic Built-In File Explorer) + Wallpapers Gallery installed!"
+    # Enable system-wide image, SVG & video thumbnail previews across KDE Plasma / Dolphin dialogs too
+    if command -v kwriteconfig6 >/dev/null 2>&1; then
+      kwriteconfig6 --file dolphinrc --group PreviewSettings --key Plugins "imagethumbnail,jpegthumbnail,svgthumbnail,ffmpegthumbs,videothumbnail,directorythumbnail" 2>/dev/null || true
+      kwriteconfig6 --file kdeglobals --group PreviewSettings --key MaximumSize 104857600 2>/dev/null || true
+      kwriteconfig6 --file kdeglobals --group PreviewSettings --key Plugins "imagethumbnail,jpegthumbnail,svgthumbnail,ffmpegthumbs,videothumbnail,directorythumbnail" 2>/dev/null || true
+    fi
+    echo "[APPLIED] 21 CyberExplorer HUD v1.2.0 (Live Image/Video/Audio Thumbnails + Hover Preview) & System Thumbnailers installed!"
   fi
   if [[ -f "${src}/scripts/cybersec-term.sh" ]]; then
     sudo cp -f "${src}/scripts/cybersec-term.sh" /usr/local/bin/cybersec-term

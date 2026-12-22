@@ -1,31 +1,42 @@
 #!/usr/bin/env python3
 """
 =============================================================================
-CyberExplorer v1.0.0 — Futuristic Sci-Fi HUD File & Folder Explorer
+CyberExplorer v1.2.0 — Futuristic Sci-Fi HUD File & Media Explorer
 Platform   : CyberDeckOS PROFESSIONAL (KDE Plasma 6 / Native PyQt6)
 Repository : https://github.com/FuturisticSoftwares/CyberDeckOS
 Features   :
-  • Animated Holographic Radar Header & Smooth HUD Transition Sweep
-  • Live Auto-Sync across ALL 16 CyberDeckOS Themes (~/.config/cyberdeck-theme.conf)
-  • Dual Mode Views: Tactical HUD Icon Grid + Detailed Telemetry Table
-  • Split-Pane Dual Folder Explorer Mode + Live Search Filter + Hidden Dotfiles
-  • Right-Side Holographic Inspector: Image/4K Wallpaper Preview, Code/Text
-    Preview, Live SHA-256 Hash Verifier, Permissions, Size & 1-Click Wallpaper Set
-  • Full Native File Ops: Open, New Folder, New File, Rename, Copy/Cut/Paste,
-    Delete, Open Terminal Here, Open in VS Code, Quick Places + USB/Drives
+  • Automatic Live Thumbnails for ALL Images (PNG, JPG, WebP, GIF, SVG, BMP,
+    ICO, TIFF, AVIF), Videos (MP4, WebM, MKV, AVI, MOV via ffmpeg frame
+    extraction + duration pill), and Audio (embedded cover art / HUD wave)
+    rendered directly on EVERY Grid Card AND List Row without clicking!
+  • Non-Blocking Background Thumbnail Thread + Persistent Disk Cache
+    (~/.cache/cyberdeck-explorer/thumbs) for 60 FPS scrolling & instant loads
+  • Instant Hover Live-Preview: Moving the cursor over any image, animated
+    GIF, video (multi-frame preview scrubber), or code file updates the
+    Right-Side Holographic Inspector live without even clicking
+  • Adjustable HUD Thumbnail Zoom (S / M / L) + Grid / Detailed List Views
+  • Animated Holographic Radar Header & Live Sync across ALL 16 Themes
+  • Split-Pane Dual Folder Explorer, Live Search Filter, Hidden Dotfiles,
+    SHA-256 Verifier, 1-Click Wallpaper Apply, Native File Ops & Quick Access
 =============================================================================
 """
 
 import hashlib
 import os
-import pwd
+import queue
 import shutil
 import stat
 import subprocess
 import sys
-import time
+import tempfile
+import threading
 from datetime import datetime
 from pathlib import Path
+
+try:
+    import pwd
+except ImportError:
+    pwd = None  # type: ignore
 
 if sys.platform.startswith("linux") and not os.environ.get("QT_QPA_PLATFORM"):
     disp = os.environ.get("DISPLAY", "")
@@ -36,10 +47,22 @@ if sys.platform.startswith("linux") and not os.environ.get("QT_QPA_PLATFORM"):
     elif os.environ.get("WAYLAND_DISPLAY"):
         os.environ["QT_QPA_PLATFORM"] = "wayland"
 
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.2.0"
 THEME_STATE_PATH = Path.home() / ".config" / "cyberdeck-theme.conf"
+THUMB_CACHE_DIR = Path.home() / ".cache" / "cyberdeck-explorer" / "thumbs"
 
-IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".svg", ".ico"}
+IMAGE_EXTS = {
+    ".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".svg", ".svgz",
+    ".ico", ".tif", ".tiff", ".avif", ".ppm", ".pgm", ".pbm", ".xpm",
+}
+VIDEO_EXTS = {
+    ".mp4", ".webm", ".mkv", ".avi", ".mov", ".m4v", ".flv", ".wmv",
+    ".ts", ".ogv", ".mpg", ".mpeg", ".3gp",
+}
+AUDIO_EXTS = {
+    ".mp3", ".ogg", ".wav", ".flac", ".m4a", ".aac", ".opus", ".wma",
+}
+MEDIA_EXTS = VIDEO_EXTS | AUDIO_EXTS
 TEXT_EXTS = {
     ".py", ".sh", ".bash", ".zsh", ".js", ".mjs", ".ts", ".json", ".html",
     ".css", ".md", ".txt", ".conf", ".cfg", ".ini", ".yml", ".yaml", ".toml",
@@ -47,7 +70,12 @@ TEXT_EXTS = {
     ".c", ".h", ".cpp", ".rs", ".go", ".java", ".sql", ".csv", ".log",
 }
 ARCHIVE_EXTS = {".zip", ".tar", ".gz", ".bz2", ".xz", ".7z", ".rar", ".zst", ".deb", ".iso"}
-MEDIA_EXTS = {".mp4", ".webm", ".mkv", ".avi", ".mov", ".mp3", ".ogg", ".wav", ".flac", ".m4a"}
+
+ZOOM_PRESETS = {
+    "S": (118, 74, 134, 114),   # icon_w, icon_h, grid_w, grid_h
+    "M": (164, 102, 182, 144),
+    "L": (224, 136, 244, 180),
+}
 
 
 def read_theme_palette() -> tuple[str, str, str]:
@@ -75,14 +103,27 @@ def human_size(num_bytes: int) -> str:
     return "0 B"
 
 
+def format_duration(seconds: float) -> str:
+    if seconds <= 0:
+        return ""
+    total = int(round(seconds))
+    h, rem = divmod(total, 3600)
+    m, s = divmod(rem, 60)
+    if h > 0:
+        return f"{h}:{m:02d}:{s:02d}"
+    return f"{m:02d}:{s:02d}"
+
+
 def entry_glyph(p: Path, is_dir: bool) -> str:
     if is_dir:
         return "📁"
     ext = p.suffix.lower()
     if ext in IMAGE_EXTS:
         return "🖼"
-    if ext in MEDIA_EXTS:
+    if ext in VIDEO_EXTS:
         return "🎬"
+    if ext in AUDIO_EXTS:
+        return "🎵"
     if ext in ARCHIVE_EXTS:
         return "📦"
     if ext in (".py", ".sh", ".js", ".mjs", ".go", ".rs", ".c", ".cpp"):
@@ -119,9 +160,127 @@ def detect_mounts() -> list[tuple[str, Path]]:
     return mounts
 
 
+def probe_media_info(path: Path) -> tuple[float, str]:
+    """Return (duration_seconds, 'WxH' or codec label) using ffprobe if available."""
+    ffprobe = shutil.which("ffprobe")
+    if not ffprobe:
+        return 0.0, ""
+    try:
+        res = subprocess.run(
+            [
+                ffprobe, "-v", "error",
+                "-show_entries", "format=duration:stream=width,height,codec_type",
+                "-of", "default=noprint_wrappers=1",
+                str(path),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=3,
+        )
+        dur = 0.0
+        w = h = ""
+        for ln in res.stdout.splitlines():
+            if ln.startswith("duration="):
+                try:
+                    dur = float(ln.split("=", 1)[1].strip())
+                except ValueError:
+                    pass
+            elif ln.startswith("width=") and not w:
+                val = ln.split("=", 1)[1].strip()
+                if val.isdigit() and int(val) > 0:
+                    w = val
+            elif ln.startswith("height=") and not h:
+                val = ln.split("=", 1)[1].strip()
+                if val.isdigit() and int(val) > 0:
+                    h = val
+        dim = f"{w}x{h}" if (w and h) else ""
+        return dur, dim
+    except Exception:
+        return 0.0, ""
+
+
+def extract_video_frame(path: Path, out_file: Path, seek_sec: float = 1.0, max_w: int = 320) -> bool:
+    """Extract a crisp video frame to out_file using ffmpegthumbnailer or ffmpeg."""
+    thumb_bin = shutil.which("ffmpegthumbnailer")
+    if thumb_bin and seek_sec <= 1.5:
+        try:
+            res = subprocess.run(
+                [thumb_bin, "-i", str(path), "-o", str(out_file), "-s", str(max_w), "-q", "8"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=4,
+            )
+            if res.returncode == 0 and out_file.exists() and out_file.stat().st_size > 256:
+                return True
+        except Exception:
+            pass
+
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        return False
+
+    for ss in (f"{seek_sec:.2f}", "0"):
+        try:
+            res = subprocess.run(
+                [
+                    ffmpeg, "-hide_banner", "-loglevel", "error",
+                    "-ss", ss, "-i", str(path),
+                    "-frames:v", "1",
+                    "-vf", f"scale='min({max_w},iw)':-2",
+                    "-q:v", "3", "-y", str(out_file),
+                ],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=5,
+            )
+            if res.returncode == 0 and out_file.exists() and out_file.stat().st_size > 256:
+                return True
+        except Exception:
+            continue
+    return False
+
+
+def extract_audio_cover(path: Path, out_file: Path) -> bool:
+    """Extract embedded cover art from MP3/FLAC/M4A/OGG if present."""
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        return False
+    try:
+        res = subprocess.run(
+            [
+                ffmpeg, "-hide_banner", "-loglevel", "error",
+                "-i", str(path), "-an", "-vcodec", "mjpeg",
+                "-frames:v", "1", "-y", str(out_file),
+            ],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=3,
+        )
+        return res.returncode == 0 and out_file.exists() and out_file.stat().st_size > 256
+    except Exception:
+        return False
+
+
 def run_gui(start_dir: str | None = None) -> int:
-    from PyQt6.QtCore import QRectF, QSize, Qt, QTimer, pyqtSignal
-    from PyQt6.QtGui import QAction, QColor, QFont, QKeySequence, QLinearGradient, QPainter, QPen, QPixmap, QShortcut
+    from PyQt6.QtCore import QPointF, QRectF, QSize, Qt, QThread, QTimer, pyqtSignal
+    from PyQt6.QtGui import (
+        QAction,
+        QBrush,
+        QColor,
+        QFont,
+        QIcon,
+        QImage,
+        QImageReader,
+        QKeySequence,
+        QLinearGradient,
+        QMovie,
+        QPainter,
+        QPainterPath,
+        QPen,
+        QPixmap,
+        QPolygonF,
+        QShortcut,
+    )
     from PyQt6.QtWidgets import (
         QAbstractItemView,
         QApplication,
@@ -146,6 +305,432 @@ def run_gui(start_dir: str | None = None) -> int:
         QWidget,
     )
 
+    try:
+        THUMB_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    except Exception:
+        pass
+
+    # -------------------------------------------------------------------------
+    # Thread-Safe HUD Thumbnail Card Renderer (QImage only — safe in QThread!)
+    # -------------------------------------------------------------------------
+    def render_hud_card(
+        src_img: QImage | None,
+        w: int,
+        h: int,
+        c1_hex: str,
+        c2_hex: str,
+        badge: str = "",
+        bottom_tag: str = "",
+        is_video: bool = False,
+        is_dir: bool = False,
+        is_audio: bool = False,
+        fallback_tag: str = "FILE",
+    ) -> QImage:
+        img = QImage(w, h, QImage.Format.Format_ARGB32_Premultiplied)
+        img.fill(Qt.GlobalColor.transparent)
+        c1 = QColor(c1_hex)
+        c2 = QColor(c2_hex)
+
+        p = QPainter(img)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
+
+        # Rounded dark obsidian HUD card backdrop
+        card_rect = QRectF(1.5, 1.5, w - 3.0, h - 3.0)
+        clip_path = QPainterPath()
+        clip_path.addRoundedRect(card_rect, 7.0, 7.0)
+
+        bg_grad = QLinearGradient(0, 0, w, h)
+        bg_grad.setColorAt(0.0, QColor(4, 12, 24))
+        bg_grad.setColorAt(1.0, QColor(2, 7, 15))
+        p.fillPath(clip_path, bg_grad)
+
+        p.save()
+        p.setClipPath(clip_path)
+
+        if src_img is not None and not src_img.isNull():
+            # Subtle cyber grid behind transparent PNGs/SVGs
+            p.setPen(QPen(QColor(c1.red(), c1.green(), c1.blue(), 18), 1))
+            step = max(12, w // 12)
+            for gx in range(0, w, step):
+                p.drawLine(gx, 0, gx, h)
+            for gy in range(0, h, step):
+                p.drawLine(0, gy, w, gy)
+
+            # Scale photo/video frame cleanly to fill card without distortion
+            inner_w = max(8, w - 4)
+            inner_h = max(8, h - 4)
+            aspect_src = src_img.width() / max(1, src_img.height())
+            aspect_box = inner_w / max(1, inner_h)
+            # Fill nicely for landscape media, preserve full frame for icons/tall art
+            if 0.65 <= (aspect_src / aspect_box) <= 1.65:
+                scaled = src_img.scaled(
+                    inner_w, inner_h,
+                    Qt.AspectRatioMode.KeepAspectRatioByExpanding,
+                    Qt.TransformationMode.SmoothTransformation,
+                )
+                sx = max(0, (scaled.width() - inner_w) // 2)
+                sy = max(0, (scaled.height() - inner_h) // 2)
+                p.drawImage(2, 2, scaled, sx, sy, inner_w, inner_h)
+            else:
+                scaled = src_img.scaled(
+                    inner_w - 6, inner_h - 6,
+                    Qt.AspectRatioMode.KeepAspectRatio,
+                    Qt.TransformationMode.SmoothTransformation,
+                )
+                dx = (w - scaled.width()) // 2
+                dy = (h - scaled.height()) // 2
+                p.drawImage(dx, dy, scaled)
+
+            # Soft bottom readability gradient when video/tag overlays exist
+            if is_video or bottom_tag:
+                btm = QLinearGradient(0, h * 0.58, 0, h)
+                btm.setColorAt(0.0, QColor(0, 0, 0, 0))
+                btm.setColorAt(1.0, QColor(2, 8, 16, 210))
+                p.fillRect(QRectF(0, h * 0.58, w, h * 0.42), btm)
+
+        elif is_dir:
+            # Futuristic Holographic Folder Graphic
+            fw = w * 0.54
+            fh = h * 0.50
+            fx = (w - fw) / 2.0
+            fy = (h - fh) / 2.0 + 3.0
+
+            tab = QPainterPath()
+            tab.moveTo(fx, fy + 4)
+            tab.lineTo(fx, fy - 7)
+            tab.lineTo(fx + fw * 0.42, fy - 7)
+            tab.lineTo(fx + fw * 0.52, fy + 2)
+            tab.lineTo(fx + fw, fy + 2)
+            tab.lineTo(fx + fw, fy + fh)
+            tab.lineTo(fx, fy + fh)
+            tab.closeSubpath()
+
+            fgrad = QLinearGradient(fx, fy - 7, fx, fy + fh)
+            fgrad.setColorAt(0.0, QColor(c2.red(), c2.green(), c2.blue(), 110))
+            fgrad.setColorAt(1.0, QColor(c1.red(), c1.green(), c1.blue(), 38))
+            p.fillPath(tab, fgrad)
+            p.setPen(QPen(c2, 1.8))
+            p.drawPath(tab)
+
+            # Inner glowing data lines
+            p.setPen(QPen(QColor(c1.red(), c1.green(), c1.blue(), 165), 1.2))
+            p.drawLine(int(fx + 8), int(fy + fh * 0.46), int(fx + fw - 8), int(fy + fh * 0.46))
+            p.drawLine(int(fx + 8), int(fy + fh * 0.68), int(fx + fw * 0.66), int(fy + fh * 0.68))
+
+        elif is_audio:
+            # Neon Audio Equalizer HUD Card
+            bars = [0.28, 0.52, 0.85, 0.62, 0.94, 0.48, 0.76, 0.40, 0.68, 0.34]
+            bw = max(4.0, (w * 0.68) / (len(bars) * 1.5))
+            start_x = (w - len(bars) * bw * 1.45) / 2.0
+            base_y = h * 0.76
+            max_bh = h * 0.48
+            for idx, amp in enumerate(bars):
+                bh = max_bh * amp
+                bx = start_x + idx * bw * 1.45
+                col = c2 if idx % 2 == 0 else c1
+                p.fillRect(QRectF(bx, base_y - bh, bw, bh), QColor(col.red(), col.green(), col.blue(), 205))
+
+        else:
+            # Futuristic Holographic Document / Code / Binary Badge
+            p.setPen(QPen(QColor(c1.red(), c1.green(), c1.blue(), 26), 1))
+            for gx in range(8, w, 16):
+                p.drawLine(gx, 0, gx, h)
+            doc_w = w * 0.42
+            doc_h = h * 0.56
+            dx = (w - doc_w) / 2.0
+            dy = (h - doc_h) / 2.0
+            fold = min(12.0, doc_w * 0.25)
+            dpath = QPainterPath()
+            dpath.moveTo(dx, dy)
+            dpath.lineTo(dx + doc_w - fold, dy)
+            dpath.lineTo(dx + doc_w, dy + fold)
+            dpath.lineTo(dx + doc_w, dy + doc_h)
+            dpath.lineTo(dx, dy + doc_h)
+            dpath.closeSubpath()
+            p.fillPath(dpath, QColor(8, 24, 42, 190))
+            p.setPen(QPen(c1, 1.5))
+            p.drawPath(dpath)
+
+            p.setPen(c2)
+            p.setFont(QFont("JetBrains Mono", max(7, min(11, h // 9)), QFont.Weight.Bold))
+            p.drawText(QRectF(dx, dy + 4, doc_w, doc_h - 4), Qt.AlignmentFlag.AlignCenter, fallback_tag[:6])
+
+        # Center translucent play emblem for Videos
+        if is_video and w >= 72:
+            r = max(12.0, min(20.0, h * 0.21))
+            cx, cy = w / 2.0, h / 2.0
+            p.setBrush(QBrush(QColor(3, 12, 24, 185)))
+            p.setPen(QPen(c1, 1.8))
+            p.drawEllipse(QPointF(cx, cy), r, r)
+            tri = QPolygonF([
+                QPointF(cx - r * 0.30, cy - r * 0.46),
+                QPointF(cx + r * 0.52, cy),
+                QPointF(cx - r * 0.30, cy + r * 0.46),
+            ])
+            p.setBrush(QBrush(c2))
+            p.setPen(Qt.PenStyle.NoPen)
+            p.drawPolygon(tri)
+
+        # Top-right sleek format badge pill (e.g., PNG, JPG, MP4, SVG)
+        if badge and w >= 90:
+            p.setFont(QFont("JetBrains Mono", max(7, min(8, h // 12)), QFont.Weight.Bold))
+            bw_px = max(28, len(badge) * 7 + 10)
+            bh_px = 15
+            bx = w - bw_px - 5
+            by = 5
+            p.setBrush(QBrush(QColor(3, 12, 24, 215)))
+            p.setPen(QPen(QColor(c1.red(), c1.green(), c1.blue(), 195), 1.0))
+            p.drawRoundedRect(QRectF(bx, by, bw_px, bh_px), 3.5, 3.5)
+            p.setPen(c1)
+            p.drawText(QRectF(bx, by, bw_px, bh_px), Qt.AlignmentFlag.AlignCenter, badge)
+
+        # Bottom-right duration / resolution pill
+        if bottom_tag and w >= 90:
+            p.setFont(QFont("JetBrains Mono", 7, QFont.Weight.Bold))
+            tw_px = max(32, len(bottom_tag) * 6 + 10)
+            th_px = 15
+            tx = w - tw_px - 5
+            ty = h - th_px - 5
+            p.setBrush(QBrush(QColor(3, 12, 24, 225)))
+            p.setPen(QPen(c2, 1.0))
+            p.drawRoundedRect(QRectF(tx, ty, tw_px, th_px), 3.5, 3.5)
+            p.setPen(c2)
+            p.drawText(QRectF(tx, ty, tw_px, th_px), Qt.AlignmentFlag.AlignCenter, bottom_tag)
+
+        p.restore()
+
+        # Glowing outer HUD border + subtle corner ticks
+        border_col = QColor(c2.red(), c2.green(), c2.blue(), 165) if is_dir else QColor(c1.red(), c1.green(), c1.blue(), 145)
+        p.setPen(QPen(border_col, 1.25))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawPath(clip_path)
+
+        tick = min(9, w // 12)
+        p.setPen(QPen(c2, 1.8))
+        p.drawLine(3, 3, 3 + tick, 3)
+        p.drawLine(3, 3, 3, 3 + tick)
+        p.drawLine(w - 3, h - 3, w - 3 - tick, h - 3)
+        p.drawLine(w - 3, h - 3, w - 3, h - 3 - tick)
+        p.end()
+        return img
+
+    def load_image_fast(path: Path, target_w: int, target_h: int) -> QImage | None:
+        """Fast memory-efficient QImageReader loader with SVG/WebP/ffmpeg fallback."""
+        try:
+            reader = QImageReader(str(path))
+            reader.setAutoTransform(True)
+            orig = reader.size()
+            if orig.isValid() and orig.width() > 0 and orig.height() > 0:
+                scaled_sz = orig.scaled(
+                    max(target_w * 2, 320),
+                    max(target_h * 2, 200),
+                    Qt.AspectRatioMode.KeepAspectRatio,
+                )
+                if scaled_sz.width() > 0 and scaled_sz.height() > 0:
+                    reader.setScaledSize(scaled_sz)
+            img = reader.read()
+            if not img.isNull():
+                return img
+        except Exception:
+            pass
+
+        # Fallback: direct QImage constructor
+        try:
+            img = QImage(str(path))
+            if not img.isNull():
+                return img
+        except Exception:
+            pass
+
+        # Fallback: rsvg-convert / ImageMagick for SVG/SVGZ when qt6-svg-plugins is absent
+        ext = path.suffix.lower()
+        if ext in (".svg", ".svgz"):
+            tmp_png = THUMB_CACHE_DIR / f"_svg_{os.getpid()}_{threading.get_ident()}.png"
+            for cmd_name, cmd_args in (
+                ("rsvg-convert", ["rsvg-convert", "-w", str(max(target_w * 2, 256)), "-o", str(tmp_png), str(path)]),
+                ("magick", ["magick", "-background", "none", str(path), "-resize", f"{max(target_w * 2, 256)}x", str(tmp_png)]),
+                ("convert", ["convert", "-background", "none", str(path), "-resize", f"{max(target_w * 2, 256)}x", str(tmp_png)]),
+            ):
+                if shutil.which(cmd_name):
+                    try:
+                        res = subprocess.run(cmd_args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=4)
+                        if res.returncode == 0 and tmp_png.exists():
+                            img = QImage(str(tmp_png))
+                            tmp_png.unlink(missing_ok=True)
+                            if not img.isNull():
+                                return img
+                    except Exception:
+                        pass
+
+        # Fallback: Pillow (PIL) decode (handles WebP/TIFF/ICO when Qt imageformat plugins are absent)
+        try:
+            from PIL import Image as PilImage  # type: ignore
+            with PilImage.open(path) as pil_im:
+                pil_im = pil_im.convert("RGBA")
+                pil_im.thumbnail((max(target_w * 2, 320), max(target_h * 2, 200)))
+                data = pil_im.tobytes("raw", "RGBA")
+                qim = QImage(data, pil_im.width, pil_im.height, pil_im.width * 4, QImage.Format.Format_RGBA8888)
+                return qim.copy()
+        except Exception:
+            pass
+
+        # Fallback: ffmpeg image decode (handles AVIF/HEIC/WebP/exotic formats)
+        ffmpeg = shutil.which("ffmpeg")
+        if ffmpeg:
+            try:
+                tmp = THUMB_CACHE_DIR / f"_tmp_{os.getpid()}_{threading.get_ident()}.jpg"
+                res = subprocess.run(
+                    [
+                        ffmpeg, "-hide_banner", "-loglevel", "error",
+                        "-i", str(path), "-frames:v", "1",
+                        "-vf", f"scale='min({max(target_w * 2, 320)},iw)':-2",
+                        "-y", str(tmp),
+                    ],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    timeout=4,
+                )
+                if res.returncode == 0 and tmp.exists():
+                    img = QImage(str(tmp))
+                    tmp.unlink(missing_ok=True)
+                    if not img.isNull():
+                        return img
+            except Exception:
+                pass
+        return None
+
+    class ThumbnailWorker(QThread):
+        """Asynchronous thumbnail generator so 4K wallpapers & HD videos never lag the UI."""
+        ready = pyqtSignal(int, str, QImage, str)  # (generation, path_str, card_image, meta_badge)
+
+        def __init__(self, parent=None):
+            super().__init__(parent)
+            self._queue: queue.Queue = queue.Queue()
+            self._gen = 0
+            self._stop = False
+            self._lock = threading.Lock()
+
+        def reset_generation(self) -> int:
+            with self._lock:
+                self._gen += 1
+                gen = self._gen
+            # Drain stale items quickly
+            while True:
+                try:
+                    self._queue.get_nowait()
+                except queue.Empty:
+                    break
+            return gen
+
+        def enqueue(self, gen: int, path: Path, w: int, h: int, c1: str, c2: str):
+            self._queue.put((gen, path, w, h, c1, c2))
+
+        def stop_worker(self):
+            self._stop = True
+            self.reset_generation()
+            self._queue.put(None)
+            self.wait(1200)
+
+        def _cache_key(self, path: Path, w: int, h: int) -> Path:
+            try:
+                st = path.lstat()
+                raw = f"{path}|{st.st_mtime_ns}|{st.st_size}|{w}x{h}"
+            except Exception:
+                raw = f"{path}|{w}x{h}"
+            digest = hashlib.sha1(raw.encode("utf-8", errors="ignore")).hexdigest()
+            return THUMB_CACHE_DIR / f"{digest}.jpg"
+
+        def run(self):
+            while not self._stop:
+                task = self._queue.get()
+                if task is None or self._stop:
+                    break
+                gen, path, w, h, c1, c2 = task
+                with self._lock:
+                    if gen != self._gen:
+                        continue
+
+                try:
+                    if not path.exists() or path.is_dir():
+                        continue
+                    ext = path.suffix.lower()
+                    cache_jpg = self._cache_key(path, w, h)
+                    raw_img: QImage | None = None
+                    meta_tag = ""
+                    badge = ext.lstrip(".").upper()[:5]
+
+                    if ext in IMAGE_EXTS:
+                        if cache_jpg.exists():
+                            loaded = QImage(str(cache_jpg))
+                            if not loaded.isNull():
+                                raw_img = loaded
+                        if raw_img is None:
+                            raw_img = load_image_fast(path, w, h)
+                            if raw_img is not None and not raw_img.isNull() and ext not in (".svg", ".svgz", ".ico"):
+                                try:
+                                    save_img = raw_img.scaled(
+                                        max(w * 2, 260), max(h * 2, 160),
+                                        Qt.AspectRatioMode.KeepAspectRatio,
+                                        Qt.TransformationMode.SmoothTransformation,
+                                    )
+                                    save_img.save(str(cache_jpg), "JPG", 86)
+                                except Exception:
+                                    pass
+                        if raw_img is not None and not raw_img.isNull():
+                            card = render_hud_card(raw_img, w, h, c1, c2, badge=badge)
+                            with self._lock:
+                                if gen == self._gen:
+                                    self.ready.emit(gen, str(path), card, badge)
+
+                    elif ext in VIDEO_EXTS:
+                        dur_s, dim = probe_media_info(path)
+                        meta_tag = format_duration(dur_s) or dim
+                        if cache_jpg.exists():
+                            loaded = QImage(str(cache_jpg))
+                            if not loaded.isNull():
+                                raw_img = loaded
+                        if raw_img is None:
+                            seek = min(max(0.5, dur_s * 0.15), 4.0) if dur_s > 1.5 else 0.2
+                            if extract_video_frame(path, cache_jpg, seek_sec=seek, max_w=max(w * 2, 320)):
+                                loaded = QImage(str(cache_jpg))
+                                if not loaded.isNull():
+                                    raw_img = loaded
+                        card = render_hud_card(
+                            raw_img, w, h, c1, c2,
+                            badge=badge or "VID",
+                            bottom_tag=meta_tag,
+                            is_video=True,
+                            fallback_tag="VIDEO",
+                        )
+                        with self._lock:
+                            if gen == self._gen:
+                                self.ready.emit(gen, str(path), card, meta_tag)
+
+                    elif ext in AUDIO_EXTS:
+                        dur_s, _ = probe_media_info(path)
+                        meta_tag = format_duration(dur_s)
+                        if cache_jpg.exists():
+                            loaded = QImage(str(cache_jpg))
+                            if not loaded.isNull():
+                                raw_img = loaded
+                        if raw_img is None and extract_audio_cover(path, cache_jpg):
+                            loaded = QImage(str(cache_jpg))
+                            if not loaded.isNull():
+                                raw_img = loaded
+                        card = render_hud_card(
+                            raw_img, w, h, c1, c2,
+                            badge=badge or "AUD",
+                            bottom_tag=meta_tag,
+                            is_audio=(raw_img is None),
+                            fallback_tag="AUDIO",
+                        )
+                        with self._lock:
+                            if gen == self._gen:
+                                self.ready.emit(gen, str(path), card, meta_tag)
+                except Exception:
+                    continue
+
     class HudAnimatedHeader(QWidget):
         """Animated Sci-Fi Scanning Bar & Holographic Telemetry Banner."""
         def __init__(self, c1: str, c2: str):
@@ -155,7 +740,7 @@ def run_gui(start_dir: str | None = None) -> int:
             self.theme_name = "cryo-cyan"
             self._phase = 0.0
             self._sweep = 0.0
-            self.status_right = "READY"
+            self.status_right = "LIVE PREVIEW ENGINE: ACTIVE"
             self.setFixedHeight(38)
 
         def set_palette(self, c1: str, c2: str, tname: str):
@@ -178,19 +763,16 @@ def run_gui(start_dir: str | None = None) -> int:
             p.setRenderHint(QPainter.RenderHint.Antialiasing)
             w, h = self.width(), self.height()
 
-            # Deep obsidian HUD gradient backdrop
             grad = QLinearGradient(0, 0, w, 0)
             grad.setColorAt(0.0, QColor(4, 12, 24))
             grad.setColorAt(0.5, QColor(7, 22, 38))
             grad.setColorAt(1.0, QColor(4, 12, 24))
             p.fillRect(0, 0, w, h, grad)
 
-            # Animated subtle telemetry grid ticks
             p.setPen(QPen(QColor(self.c1.red(), self.c1.green(), self.c1.blue(), 28), 1))
             for x in range(0, w, 24):
                 p.drawLine(x, 0, x, h)
 
-            # Traveling radar scan pulse bar along bottom border
             scan_x = int(self._phase * w)
             p.setPen(QPen(QColor(self.c1.red(), self.c1.green(), self.c1.blue(), 95), 1.2))
             p.drawLine(0, h - 1, w, h - 1)
@@ -200,44 +782,58 @@ def run_gui(start_dir: str | None = None) -> int:
             pulse.setColorAt(1.0, QColor(self.c1.red(), self.c1.green(), self.c1.blue(), 0))
             p.fillRect(scan_x - 120, h - 3, 240, 3, pulse)
 
-            # Navigation flash sweep transition effect
             if self._sweep > 0.01:
                 sw_alpha = int(self._sweep * 62)
                 sw_w = int((1.0 - self._sweep) * w)
                 p.fillRect(0, 0, sw_w, h, QColor(self.c1.red(), self.c1.green(), self.c1.blue(), sw_alpha))
 
-            # Left Brand & HUD Glyph
             p.setPen(self.c1)
             p.setFont(QFont("JetBrains Mono", 11, QFont.Weight.Bold))
-            p.drawText(QRectF(14, 0, 440, h), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
-                       f"◈ CYBEREXPLORER v{APP_VERSION}  //  HOLOGRAPHIC FILE & OS EXPLORER")
+            p.drawText(
+                QRectF(14, 0, 480, h),
+                Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
+                f"◈ CYBEREXPLORER v{APP_VERSION}  //  HOLOGRAPHIC MEDIA & FILE EXPLORER",
+            )
 
-            # Right live status telemetry
             p.setPen(self.c2)
             p.setFont(QFont("JetBrains Mono", 9, QFont.Weight.Bold))
-            p.drawText(QRectF(w - 430, 0, 416, h), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight,
-                       f"THEME: {self.theme_name.upper()}  •  {self.status_right}")
+            p.drawText(
+                QRectF(w - 450, 0, 436, h),
+                Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight,
+                f"THEME: {self.theme_name.upper()}  •  {self.status_right}",
+            )
             p.end()
 
     class ExplorerPane(QFrame):
-        """Single interactive HUD directory pane supporting Grid/Table view, filter & context menu."""
+        """Interactive HUD directory pane with live visual thumbnails in Grid & List views + Hover Preview."""
         path_changed = pyqtSignal(Path)
         selection_changed = pyqtSignal(object)  # Path or None
+        hover_changed = pyqtSignal(object)      # Path or None (live preview without clicking!)
         request_open_terminal = pyqtSignal(Path)
         request_set_wallpaper = pyqtSignal(Path)
-        request_clipboard = pyqtSignal(str, list)  # ('copy'|'cut'|'paste', [Path])
+        request_clipboard = pyqtSignal(str, list)
         request_status = pyqtSignal(str)
 
-        def __init__(self, initial_dir: Path):
+        def __init__(self, initial_dir: Path, c1: str, c2: str):
             super().__init__()
             self.setObjectName("explorerPane")
+            self.c1 = c1
+            self.c2 = c2
             self.current_dir = initial_dir if initial_dir.exists() else Path.home()
             self.history: list[Path] = [self.current_dir]
             self.hist_idx = 0
             self.show_hidden = False
-            self.view_mode = "list"  # "list" | "grid"
+            self.view_mode = "grid"  # Visual HUD Thumbnail Grid ON by default!
+            self.zoom_key = "M"
             self._entries: list[Path] = []
-            self._flash_alpha = 0.0
+            self._grid_map: dict[str, QListWidgetItem] = {}
+            self._table_map: dict[str, QTableWidgetItem] = {}
+            self._icon_mem_cache: dict[tuple[str, int, int], QIcon] = {}
+            self._thumb_gen = 0
+
+            self.thumb_worker = ThumbnailWorker(self)
+            self.thumb_worker.ready.connect(self._on_thumb_ready)
+            self.thumb_worker.start()
 
             lay = QVBoxLayout(self)
             lay.setContentsMargins(6, 6, 6, 6)
@@ -269,7 +865,7 @@ def run_gui(start_dir: str | None = None) -> int:
 
             self.filter_edit = QLineEdit()
             self.filter_edit.setPlaceholderText("🔍 Filter...")
-            self.filter_edit.setFixedWidth(155)
+            self.filter_edit.setFixedWidth(145)
             self.filter_edit.textChanged.connect(lambda _t: self._render_entries())
             nav.addWidget(self.filter_edit)
             lay.addLayout(nav)
@@ -283,15 +879,18 @@ def run_gui(start_dir: str | None = None) -> int:
             crumb_wrap.setFixedHeight(24)
             lay.addWidget(crumb_wrap)
 
-            # Table View (Detailed Telemetry List)
+            # Table View (Detailed Telemetry List WITH Live 48x30 Thumbnails!)
             self.table = QTableWidget(0, 5)
-            self.table.setHorizontalHeaderLabels(["NAME", "SIZE", "TYPE", "PERMISSIONS", "MODIFIED"])
+            self.table.setHorizontalHeaderLabels(["PREVIEW / NAME", "SIZE", "TYPE", "PERMISSIONS", "MODIFIED"])
             self.table.verticalHeader().setVisible(False)
+            self.table.verticalHeader().setDefaultSectionSize(38)
+            self.table.setIconSize(QSize(52, 32))
             self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
             self.table.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
             self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
             self.table.setShowGrid(False)
             self.table.setAlternatingRowColors(True)
+            self.table.setMouseTracking(True)
             hdr = self.table.horizontalHeader()
             hdr.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
             hdr.setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
@@ -300,24 +899,30 @@ def run_gui(start_dir: str | None = None) -> int:
             hdr.setSectionResizeMode(4, QHeaderView.ResizeMode.ResizeToContents)
             self.table.itemSelectionChanged.connect(self._emit_selection)
             self.table.cellDoubleClicked.connect(self._on_table_dblclick)
+            self.table.cellEntered.connect(self._on_table_hover)
             self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
             self.table.customContextMenuRequested.connect(self._show_context_menu)
+            self.table.hide()
             lay.addWidget(self.table, 1)
 
-            # Grid View (Tactical HUD Icon Cards)
+            # Grid View (Large Live Holographic Media & File Preview Cards!)
             self.grid = QListWidget()
             self.grid.setViewMode(QListWidget.ViewMode.IconMode)
             self.grid.setResizeMode(QListWidget.ResizeMode.Adjust)
             self.grid.setMovement(QListWidget.Movement.Static)
-            self.grid.setSpacing(8)
-            self.grid.setGridSize(QSize(112, 78))
+            self.grid.setFlow(QListWidget.Flow.LeftToRight)
+            self.grid.setWrapping(True)
+            self.grid.setUniformItemSizes(True)
+            self.grid.setSpacing(10)
             self.grid.setWordWrap(True)
+            self.grid.setMouseTracking(True)
             self.grid.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
             self.grid.itemSelectionChanged.connect(self._emit_selection)
             self.grid.itemDoubleClicked.connect(self._on_grid_dblclick)
+            self.grid.itemEntered.connect(self._on_grid_hover)
             self.grid.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
             self.grid.customContextMenuRequested.connect(self._show_context_menu)
-            self.grid.hide()
+            self._apply_zoom_geometry()
             lay.addWidget(self.grid, 1)
 
             # Signals
@@ -329,6 +934,24 @@ def run_gui(start_dir: str | None = None) -> int:
 
             self.navigate(self.current_dir, record=False)
 
+        def set_palette(self, c1: str, c2: str):
+            self.c1 = c1
+            self.c2 = c2
+            self._icon_mem_cache.clear()
+            self._render_entries()
+
+        def set_zoom(self, zoom_key: str):
+            if zoom_key not in ZOOM_PRESETS:
+                return
+            self.zoom_key = zoom_key
+            self._apply_zoom_geometry()
+            self._render_entries()
+
+        def _apply_zoom_geometry(self):
+            iw, ih, gw, gh = ZOOM_PRESETS.get(self.zoom_key, ZOOM_PRESETS["M"])
+            self.grid.setIconSize(QSize(iw, ih))
+            self.grid.setGridSize(QSize(gw, gh))
+
         def set_view_mode(self, mode: str):
             self.view_mode = "grid" if mode == "grid" else "list"
             self.table.setVisible(self.view_mode == "list")
@@ -338,6 +961,65 @@ def run_gui(start_dir: str | None = None) -> int:
         def set_show_hidden(self, show: bool):
             self.show_hidden = bool(show)
             self.refresh()
+
+        def shutdown(self):
+            self.thumb_worker.stop_worker()
+
+        def _placeholder_icon(self, p: Path, is_dir: bool, w: int, h: int) -> QIcon:
+            ext = p.suffix.lower()
+            if is_dir:
+                key = ("__DIR__", w, h)
+                if key not in self._icon_mem_cache:
+                    img = render_hud_card(None, w, h, self.c1, self.c2, is_dir=True, badge="DIR")
+                    self._icon_mem_cache[key] = QIcon(QPixmap.fromImage(img))
+                return self._icon_mem_cache[key]
+
+            if ext in IMAGE_EXTS:
+                tag = ext.lstrip(".").upper()[:5] or "IMG"
+                key = (f"__IMG_{tag}", w, h)
+                if key not in self._icon_mem_cache:
+                    img = render_hud_card(None, w, h, self.c1, self.c2, badge=tag, fallback_tag=tag)
+                    self._icon_mem_cache[key] = QIcon(QPixmap.fromImage(img))
+                return self._icon_mem_cache[key]
+
+            if ext in VIDEO_EXTS:
+                tag = ext.lstrip(".").upper()[:5] or "VID"
+                key = (f"__VID_{tag}", w, h)
+                if key not in self._icon_mem_cache:
+                    img = render_hud_card(None, w, h, self.c1, self.c2, badge=tag, is_video=True, fallback_tag="VIDEO")
+                    self._icon_mem_cache[key] = QIcon(QPixmap.fromImage(img))
+                return self._icon_mem_cache[key]
+
+            if ext in AUDIO_EXTS:
+                tag = ext.lstrip(".").upper()[:5] or "AUD"
+                key = (f"__AUD_{tag}", w, h)
+                if key not in self._icon_mem_cache:
+                    img = render_hud_card(None, w, h, self.c1, self.c2, badge=tag, is_audio=True, fallback_tag="AUDIO")
+                    self._icon_mem_cache[key] = QIcon(QPixmap.fromImage(img))
+                return self._icon_mem_cache[key]
+
+            tag = ext.lstrip(".").upper()[:5] or "FILE"
+            key = (f"__FILE_{tag}", w, h)
+            if key not in self._icon_mem_cache:
+                img = render_hud_card(None, w, h, self.c1, self.c2, fallback_tag=tag)
+                self._icon_mem_cache[key] = QIcon(QPixmap.fromImage(img))
+            return self._icon_mem_cache[key]
+
+        def _on_thumb_ready(self, gen: int, path_str: str, card_img: QImage, _meta: str):
+            if gen != self._thumb_gen or card_img.isNull():
+                return
+            icon = QIcon(QPixmap.fromImage(card_img))
+            if self.view_mode == "grid":
+                iw, ih, _, _ = ZOOM_PRESETS.get(self.zoom_key, ZOOM_PRESETS["M"])
+                self._icon_mem_cache[(path_str, iw, ih)] = icon
+                it = self._grid_map.get(path_str)
+                if it is not None:
+                    it.setIcon(icon)
+            else:
+                self._icon_mem_cache[(path_str, 52, 32)] = icon
+                it = self._table_map.get(path_str)
+                if it is not None:
+                    it.setIcon(icon)
 
         def _rebuild_breadcrumbs(self):
             while self.crumb_bar.count():
@@ -426,10 +1108,20 @@ def run_gui(start_dir: str | None = None) -> int:
 
         def _render_entries(self):
             items = self._filtered()
+            self._thumb_gen = self.thumb_worker.reset_generation()
+            self._grid_map.clear()
+            self._table_map.clear()
+
+            # Keep in-memory icon cache bounded so RAM stays feather-light
+            if len(self._icon_mem_cache) > 600:
+                self._icon_mem_cache.clear()
+
             if self.view_mode == "list":
+                tw, th = 52, 32
                 self.table.setRowCount(len(items))
                 for row, p in enumerate(items):
                     is_dir = p.is_dir()
+                    p_str = str(p)
                     try:
                         st = p.lstat()
                         sz = "<DIR>" if is_dir else human_size(st.st_size)
@@ -438,31 +1130,49 @@ def run_gui(start_dir: str | None = None) -> int:
                     except Exception:
                         sz, mode, mtime = "--", "----------", "--"
                     ftype = "Folder" if is_dir else ((p.suffix.lstrip(".").upper() + " File") if p.suffix else "File")
-                    name_it = QTableWidgetItem(f"{entry_glyph(p, is_dir)}  {p.name}")
-                    name_it.setData(Qt.ItemDataRole.UserRole, str(p))
+
+                    cached = self._icon_mem_cache.get((p_str, tw, th))
+                    icon = cached if cached is not None else self._placeholder_icon(p, is_dir, tw, th)
+                    name_it = QTableWidgetItem(icon, p.name)
+                    name_it.setData(Qt.ItemDataRole.UserRole, p_str)
                     if is_dir:
-                        name_it.setForeground(QColor("#6aff9c"))
+                        name_it.setForeground(QColor(self.c2))
                     self.table.setItem(row, 0, name_it)
                     self.table.setItem(row, 1, QTableWidgetItem(sz))
                     self.table.setItem(row, 2, QTableWidgetItem(ftype))
                     self.table.setItem(row, 3, QTableWidgetItem(mode))
                     self.table.setItem(row, 4, QTableWidgetItem(mtime))
+                    self._table_map[p_str] = name_it
+
+                    if cached is None and not is_dir and p.suffix.lower() in (IMAGE_EXTS | VIDEO_EXTS | AUDIO_EXTS):
+                        self.thumb_worker.enqueue(self._thumb_gen, p, tw, th, self.c1, self.c2)
             else:
+                iw, ih, _, _ = ZOOM_PRESETS.get(self.zoom_key, ZOOM_PRESETS["M"])
+                max_chars = 16 if self.zoom_key == "S" else (21 if self.zoom_key == "M" else 28)
                 self.grid.clear()
                 for p in items:
                     is_dir = p.is_dir()
-                    short = p.name if len(p.name) <= 18 else (p.name[:15] + "...")
-                    it = QListWidgetItem(f"{entry_glyph(p, is_dir)}\n{short}")
-                    it.setData(Qt.ItemDataRole.UserRole, str(p))
-                    it.setToolTip(p.name)
-                    it.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                    p_str = str(p)
+                    short = p.name if len(p.name) <= max_chars else (p.name[: max_chars - 3] + "...")
+                    cached = self._icon_mem_cache.get((p_str, iw, ih))
+                    icon = cached if cached is not None else self._placeholder_icon(p, is_dir, iw, ih)
+                    it = QListWidgetItem(icon, short)
+                    it.setData(Qt.ItemDataRole.UserRole, p_str)
+                    it.setToolTip(f"{p.name}\n{p_str}")
+                    it.setTextAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop)
                     if is_dir:
-                        it.setForeground(QColor("#6aff9c"))
+                        it.setForeground(QColor(self.c2))
                     self.grid.addItem(it)
+                    self._grid_map[p_str] = it
+
+                    if cached is None and not is_dir and p.suffix.lower() in (IMAGE_EXTS | VIDEO_EXTS | AUDIO_EXTS):
+                        self.thumb_worker.enqueue(self._thumb_gen, p, iw, ih, self.c1, self.c2)
 
             dirs = sum(1 for x in items if x.is_dir())
             files = len(items) - dirs
-            self.request_status.emit(f"{len(items)} items ({dirs} folders, {files} files) — {self.current_dir}")
+            media_cnt = sum(1 for x in items if (not x.is_dir()) and x.suffix.lower() in (IMAGE_EXTS | VIDEO_EXTS | AUDIO_EXTS))
+            extra = f" • {media_cnt} live previews" if media_cnt else ""
+            self.request_status.emit(f"{len(items)} items ({dirs} folders, {files} files{extra}) — {self.current_dir}")
 
         def selected_paths(self) -> list[Path]:
             paths: list[Path] = []
@@ -482,12 +1192,24 @@ def run_gui(start_dir: str | None = None) -> int:
             sel = self.selected_paths()
             self.selection_changed.emit(sel[0] if sel else None)
 
+        def _on_grid_hover(self, item: QListWidgetItem):
+            if item and item.data(Qt.ItemDataRole.UserRole):
+                self.hover_changed.emit(Path(item.data(Qt.ItemDataRole.UserRole)))
+
+        def _on_table_hover(self, row: int, _col: int):
+            it = self.table.item(row, 0)
+            if it and it.data(Qt.ItemDataRole.UserRole):
+                self.hover_changed.emit(Path(it.data(Qt.ItemDataRole.UserRole)))
+
         def open_path(self, p: Path):
             if p.is_dir():
                 self.navigate(p)
                 return
             try:
-                if shutil.which("xdg-open"):
+                ext = p.suffix.lower()
+                if ext in (VIDEO_EXTS | AUDIO_EXTS) and shutil.which("mpv"):
+                    subprocess.Popen(["mpv", "--force-window=yes", str(p)], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                elif shutil.which("xdg-open"):
                     subprocess.Popen(["xdg-open", str(p)], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 else:
                     self.request_status.emit(f"Selected: {p}")
@@ -566,7 +1288,7 @@ def run_gui(start_dir: str | None = None) -> int:
 
             if len(sel) == 1:
                 p = sel[0]
-                a_open = QAction("▶ Open", self)
+                a_open = QAction("▶ Open / Play", self)
                 a_open.triggered.connect(lambda: self.open_path(p))
                 menu.addAction(a_open)
                 if p.is_file() and p.suffix.lower() in IMAGE_EXTS:
@@ -612,16 +1334,111 @@ def run_gui(start_dir: str | None = None) -> int:
 
             menu.exec(widget.viewport().mapToGlobal(pos))
 
+    class InspectorPreviewLoader(QThread):
+        """Non-blocking inspector frame extractor for large 4K images & multi-frame video preview."""
+        frame_ready = pyqtSignal(int, QImage, str)  # (token, image, extra_info)
+
+        def __init__(self, parent=None):
+            super().__init__(parent)
+            self._queue: queue.Queue = queue.Queue()
+            self._token = 0
+            self._stop = False
+            self._lock = threading.Lock()
+
+        def request(self, path: Path) -> int:
+            with self._lock:
+                self._token += 1
+                tok = self._token
+            while True:
+                try:
+                    self._queue.get_nowait()
+                except queue.Empty:
+                    break
+            self._queue.put((tok, path))
+            return tok
+
+        def stop_worker(self):
+            self._stop = True
+            self._queue.put(None)
+            self.wait(1000)
+
+        def run(self):
+            tmp_dir = Path(tempfile.gettempdir()) / f"cd_insp_{os.getpid()}"
+            tmp_dir.mkdir(parents=True, exist_ok=True)
+            while not self._stop:
+                item = self._queue.get()
+                if item is None or self._stop:
+                    break
+                tok, path = item
+                with self._lock:
+                    if tok != self._token:
+                        continue
+                try:
+                    ext = path.suffix.lower()
+                    if ext in IMAGE_EXTS:
+                        img = load_image_fast(path, 340, 220)
+                        if img is not None and not img.isNull():
+                            reader = QImageReader(str(path))
+                            sz = reader.size()
+                            dim = f"{sz.width()}×{sz.height()}" if sz.isValid() else f"{img.width()}×{img.height()}"
+                            with self._lock:
+                                if tok == self._token:
+                                    self.frame_ready.emit(tok, img, f"RES  : {dim}")
+                    elif ext in VIDEO_EXTS:
+                        dur_s, dim = probe_media_info(path)
+                        info_parts = []
+                        if dim:
+                            info_parts.append(f"RES  : {dim}")
+                        if dur_s > 0:
+                            info_parts.append(f"TIME : {format_duration(dur_s)}")
+                        extra = "\n".join(info_parts)
+                        # Extract up to 3 scrub keyframes (12%, 45%, 75%)
+                        seeks = [0.5] if dur_s < 2.5 else [dur_s * 0.12, dur_s * 0.45, dur_s * 0.75]
+                        for idx, ss in enumerate(seeks):
+                            with self._lock:
+                                if tok != self._token or self._stop:
+                                    break
+                            out_jpg = tmp_dir / f"v_{tok}_{idx}.jpg"
+                            if extract_video_frame(path, out_jpg, seek_sec=ss, max_w=420):
+                                img = QImage(str(out_jpg))
+                                out_jpg.unlink(missing_ok=True)
+                                if not img.isNull():
+                                    with self._lock:
+                                        if tok == self._token:
+                                            self.frame_ready.emit(tok, img, extra)
+                    elif ext in AUDIO_EXTS:
+                        dur_s, _ = probe_media_info(path)
+                        extra = f"TIME : {format_duration(dur_s)}" if dur_s > 0 else ""
+                        out_jpg = tmp_dir / f"a_{tok}.jpg"
+                        if extract_audio_cover(path, out_jpg):
+                            img = QImage(str(out_jpg))
+                            out_jpg.unlink(missing_ok=True)
+                            if not img.isNull():
+                                with self._lock:
+                                    if tok == self._token:
+                                        self.frame_ready.emit(tok, img, extra)
+                except Exception:
+                    continue
+
     class CyberExplorerWindow(QMainWindow):
         def __init__(self, initial: Path):
             super().__init__()
-            self.setWindowTitle(f"CyberExplorer v{APP_VERSION} // CyberDeckOS Holographic File Explorer")
-            self.resize(1240, 740)
+            self.setWindowTitle(f"CyberExplorer v{APP_VERSION} // CyberDeckOS Holographic Media & File Explorer")
+            self.resize(1280, 760)
             self.c1, self.c2, self.tname = read_theme_palette()
             self._theme_mtime = 0.0
             self._clip_mode = ""
             self._clip_paths: list[Path] = []
             self._selected_file: Path | None = None
+            self._inspected_file: Path | None = None
+            self._insp_token = 0
+            self._video_frames: list[QPixmap] = []
+            self._video_frame_idx = 0
+            self._active_movie: QMovie | None = None
+
+            self.insp_loader = InspectorPreviewLoader(self)
+            self.insp_loader.frame_ready.connect(self._on_inspector_frame)
+            self.insp_loader.start()
 
             root = QWidget()
             self.setCentralWidget(root)
@@ -648,7 +1465,21 @@ def run_gui(start_dir: str | None = None) -> int:
             self.btn_ren = QPushButton("✏ RENAME")
             self.btn_del = QPushButton("🗑 DELETE")
             self.btn_term = QPushButton(">_ TERMINAL")
-            self.btn_view = QPushButton("⊞ GRID VIEW")
+
+            self.btn_zoom_s = QPushButton("S")
+            self.btn_zoom_m = QPushButton("M")
+            self.btn_zoom_l = QPushButton("L")
+            for zb, tip in (
+                (self.btn_zoom_s, "Small Live Thumbnails"),
+                (self.btn_zoom_m, "Medium Live Thumbnails (Default)"),
+                (self.btn_zoom_l, "Large 4K Gallery Thumbnails"),
+            ):
+                zb.setCheckable(True)
+                zb.setFixedWidth(28)
+                zb.setToolTip(tip)
+            self.btn_zoom_m.setChecked(True)
+
+            self.btn_view = QPushButton("☰ LIST VIEW")
             self.btn_split = QPushButton("◫ SPLIT PANE")
             self.btn_hidden = QPushButton("👁 .HIDDEN")
             self.btn_hidden.setCheckable(True)
@@ -660,19 +1491,24 @@ def run_gui(start_dir: str | None = None) -> int:
             ):
                 tbl.addWidget(b)
             tbl.addStretch(1)
+            z_lbl = QLabel("THUMB:")
+            z_lbl.setStyleSheet("font-size: 9px; color: #7eb6d4; font-weight: 700;")
+            tbl.addWidget(z_lbl)
+            for zb in (self.btn_zoom_s, self.btn_zoom_m, self.btn_zoom_l):
+                tbl.addWidget(zb)
             for b in (self.btn_hidden, self.btn_view, self.btn_split):
                 tbl.addWidget(b)
             main_v.addWidget(tb)
 
-            # 3. Main 3-Column HUD Splitter: [Sidebar] | [Primary + Optional Split Pane] | [Inspector]
+            # 3. Main 3-Column HUD Splitter: [Sidebar] | [Primary + Split Pane] | [Live Inspector]
             self.splitter = QSplitter(Qt.Orientation.Horizontal)
             main_v.addWidget(self.splitter, 1)
 
-            # --- Left Sidebar (Quick Places + Drives + Disk Telemetry) ---
+            # --- Left Sidebar ---
             side = QFrame()
             side.setObjectName("sidePanel")
             side.setMinimumWidth(195)
-            side.setMaximumWidth(260)
+            side.setMaximumWidth(255)
             sv = QVBoxLayout(side)
             sv.setContentsMargins(7, 7, 7, 7)
             sv.setSpacing(4)
@@ -699,14 +1535,16 @@ def run_gui(start_dir: str | None = None) -> int:
 
             # --- Center Panes Splitter ---
             self.panes_split = QSplitter(Qt.Orientation.Horizontal)
-            self.pane_left = ExplorerPane(initial)
-            self.pane_right = ExplorerPane(Path("/usr/share/backgrounds/cyberdeckos") if Path("/usr/share/backgrounds/cyberdeckos").exists() else Path.home())
+            self.pane_left = ExplorerPane(initial, self.c1, self.c2)
+            bg_dir = Path("/usr/share/backgrounds/cyberdeckos")
+            self.pane_right = ExplorerPane(bg_dir if bg_dir.exists() else Path.home(), self.c1, self.c2)
             self.pane_right.hide()
             self.active_pane = self.pane_left
 
             for pane in (self.pane_left, self.pane_right):
                 pane.path_changed.connect(lambda p, pn=pane: self._on_pane_nav(pn, p))
                 pane.selection_changed.connect(lambda p, pn=pane: self._on_pane_sel(pn, p))
+                pane.hover_changed.connect(lambda p, pn=pane: self._on_pane_hover(pn, p))
                 pane.request_open_terminal.connect(self._open_terminal_at)
                 pane.request_set_wallpaper.connect(self._apply_wallpaper)
                 pane.request_clipboard.connect(self._handle_clipboard)
@@ -719,19 +1557,19 @@ def run_gui(start_dir: str | None = None) -> int:
             # --- Right Live Holographic Inspector & Preview Pane ---
             insp = QFrame()
             insp.setObjectName("inspectorPanel")
-            insp.setMinimumWidth(250)
-            insp.setMaximumWidth(360)
+            insp.setMinimumWidth(265)
+            insp.setMaximumWidth(390)
             iv = QVBoxLayout(insp)
             iv.setContentsMargins(8, 8, 8, 8)
             iv.setSpacing(6)
 
-            ilbl = QLabel("◈ LIVE HUD INSPECTOR")
+            ilbl = QLabel("◈ LIVE HUD INSPECTOR (HOVER / CLICK)")
             ilbl.setObjectName("secHdr")
             iv.addWidget(ilbl)
 
-            self.prev_img = QLabel("Select any file or wallpaper\nto inspect & preview live")
+            self.prev_img = QLabel("Hover or click any image,\nvideo, audio or code file\nfor instant live preview")
             self.prev_img.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            self.prev_img.setFixedHeight(175)
+            self.prev_img.setFixedHeight(205)
             self.prev_img.setObjectName("previewBox")
             self.prev_img.setWordWrap(True)
             iv.addWidget(self.prev_img)
@@ -742,13 +1580,13 @@ def run_gui(start_dir: str | None = None) -> int:
             self.prev_txt.hide()
             iv.addWidget(self.prev_txt, 1)
 
-            self.meta_lbl = QLabel("No selection")
+            self.meta_lbl = QLabel("Live thumbnails active for all images & videos")
             self.meta_lbl.setWordWrap(True)
             self.meta_lbl.setStyleSheet("font-size: 10px; color: #cdefff;")
             iv.addWidget(self.meta_lbl)
 
             btn_row1 = QHBoxLayout()
-            self.btn_insp_open = QPushButton("▶ OPEN")
+            self.btn_insp_open = QPushButton("▶ OPEN / PLAY")
             self.btn_insp_wp = QPushButton("★ SET WALLPAPER")
             self.btn_insp_wp.hide()
             btn_row1.addWidget(self.btn_insp_open)
@@ -769,10 +1607,10 @@ def run_gui(start_dir: str | None = None) -> int:
             iv.addWidget(self.sha_out)
             iv.addStretch(1)
             self.splitter.addWidget(insp)
-            self.splitter.setSizes([210, 740, 290])
+            self.splitter.setSizes([205, 765, 310])
 
             # 4. Bottom HUD Telemetry Status Bar
-            self.status_lbl = QLabel("CyberExplorer READY")
+            self.status_lbl = QLabel("CyberExplorer v1.2.0 READY — Live Image & Video Thumbnails Enabled")
             self.status_lbl.setObjectName("statusBar")
             self.status_lbl.setFixedHeight(24)
             main_v.addWidget(self.status_lbl)
@@ -786,12 +1624,15 @@ def run_gui(start_dir: str | None = None) -> int:
             self.btn_ren.clicked.connect(lambda: self.active_pane.rename_selected())
             self.btn_del.clicked.connect(lambda: self.active_pane.delete_selected())
             self.btn_term.clicked.connect(lambda: self._open_terminal_at(self.active_pane.current_dir))
+            self.btn_zoom_s.clicked.connect(lambda: self._set_zoom("S"))
+            self.btn_zoom_m.clicked.connect(lambda: self._set_zoom("M"))
+            self.btn_zoom_l.clicked.connect(lambda: self._set_zoom("L"))
             self.btn_view.clicked.connect(self._toggle_view_mode)
             self.btn_split.toggled.connect(self._toggle_split)
             self.btn_hidden.toggled.connect(self._toggle_hidden)
 
-            self.btn_insp_open.clicked.connect(lambda: self._selected_file and self.active_pane.open_path(self._selected_file))
-            self.btn_insp_wp.clicked.connect(lambda: self._selected_file and self._apply_wallpaper(self._selected_file))
+            self.btn_insp_open.clicked.connect(lambda: self._inspected_file and self.active_pane.open_path(self._inspected_file))
+            self.btn_insp_wp.clicked.connect(lambda: self._inspected_file and self._apply_wallpaper(self._inspected_file))
             self.btn_insp_sha.clicked.connect(self._compute_sha256)
             self.btn_insp_cp.clicked.connect(self._copy_selected_path)
 
@@ -817,6 +1658,19 @@ def run_gui(start_dir: str | None = None) -> int:
             self.t_theme.timeout.connect(self._check_theme_sync)
             self.t_theme.start(2500)
 
+            self.t_vid_scrub = QTimer(self)
+            self.t_vid_scrub.timeout.connect(self._cycle_video_frame)
+            self.t_vid_scrub.start(1350)
+
+        def closeEvent(self, event):
+            try:
+                self.pane_left.shutdown()
+                self.pane_right.shutdown()
+                self.insp_loader.stop_worker()
+            except Exception:
+                pass
+            super().closeEvent(event)
+
         def _populate_places(self):
             self.places_list.clear()
             home = Path.home()
@@ -824,6 +1678,9 @@ def run_gui(start_dir: str | None = None) -> int:
                 ("🏠 Home", home),
                 ("🖥 Desktop", home / "Desktop"),
                 ("⬇ Downloads", home / "Downloads"),
+                ("🖼 Pictures", home / "Pictures"),
+                ("🎬 Videos", home / "Videos"),
+                ("🎵 Music", home / "Music"),
                 ("📄 Documents", home / "Documents"),
                 ("🖼 4K Wallpapers", Path("/usr/share/backgrounds/cyberdeckos")),
                 ("✨ Live Wallpapers", Path("/usr/share/plasma/wallpapers")),
@@ -860,6 +1717,50 @@ def run_gui(start_dir: str | None = None) -> int:
         def _on_pane_sel(self, pane: ExplorerPane, path: Path | None):
             self.active_pane = pane
             self._selected_file = path
+            self._inspect_path(path)
+
+        def _on_pane_hover(self, pane: ExplorerPane, path: Path | None):
+            # Live instant hover preview when nothing is explicitly clicked/locked
+            if self._selected_file is not None:
+                return
+            if path is not None and path != self._inspected_file:
+                self.active_pane = pane
+                self._inspect_path(path)
+
+        def _stop_active_movie(self):
+            if self._active_movie is not None:
+                try:
+                    self._active_movie.stop()
+                except Exception:
+                    pass
+                self._active_movie = None
+            self._video_frames.clear()
+            self._video_frame_idx = 0
+
+        def _cycle_video_frame(self):
+            if len(self._video_frames) > 1 and self.prev_img.isVisible():
+                self._video_frame_idx = (self._video_frame_idx + 1) % len(self._video_frames)
+                self.prev_img.setPixmap(self._video_frames[self._video_frame_idx])
+
+        def _on_inspector_frame(self, tok: int, img: QImage, extra_meta: str):
+            if tok != self._insp_token or img.isNull():
+                return
+            pm = QPixmap.fromImage(img).scaled(
+                max(220, self.prev_img.width() - 12),
+                max(160, self.prev_img.height() - 12),
+                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
+            )
+            if not self._video_frames:
+                self.prev_img.setText("")
+                self.prev_img.setPixmap(pm)
+            self._video_frames.append(pm)
+            if extra_meta and extra_meta not in self.meta_lbl.text():
+                self.meta_lbl.setText(self.meta_lbl.text() + "\n" + extra_meta)
+
+        def _inspect_path(self, path: Path | None):
+            self._inspected_file = path
+            self._stop_active_movie()
             self.sha_out.hide()
             self.sha_out.clear()
             self.prev_txt.hide()
@@ -868,13 +1769,13 @@ def run_gui(start_dir: str | None = None) -> int:
 
             if path is None or not path.exists():
                 self.prev_img.setPixmap(QPixmap())
-                self.prev_img.setText("Select any file or wallpaper\nto inspect & preview live")
+                self.prev_img.setText("Hover or click any image,\nvideo, audio or code file\nfor instant live preview")
                 self.meta_lbl.setText("No selection")
                 return
 
             try:
                 st = path.lstat()
-                owner = pwd.getpwuid(st.st_uid).pw_name if hasattr(pwd, "getpwuid") else str(st.st_uid)
+                owner = pwd.getpwuid(st.st_uid).pw_name if (pwd and hasattr(pwd, "getpwuid")) else str(st.st_uid)
                 mtime = datetime.fromtimestamp(st.st_mtime).strftime("%Y-%m-%d %H:%M:%S")
                 octal = oct(st.st_mode & 0o777)[2:]
                 kind = "Directory" if path.is_dir() else (path.suffix.lstrip(".").upper() or "Binary / File")
@@ -900,12 +1801,33 @@ def run_gui(start_dir: str | None = None) -> int:
                 return
 
             ext = path.suffix.lower()
-            if ext in IMAGE_EXTS:
-                pm = QPixmap(str(path))
-                if not pm.isNull():
-                    self.prev_img.setPixmap(pm.scaled(260, 168, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+            if ext == ".gif":
+                mov = QMovie(str(path))
+                if mov.isValid():
+                    mov.setScaledSize(QSize(260, 180))
+                    self.prev_img.setMovie(mov)
+                    mov.start()
+                    self._active_movie = mov
                     self.btn_insp_wp.show()
                     return
+
+            if ext in IMAGE_EXTS:
+                self.btn_insp_wp.show()
+                self.prev_img.setText("Rendering live image preview...")
+                self._insp_token = self.insp_loader.request(path)
+                return
+
+            if ext in VIDEO_EXTS:
+                self.prev_img.setPixmap(QPixmap())
+                self.prev_img.setText(f"🎬 Extracting live video frames...\n{path.name}")
+                self._insp_token = self.insp_loader.request(path)
+                return
+
+            if ext in AUDIO_EXTS:
+                self.prev_img.setPixmap(QPixmap())
+                self.prev_img.setText(f"🎵 AUDIO MEDIA\n{path.name}\n\nDouble-click to play in MPV")
+                self._insp_token = self.insp_loader.request(path)
+                return
 
             if ext in TEXT_EXTS or (path.stat().st_size < 32768 and ext == ""):
                 try:
@@ -921,8 +1843,16 @@ def run_gui(start_dir: str | None = None) -> int:
             self.prev_img.setPixmap(QPixmap())
             self.prev_img.setText(f"{entry_glyph(path, False)}\n{path.name}\n\nDouble-click to open")
 
+        def _set_zoom(self, zkey: str):
+            self.btn_zoom_s.setChecked(zkey == "S")
+            self.btn_zoom_m.setChecked(zkey == "M")
+            self.btn_zoom_l.setChecked(zkey == "L")
+            self.pane_left.set_zoom(zkey)
+            self.pane_right.set_zoom(zkey)
+            self._set_status(f"Live thumbnail scale set to {zkey}")
+
         def _toggle_view_mode(self):
-            nxt = "grid" if self.pane_left.view_mode == "list" else "list"
+            nxt = "list" if self.pane_left.view_mode == "grid" else "grid"
             self.pane_left.set_view_mode(nxt)
             self.pane_right.set_view_mode(nxt)
             self.btn_view.setText("☰ LIST VIEW" if nxt == "grid" else "⊞ GRID VIEW")
@@ -988,9 +1918,9 @@ def run_gui(start_dir: str | None = None) -> int:
             self._set_status(f"Wallpaper ready: {img_path}")
 
         def _compute_sha256(self):
-            p = self._selected_file
+            p = self._inspected_file or self._selected_file
             if not p or not p.is_file():
-                self._set_status("Select a file to verify SHA-256.")
+                self._set_status("Select or hover a file to verify SHA-256.")
                 return
             try:
                 h = hashlib.sha256()
@@ -1004,7 +1934,7 @@ def run_gui(start_dir: str | None = None) -> int:
                 self._set_status(f"Hash error: {exc}")
 
         def _copy_selected_path(self):
-            p = self._selected_file or self.active_pane.current_dir
+            p = self._inspected_file or self._selected_file or self.active_pane.current_dir
             QApplication.clipboard().setText(str(p))
             self._set_status(f"Copied path: {p}")
 
@@ -1020,6 +1950,8 @@ def run_gui(start_dir: str | None = None) -> int:
                     self._theme_mtime = mt
                     self.c1, self.c2, self.tname = read_theme_palette()
                     self.header.set_palette(self.c1, self.c2, self.tname)
+                    self.pane_left.set_palette(self.c1, self.c2)
+                    self.pane_right.set_palette(self.c1, self.c2)
                     self._apply_style()
             except Exception:
                 pass
@@ -1104,6 +2036,14 @@ def run_gui(start_dir: str | None = None) -> int:
                     border: 1px solid rgba(56, 236, 255, 0.22);
                     border-radius: 4px;
                     outline: 0;
+                }}
+                QListWidget::item {{
+                    padding: 4px;
+                    border-radius: 6px;
+                }}
+                QListWidget::item:hover {{
+                    background: rgba(56, 236, 255, 0.14);
+                    border: 1px solid rgba(56, 236, 255, 0.45);
                 }}
                 QTableWidget::item:selected, QListWidget::item:selected {{
                     background: rgba(56, 236, 255, 0.24);

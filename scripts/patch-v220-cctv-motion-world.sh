@@ -65,7 +65,8 @@ install_avail \
   libgl1-mesa-dri mesa-vulkan-drivers mesa-va-drivers mesa-vdpau-drivers intel-media-va-driver \
   xserver-xorg-video-amdgpu xserver-xorg-video-ati xserver-xorg-video-intel xserver-xorg-video-nouveau xserver-xorg-video-vmware \
   mesa-utils vulkan-tools vainfo libgl1-mesa-dri:i386 mesa-vulkan-drivers:i386 \
-  plymouth plymouth-themes firejail earlyoom preload conky-all
+  plymouth plymouth-themes firejail earlyoom preload conky-all \
+  qt6-image-formats-plugins qt6-svg-plugins ffmpegthumbnailer ffmpegthumbs kdegraphics-thumbnailers
 apt-get clean
 rm -rf /var/lib/apt/lists/*
 
@@ -161,6 +162,12 @@ EOF
 cp -f "${SQ_ROOT}/usr/share/applications/cyberdeck-explorer.desktop" "${SQ_ROOT}/etc/skel/Desktop/21-cyberexplorer.desktop"
 cp -f "${SQ_ROOT}/usr/share/applications/cyberdeck-explorer.desktop" "${SQ_ROOT}/home/whitehat/Desktop/21-cyberexplorer.desktop"
 chmod +x "${SQ_ROOT}/etc/skel/Desktop/21-cyberexplorer.desktop" "${SQ_ROOT}/home/whitehat/Desktop/21-cyberexplorer.desktop"
+mkdir -p "${SQ_ROOT}/etc/skel/.config" "${SQ_ROOT}/home/whitehat/.config"
+cat > "${SQ_ROOT}/etc/skel/.config/dolphinrc" <<'EOF'
+[PreviewSettings]
+Plugins=imagethumbnail,jpegthumbnail,svgthumbnail,ffmpegthumbs,videothumbnail,directorythumbnail
+EOF
+cp -f "${SQ_ROOT}/etc/skel/.config/dolphinrc" "${SQ_ROOT}/home/whitehat/.config/dolphinrc"
 
 # 3D-2. CyberDeckOS Gaming Mode, Security Mode, FS-Proton, Kernel Profiles, D-Bus Backend & FS-ControlCenter
 mkdir -p "${SQ_ROOT}/usr/lib/cyberdeckos" "${SQ_ROOT}/opt/cyberdeck/control-center" "${SQ_ROOT}/opt/cyberdeck/kernel-patches" "${SQ_ROOT}/opt/cyberdeck/repo-engine" "${SQ_ROOT}/etc/cyberdeck" "${SQ_ROOT}/var/log/cyberdeck"
