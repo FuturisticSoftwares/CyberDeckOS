@@ -32,8 +32,10 @@ if sys.platform.startswith("linux") and not os.environ.get("QT_QPA_PLATFORM"):
     if os.environ.get("DISPLAY"):
         os.environ["QT_QPA_PLATFORM"] = "xcb"
 
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.1.0"
 OLLAMA_HOST = os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434").rstrip("/")
+if not OLLAMA_HOST.startswith(("http://", "https://")):
+    OLLAMA_HOST = f"http://{OLLAMA_HOST}"
 
 PERSONAS = {
     "CyberSec & OSINT Analyst": (
@@ -59,11 +61,69 @@ PERSONAS = {
 QUICK_MODELS = [
     "qwen2.5:0.5b",
     "llama3.2:1b",
-    "deepseek-r1:1.5b",
+    "qwen2.5:1.5b",
     "qwen2.5-coder:1.5b",
+    "deepseek-r1:1.5b",
+    "gemma2:2b",
+    "llama3.2:3b",
     "phi3:mini",
     "mistral",
+    "llama3.1:8b",
 ]
+
+OLLAMA_GUIDE_HTML = """
+<div style="font-family:'JetBrains Mono',monospace;font-size:10.5px;color:#dff6ff;line-height:1.45;">
+  <div style="color:#38ecff;font-size:12px;font-weight:900;border-bottom:1px solid #155e75;padding-bottom:4px;margin-bottom:8px;">
+    📖 OLLAMA UPDATE &amp; MODEL INSTALL GUIDE
+  </div>
+
+  <div style="color:#6aff9c;font-weight:800;margin-top:6px;">1) INSTALL ANY NEW MODEL (1-CLICK GUI)</div>
+  <div style="color:#cbd5e1;margin:3px 0 8px;">
+    • Pick a preset in <b>LOCAL MODEL</b> above and click <b>⬇ PULL MODEL</b>,<br>
+    • <b>OR</b> type ANY model name from <i>ollama.com/library</i> in the box below (e.g. <code>llama3.2:1b</code>, <code>qwen2.5-coder:1.5b</code>, <code>gemma2:2b</code>, <code>mistral</code>) and click <b>⬇ INSTALL</b>.<br>
+    • Once downloaded, it is cached locally forever and works <b>100% offline</b> in <b>18 Ollama Local AI</b>, <b>CyberBrowser (★ AI)</b>, and <b>VirtualDisplay</b>!
+  </div>
+
+  <div style="color:#6aff9c;font-weight:800;margin-top:6px;">2) RECOMMENDED MODELS BY RAM SIZE</div>
+  <div style="background:#02060f;border:1px solid #164e63;border-radius:5px;padding:6px;margin:4px 0 8px;font-size:10px;">
+    <b style="color:#38ecff;">4 GB RAM (Fast / VirtualBox Default):</b><br>
+    • <code>qwen2.5:0.5b</code> (~400 MB — Pre-installed!)<br>
+    • <code>llama3.2:1b</code> (~1.3 GB — General chat)<br>
+    • <code>qwen2.5-coder:1.5b</code> (~1.0 GB — Coding &amp; scripts)<br>
+    • <code>deepseek-r1:1.5b</code> (~1.1 GB — Reasoning)<br><br>
+    <b style="color:#fbbf24;">8 GB RAM:</b><br>
+    • <code>gemma2:2b</code> (~1.6 GB) · <code>llama3.2:3b</code> (~2.0 GB) · <code>phi3:mini</code> (~2.2 GB)<br><br>
+    <b style="color:#c084fc;">16+ GB RAM:</b><br>
+    • <code>mistral</code> (~4.1 GB) · <code>llama3.1:8b</code> (~4.7 GB) · <code>qwen2.5-coder:7b</code> (~4.7 GB)
+  </div>
+
+  <div style="color:#6aff9c;font-weight:800;margin-top:6px;">3) UPDATE OLLAMA ENGINE TO LATEST</div>
+  <div style="color:#cbd5e1;margin:3px 0 6px;">
+    Click <b>↻ UPDATE OLLAMA</b> below (automatic) OR run in Konsole / TerminalDeck:
+  </div>
+  <pre style="background:#02060f;border:1px solid #0e7490;border-radius:5px;padding:6px;color:#6aff9c;font-size:9.8px;margin:0 0 8px;"># Check current version
+ollama --version
+
+# Update Ollama engine to latest release
+curl -fsSL https://ollama.com/install.sh | sudo sh
+
+# Restart local-only service (keeps /var/lib/ollama/models)
+sudo systemctl restart ollama</pre>
+
+  <div style="color:#6aff9c;font-weight:800;margin-top:6px;">4) TERMINAL COMMANDS CHEAT SHEET</div>
+  <pre style="background:#02060f;border:1px solid #0e7490;border-radius:5px;padding:6px;color:#7dd3fc;font-size:9.8px;margin:4px 0 8px;">ollama list                 # Show installed local models
+ollama pull llama3.2:1b     # Install a new model
+ollama run llama3.2:1b      # Chat directly in terminal
+ollama rm &lt;model&gt;           # Delete model to free disk space
+ollama ps                   # See active model loaded in RAM
+cyberdeck-update os         # Sync latest CyberDeckOS AI UI</pre>
+
+  <div style="color:#94a3b8;font-size:9.5px;border-top:1px solid #164e63;padding-top:5px;">
+    <b>Model Storage:</b> <code>/var/lib/ollama/models</code> · <b>API:</b> <code>127.0.0.1:11434</code> (Loopback-only, zero cloud telemetry).<br>
+    <b>Tip:</b> In CyberBrowser's <b>★ AI</b> panel, click <b>↻</b> after installing a new model to select it immediately.
+  </div>
+</div>
+"""
 
 
 def ensure_local_ollama_running() -> tuple[bool, str]:
@@ -127,6 +187,8 @@ def run_gui() -> int:
         QLineEdit,
         QMainWindow,
         QPushButton,
+        QSplitter,
+        QTextBrowser,
         QTextEdit,
         QVBoxLayout,
         QWidget,
@@ -150,7 +212,7 @@ def run_gui() -> int:
         def __init__(self):
             super().__init__()
             self.setWindowTitle(f"CyberDeckOS // Local Ollama Agentic AI Deck v{APP_VERSION} (100% Offline-Capable)")
-            self.resize(1080, 740)
+            self.resize(1240, 760)
             pm = QPixmap()
             pm.loadFromData(ICON_SVG, "SVG")
             self.setWindowIcon(QIcon(pm))
@@ -231,13 +293,23 @@ def run_gui() -> int:
             pull_btn.setToolTip("Download selected Ollama model to local disk")
             pull_btn.clicked.connect(self._pull_selected_model)
 
+            rm_btn = QPushButton("🗑 REMOVE")
+            rm_btn.setToolTip("Remove selected local model to free disk space")
+            rm_btn.setStyleSheet("color:#fda4af;border-color:#e11d48;")
+            rm_btn.clicked.connect(self._delete_selected_model)
+
+            self.guide_toggle_btn = QPushButton("📖 HIDE GUIDE")
+            self.guide_toggle_btn.setToolTip("Show / Hide built-in Ollama Update & Model Install Guide panel")
+            self.guide_toggle_btn.setStyleSheet("color:#6aff9c;border-color:#10b981;")
+            self.guide_toggle_btn.clicked.connect(self._toggle_guide_panel)
+
             ref_btn = QPushButton("↻ SYNC")
             ref_btn.clicked.connect(self._boot_check)
 
             clr_btn = QPushButton("✕ CLEAR")
             clr_btn.clicked.connect(self._clear_chat)
 
-            for b in (pull_btn, ref_btn, clr_btn):
+            for b in (pull_btn, rm_btn, self.guide_toggle_btn, ref_btn, clr_btn):
                 ctrl.addWidget(b)
             vl.addLayout(ctrl)
 
@@ -255,13 +327,19 @@ def run_gui() -> int:
                 qrow.addWidget(btn)
             vl.addLayout(qrow)
 
-            # Chat Output Transcript
+            # Main Split Workspace: Left = Live Local AI Chat, Right = Built-In Update & Model Installer Guide Panel
+            self.splitter = QSplitter(Qt.Orientation.Horizontal)
+
+            left_pane = QWidget()
+            left_vl = QVBoxLayout(left_pane)
+            left_vl.setContentsMargins(0, 0, 4, 0)
+            left_vl.setSpacing(6)
+
             self.chat = QTextEdit()
             self.chat.setReadOnly(True)
             self.chat.setStyleSheet("font-size:11.5px;line-height:1.45;")
-            vl.addWidget(self.chat, 1)
+            left_vl.addWidget(self.chat, 1)
 
-            # Input Row
             in_row = QHBoxLayout()
             self.input = QLineEdit()
             self.input.setPlaceholderText("Ask Local Ollama Agentic AI anything (100% offline/local — cybersec, OSINT, forensics, code, Linux)...")
@@ -271,13 +349,61 @@ def run_gui() -> int:
             self.send_btn.clicked.connect(self._send)
             in_row.addWidget(self.input, 1)
             in_row.addWidget(self.send_btn)
-            vl.addLayout(in_row)
+            left_vl.addLayout(in_row)
+
+            # Right Panel: Directly Visible Guide, Custom Model Installer & 1-Click Ollama Engine Updater
+            self.guide_panel = QFrame()
+            self.guide_panel.setObjectName("bar")
+            gvl = QVBoxLayout(self.guide_panel)
+            gvl.setContentsMargins(8, 8, 8, 8)
+            gvl.setSpacing(6)
+
+            self.guide_view = QTextBrowser()
+            self.guide_view.setOpenExternalLinks(False)
+            self.guide_view.setStyleSheet("background:#040d1b;border:1px solid #155e75;border-radius:5px;padding:6px;")
+            self.guide_view.setHtml(OLLAMA_GUIDE_HTML)
+            gvl.addWidget(self.guide_view, 1)
+
+            # Custom Model Installer Bar inside the Guide Panel
+            inst_lbl = QLabel("INSTALL ANY CUSTOM MODEL (ollama.com/library):")
+            inst_lbl.setStyleSheet("color:#38ecff;font-size:9.5px;font-weight:800;border:none;background:transparent;")
+            gvl.addWidget(inst_lbl)
+
+            inst_row = QHBoxLayout()
+            self.custom_model_in = QLineEdit()
+            self.custom_model_in.setPlaceholderText("e.g. llama3.2:1b, gemma2:2b, mistral")
+            self.custom_model_in.returnPressed.connect(self._pull_custom_model)
+            self.custom_install_btn = QPushButton("⬇ INSTALL")
+            self.custom_install_btn.setObjectName("sendBtn")
+            self.custom_install_btn.clicked.connect(self._pull_custom_model)
+            inst_row.addWidget(self.custom_model_in, 1)
+            inst_row.addWidget(self.custom_install_btn)
+            gvl.addLayout(inst_row)
+
+            # 1-Click Update Ollama Engine & Check Version Row
+            upd_row = QHBoxLayout()
+            self.upd_ollama_btn = QPushButton("↻ UPDATE OLLAMA ENGINE")
+            self.upd_ollama_btn.setToolTip("Download & install the latest official Ollama Linux release + restart local daemon")
+            self.upd_ollama_btn.setStyleSheet("background:#0b2b46;color:#6aff9c;border-color:#2ef2a4;")
+            self.upd_ollama_btn.clicked.connect(self._update_ollama_engine)
+
+            ver_btn = QPushButton("ℹ VERSION")
+            ver_btn.setToolTip("Display installed Ollama engine version & loaded models")
+            ver_btn.clicked.connect(self._show_ollama_version)
+            upd_row.addWidget(self.upd_ollama_btn, 1)
+            upd_row.addWidget(ver_btn)
+            gvl.addLayout(upd_row)
+
+            self.splitter.addWidget(left_pane)
+            self.splitter.addWidget(self.guide_panel)
+            self.splitter.setSizes([760, 440])
+            vl.addWidget(self.splitter, 1)
 
             self.setCentralWidget(root)
             self._append_sys(
-                "CyberDeckOS Local Ollama Agentic AI Deck v1.0.0 initialized.\n"
-                "Endpoint: http://127.0.0.1:11434 (Strictly Loopback — Zero Cloud Leakage)\n"
-                "Tip: Select a pre-installed local model (e.g. qwen2.5:0.5b) or click '⬇ PULL MODEL' to install llama3.2:1b / deepseek-r1:1.5b."
+                f"CyberDeckOS Local Ollama Agentic AI Deck v{APP_VERSION} initialized.\n"
+                f"Endpoint: {OLLAMA_HOST} (Strictly Loopback — Zero Cloud Leakage)\n"
+                "See the built-in Guide panel on the right to update Ollama or install any new model (1-click or CLI)."
             )
             self._boot_check()
 
@@ -345,13 +471,29 @@ def run_gui() -> int:
             self.input.setText(prompt_txt + ctx)
             self._send()
 
+        def _toggle_guide_panel(self):
+            vis = not self.guide_panel.isVisible()
+            self.guide_panel.setVisible(vis)
+            self.guide_toggle_btn.setText("📖 HIDE GUIDE" if vis else "📖 SHOW GUIDE")
+
         def _pull_selected_model(self):
-            if self.busy:
+            self._pull_model_by_name(self._selected_model())
+
+        def _pull_custom_model(self):
+            raw = self.custom_model_in.text().strip()
+            if not raw:
+                self._append_sys("Enter any model name from ollama.com/library (e.g., llama3.2:1b, qwen2.5-coder:1.5b, gemma2:2b, mistral).")
                 return
-            model = self._selected_model()
+            self.custom_model_in.clear()
+            self._pull_model_by_name(raw)
+
+        def _pull_model_by_name(self, model: str):
+            if self.busy or not model:
+                return
             self.busy = True
             self.send_btn.setEnabled(False)
-            self._append_sys(f"Pulling local Ollama model '{model}' (requires internet once; cached locally forever)...")
+            self.custom_install_btn.setEnabled(False)
+            self._append_sys(f"Installing local Ollama model '{model}' (requires internet once; cached locally forever)...")
 
             def worker():
                 try:
@@ -362,20 +504,122 @@ def run_gui() -> int:
                         method="POST",
                     )
                     last_st = ""
-                    with urllib.request.urlopen(req, timeout=600) as resp:
+                    last_pct = -1
+                    with urllib.request.urlopen(req, timeout=900) as resp:
                         for raw in resp:
                             try:
                                 obj = json.loads(raw.decode("utf-8", "ignore"))
+                                if obj.get("error"):
+                                    self.sig.sys_msg.emit(f"ollama pull {model} ERROR: {obj['error']}")
+                                    continue
                                 st = obj.get("status", "")
-                                if st and st != last_st:
+                                tot = int(obj.get("total") or 0)
+                                comp = int(obj.get("completed") or 0)
+                                if tot > 0 and comp >= 0:
+                                    pct = int((comp / tot) * 100)
+                                    if pct // 10 != last_pct // 10 or pct == 100:
+                                        last_pct = pct
+                                        mb_c = comp / (1024 * 1024)
+                                        mb_t = tot / (1024 * 1024)
+                                        self.sig.sys_msg.emit(f"ollama pull {model}: {st} ({pct}% — {mb_c:.1f}/{mb_t:.1f} MB)")
+                                elif st and st != last_st:
                                     last_st = st
                                     self.sig.sys_msg.emit(f"ollama pull {model}: {st}")
                             except Exception:
                                 pass
                     self.sig.models.emit(list_local_models())
-                    self.sig.done.emit(f"Model '{model}' ready locally!")
+                    self.sig.done.emit(f"Model '{model}' installed and ready locally! You can also select it in CyberBrowser (★ AI -> ↻).")
                 except Exception as e:
-                    self.sig.done.emit(f"Pull failed: {e}")
+                    self.sig.done.emit(f"Pull failed for '{model}': {e}")
+
+            threading.Thread(target=worker, daemon=True).start()
+
+        def _delete_selected_model(self):
+            if self.busy:
+                return
+            model = self._selected_model()
+            self.busy = True
+            self.send_btn.setEnabled(False)
+            self._append_sys(f"Removing local model '{model}' to free disk space...")
+
+            def worker():
+                try:
+                    req = urllib.request.Request(
+                        f"{OLLAMA_HOST}/api/delete",
+                        data=json.dumps({"name": model}).encode("utf-8"),
+                        headers={"Content-Type": "application/json"},
+                        method="DELETE",
+                    )
+                    with urllib.request.urlopen(req, timeout=30):
+                        pass
+                    self.sig.models.emit(list_local_models())
+                    self.sig.done.emit(f"Removed local model '{model}'.")
+                except Exception as e:
+                    self.sig.done.emit(f"Remove failed for '{model}': {e}")
+
+            threading.Thread(target=worker, daemon=True).start()
+
+        def _show_ollama_version(self):
+            def worker():
+                ver = "unknown"
+                try:
+                    with urllib.request.urlopen(f"{OLLAMA_HOST}/api/version", timeout=3) as r:
+                        ver = json.loads(r.read().decode("utf-8", "ignore")).get("version", ver)
+                except Exception:
+                    try:
+                        ver = subprocess.check_output(["ollama", "--version"], text=True, timeout=3).strip()
+                    except Exception:
+                        pass
+                mods = list_local_models()
+                self.sig.sys_msg.emit(
+                    f"Ollama Engine Version: {ver}\n"
+                    f"Local Endpoint: {OLLAMA_HOST}\n"
+                    f"Models Directory: {os.environ.get('OLLAMA_MODELS', '/var/lib/ollama/models')}\n"
+                    f"Installed Models ({len(mods)}): {', '.join(mods) if mods else 'none'}"
+                )
+
+            threading.Thread(target=worker, daemon=True).start()
+
+        def _update_ollama_engine(self):
+            if self.busy:
+                return
+            self.busy = True
+            self.send_btn.setEnabled(False)
+            self.upd_ollama_btn.setEnabled(False)
+            self._append_sys("Updating Ollama engine to the latest official Linux amd64 release (preserving /var/lib/ollama/models)...")
+
+            def worker():
+                try:
+                    cmd = (
+                        "set -e; "
+                        "echo 'Downloading latest official Ollama release...'; "
+                        "curl -fsSL https://ollama.com/install.sh | sudo -n sh; "
+                        "sudo -n systemctl daemon-reload 2>/dev/null || true; "
+                        "sudo -n systemctl restart ollama 2>/dev/null || "
+                        "(pkill -x ollama 2>/dev/null || true; sleep 1; "
+                        "OLLAMA_HOST=127.0.0.1:11434 OLLAMA_MODELS=/var/lib/ollama/models nohup /usr/local/bin/ollama serve >/tmp/cyberdeck-ollama.log 2>&1 &); "
+                        "sleep 2; "
+                        "ollama --version"
+                    )
+                    proc = subprocess.run(["bash", "-c", cmd], capture_output=True, text=True, timeout=360)
+                    out_lines = (proc.stdout or "").strip().splitlines()[-8:]
+                    err_lines = (proc.stderr or "").strip().splitlines()[-4:]
+                    if proc.returncode == 0:
+                        ok, msg = ensure_local_ollama_running()
+                        self.sig.status.emit(msg, ok)
+                        self.sig.models.emit(list_local_models())
+                        self.sig.done.emit("Ollama updated successfully!\n" + "\n".join(out_lines))
+                    else:
+                        self.sig.done.emit(
+                            "Automatic update exited with code "
+                            f"{proc.returncode}. You can also run in TerminalDeck:\n"
+                            "  curl -fsSL https://ollama.com/install.sh | sudo sh\n"
+                            + "\n".join(err_lines)
+                        )
+                except Exception as e:
+                    self.sig.done.emit(
+                        f"Update error: {e}\nManual command: curl -fsSL https://ollama.com/install.sh | sudo sh"
+                    )
 
             threading.Thread(target=worker, daemon=True).start()
 
@@ -433,6 +677,8 @@ def run_gui() -> int:
         def _on_done(self, msg: str):
             self.busy = False
             self.send_btn.setEnabled(True)
+            self.custom_install_btn.setEnabled(True)
+            self.upd_ollama_btn.setEnabled(True)
             if msg:
                 self._append_sys(msg)
 

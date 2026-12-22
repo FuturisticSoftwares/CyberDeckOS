@@ -99,10 +99,13 @@ exec python3 /opt/cyberdeck/cyberbrowser/cyberbrowser.py --vdisplay "$@"
 EOF
 chmod +x "${SQ_ROOT}/usr/local/bin/cyberdeck-vdisplay"
 
-# 3D. Standalone Intl WebRadio v2.4.0 (True Unclipped Broadcast Lower-Third HUD + MPV Audio)
-mkdir -p "${SQ_ROOT}/opt/cyberdeck/webradio-app"
+# 3D. Standalone Intl WebRadio v2.4.0 & Ollama Local AI Deck v1.1.0 (Built-In Update & Model Guide)
+mkdir -p "${SQ_ROOT}/opt/cyberdeck/webradio-app" "${SQ_ROOT}/opt/cyberdeck/ollama-ai"
 cp -f "${WIN_CD}/apps/webradio-app/cyberdeck_webradio.py" "${SQ_ROOT}/opt/cyberdeck/webradio-app/cyberdeck_webradio.py"
-chmod +x "${SQ_ROOT}/opt/cyberdeck/webradio-app/cyberdeck_webradio.py"
+cp -f "${WIN_CD}/apps/ollama-ai/cyberdeck_ollama_ai.py" "${SQ_ROOT}/opt/cyberdeck/ollama-ai/cyberdeck_ollama_ai.py"
+cp -f "${WIN_CD}/scripts/cyberdeck-update.sh" "${SQ_ROOT}/usr/local/bin/cyberdeck-update"
+sed -i 's/\r$//' "${SQ_ROOT}/usr/local/bin/cyberdeck-update"
+chmod +x "${SQ_ROOT}/opt/cyberdeck/webradio-app/cyberdeck_webradio.py" "${SQ_ROOT}/opt/cyberdeck/ollama-ai/cyberdeck_ollama_ai.py" "${SQ_ROOT}/usr/local/bin/cyberdeck-update"
 
 # 3E. Built-In Local Ollama Environment (Zero Install Needed!)
 mkdir -p "${SQ_ROOT}/etc/profile.d"

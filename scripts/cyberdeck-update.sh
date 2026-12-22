@@ -132,6 +132,11 @@ update_os_core() {
     sudo cp -rf "${src}/apps/webradio-app/." /opt/cyberdeck/webradio-app/
     sudo chmod +x /opt/cyberdeck/webradio-app/cyberdeck_webradio.py
   fi
+  if [[ -d "${src}/apps/ollama-ai" ]]; then
+    sudo mkdir -p /opt/cyberdeck/ollama-ai
+    sudo cp -rf "${src}/apps/ollama-ai/." /opt/cyberdeck/ollama-ai/
+    sudo chmod +x /opt/cyberdeck/ollama-ai/cyberdeck_ollama_ai.py
+  fi
   if [[ -d "${src}/apps/spoofingbrowser-tools" ]]; then
     sudo mkdir -p /opt/cyberdeck/spoofingbrowser-tools
     sudo cp -rf "${src}/apps/spoofingbrowser-tools/." /opt/cyberdeck/spoofingbrowser-tools/
