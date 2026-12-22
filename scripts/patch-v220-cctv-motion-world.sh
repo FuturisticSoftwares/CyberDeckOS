@@ -160,6 +160,47 @@ EOF
 cp -f "${SQ_ROOT}/usr/share/applications/cyberdeck-explorer.desktop" "${SQ_ROOT}/etc/skel/Desktop/21-cyberexplorer.desktop"
 cp -f "${SQ_ROOT}/usr/share/applications/cyberdeck-explorer.desktop" "${SQ_ROOT}/home/whitehat/Desktop/21-cyberexplorer.desktop"
 chmod +x "${SQ_ROOT}/etc/skel/Desktop/21-cyberexplorer.desktop" "${SQ_ROOT}/home/whitehat/Desktop/21-cyberexplorer.desktop"
+
+# 3D-2. CyberDeckOS Gaming Mode, Security Mode, FS-Proton, Kernel Profiles, D-Bus Backend & FS-ControlCenter
+mkdir -p "${SQ_ROOT}/usr/lib/cyberdeckos" "${SQ_ROOT}/opt/cyberdeck/control-center" "${SQ_ROOT}/opt/cyberdeck/kernel-patches" "${SQ_ROOT}/opt/cyberdeck/repo-engine" "${SQ_ROOT}/etc/cyberdeck" "${SQ_ROOT}/var/log/cyberdeck"
+for pair in \
+  "cyberdeck-cpu-arch.sh:cyberdeck-cpu-arch" \
+  "cyberdeck-gaming-mode.sh:cyberdeck-gaming-mode" \
+  "cyberdeck-security-mode.sh:cyberdeck-security-mode" \
+  "cyberdeck-proton.sh:cyberdeck-proton" \
+  "cyberdeck-optimize.sh:cyberdeck-optimize" \
+  "cyberdeck-kernel-manager.sh:cyberdeck-kernel" \
+  "cyberdeck-autoinstall.sh:cyberdeck-autoinstall"; do
+  fsrc="${pair%%:*}"; fdst="${pair##*:}"
+  cp -f "${WIN_CD}/backend/${fsrc}" "${SQ_ROOT}/usr/local/bin/${fdst}"
+  sed -i 's/\r$//' "${SQ_ROOT}/usr/local/bin/${fdst}"
+  chmod +x "${SQ_ROOT}/usr/local/bin/${fdst}"
+done
+cp -f "${WIN_CD}/backend/cyberdeck-backend-daemon.py" "${SQ_ROOT}/usr/lib/cyberdeckos/cyberdeck-backend-daemon.py"
+cp -f "${WIN_CD}/apps/control-center/cyberdeck_control_center.py" "${SQ_ROOT}/opt/cyberdeck/control-center/cyberdeck_control_center.py"
+cp -rf "${WIN_CD}/kernel-patches/." "${SQ_ROOT}/opt/cyberdeck/kernel-patches/"
+cp -rf "${WIN_CD}/repo-engine/." "${SQ_ROOT}/opt/cyberdeck/repo-engine/"
+chmod +x "${SQ_ROOT}/usr/lib/cyberdeckos/cyberdeck-backend-daemon.py" "${SQ_ROOT}/opt/cyberdeck/control-center/cyberdeck_control_center.py" "${SQ_ROOT}/opt/cyberdeck/repo-engine/"*.sh 2>/dev/null || true
+cat > "${SQ_ROOT}/usr/local/bin/cyberdeck-control-center" <<'EOF'
+#!/usr/bin/env bash
+exec python3 /opt/cyberdeck/control-center/cyberdeck_control_center.py "$@"
+EOF
+chmod +x "${SQ_ROOT}/usr/local/bin/cyberdeck-control-center"
+cat > "${SQ_ROOT}/usr/share/applications/cyberdeck-control-center.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=22 CyberDeck Control Center
+GenericName=Performance, Gaming & Security Control Center
+Comment=Toggle Gaming Mode, Cyber Security Mode, FS-Proton, Kernel Profiles & System Optimizer
+Exec=/usr/local/bin/cyberdeck-control-center
+Icon=preferences-system
+Terminal=false
+StartupWMClass=cyberdeck-control-center
+Categories=X-CyberDeck-Settings;X-CyberDeck-HUD;Settings;System;
+EOF
+cp -f "${SQ_ROOT}/usr/share/applications/cyberdeck-control-center.desktop" "${SQ_ROOT}/etc/skel/Desktop/22-cyberdeck-control-center.desktop"
+cp -f "${SQ_ROOT}/usr/share/applications/cyberdeck-control-center.desktop" "${SQ_ROOT}/home/whitehat/Desktop/22-cyberdeck-control-center.desktop"
+chmod +x "${SQ_ROOT}/etc/skel/Desktop/22-cyberdeck-control-center.desktop" "${SQ_ROOT}/home/whitehat/Desktop/22-cyberdeck-control-center.desktop"
 mkdir -p "${SQ_ROOT}/usr/share/plasma/wallpapers/org.futuristicsoftwares.cyberdeck.livewallpaper" "${SQ_ROOT}/etc/systemd/system/multi-user.target.wants"
 cp -rf "${WIN_CD}/desktop/live-wallpaper/org.futuristicsoftwares.cyberdeck.livewallpaper/." "${SQ_ROOT}/usr/share/plasma/wallpapers/org.futuristicsoftwares.cyberdeck.livewallpaper/"
 cat > "${SQ_ROOT}/etc/systemd/system/cyberdeck-gpu-autodriver.service" <<'EOF'

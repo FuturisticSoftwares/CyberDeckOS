@@ -341,6 +341,60 @@ EOF
     command -v kbuildsycoca6 >/dev/null 2>&1 && kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
     echo "[APPLIED] Direct CyberTerminal Launchers + Tactical Usage Sheets installed for ALL Network/Web/Wi-Fi scanners!"
   fi
+  if [[ -d "${src}/backend" ]]; then
+    sudo mkdir -p /usr/lib/cyberdeckos /opt/cyberdeck/kernel-patches /opt/cyberdeck/repo-engine /etc/cyberdeck /var/log/cyberdeck
+    for pair in \
+      "cyberdeck-cpu-arch.sh:cyberdeck-cpu-arch" \
+      "cyberdeck-gaming-mode.sh:cyberdeck-gaming-mode" \
+      "cyberdeck-security-mode.sh:cyberdeck-security-mode" \
+      "cyberdeck-proton.sh:cyberdeck-proton" \
+      "cyberdeck-optimize.sh:cyberdeck-optimize" \
+      "cyberdeck-kernel-manager.sh:cyberdeck-kernel" \
+      "cyberdeck-autoinstall.sh:cyberdeck-autoinstall"; do
+      fsrc="${pair%%:*}"; fdst="${pair##*:}"
+      if [[ -f "${src}/backend/${fsrc}" ]]; then
+        sudo cp -f "${src}/backend/${fsrc}" "/usr/local/bin/${fdst}"
+        sudo sed -i 's/\r$//' "/usr/local/bin/${fdst}"
+        sudo chmod +x "/usr/local/bin/${fdst}"
+      fi
+    done
+    if [[ -f "${src}/backend/cyberdeck-backend-daemon.py" ]]; then
+      sudo cp -f "${src}/backend/cyberdeck-backend-daemon.py" /usr/lib/cyberdeckos/cyberdeck-backend-daemon.py
+      sudo chmod +x /usr/lib/cyberdeckos/cyberdeck-backend-daemon.py
+    fi
+    [[ -d "${src}/kernel-patches" ]] && sudo cp -rf "${src}/kernel-patches/." /opt/cyberdeck/kernel-patches/
+    [[ -d "${src}/repo-engine" ]] && sudo cp -rf "${src}/repo-engine/." /opt/cyberdeck/repo-engine/ && sudo chmod +x /opt/cyberdeck/repo-engine/*.sh 2>/dev/null || true
+    sudo /usr/local/bin/cyberdeck-optimize --fast >/dev/null 2>&1 || true
+    echo "[APPLIED] CyberDeckOS Gaming Mode, Security Mode, FS-Proton, Kernel Profiles, CPU-Arch & Auto-Installer installed!"
+  fi
+  if [[ -d "${src}/apps/control-center" ]]; then
+    sudo mkdir -p /opt/cyberdeck/control-center
+    sudo cp -rf "${src}/apps/control-center/." /opt/cyberdeck/control-center/
+    sudo chmod +x /opt/cyberdeck/control-center/cyberdeck_control_center.py
+    sudo tee /usr/local/bin/cyberdeck-control-center >/dev/null <<'CCCTR'
+#!/usr/bin/env bash
+exec python3 /opt/cyberdeck/control-center/cyberdeck_control_center.py "$@"
+CCCTR
+    sudo chmod +x /usr/local/bin/cyberdeck-control-center
+    sudo tee /usr/share/applications/cyberdeck-control-center.desktop >/dev/null <<'CCCDTP'
+[Desktop Entry]
+Type=Application
+Name=22 CyberDeck Control Center
+GenericName=Performance, Gaming & Security Control Center
+Comment=Toggle Gaming Mode, Cyber Security Mode, FS-Proton, Kernel Profiles & System Optimizer
+Exec=/usr/local/bin/cyberdeck-control-center
+Icon=preferences-system
+Terminal=false
+StartupWMClass=cyberdeck-control-center
+Categories=X-CyberDeck-Settings;X-CyberDeck-HUD;Settings;System;
+CCCDTP
+    mkdir -p "${HOME}/Desktop"
+    cp -f /usr/share/applications/cyberdeck-control-center.desktop "${HOME}/Desktop/22-cyberdeck-control-center.desktop"
+    chmod +x "${HOME}/Desktop/22-cyberdeck-control-center.desktop"
+    command -v update-desktop-database >/dev/null 2>&1 && sudo update-desktop-database /usr/share/applications 2>/dev/null || true
+    command -v kbuildsycoca6 >/dev/null 2>&1 && kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
+    echo "[APPLIED] 22 CyberDeck Control Center (FS-ControlCenter HUD) installed!"
+  fi
   if [[ -d "${src}/apps/spoofingbrowser-tools" ]]; then
     sudo mkdir -p /opt/cyberdeck/spoofingbrowser-tools
     sudo cp -rf "${src}/apps/spoofingbrowser-tools/." /opt/cyberdeck/spoofingbrowser-tools/
