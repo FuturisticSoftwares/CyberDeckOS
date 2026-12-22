@@ -113,25 +113,53 @@ exec python3 /opt/cyberdeck/cyberbrowser/cyberbrowser.py --vdisplay "$@"
 EOF
 chmod +x "${SQ_ROOT}/usr/local/bin/cyberdeck-vdisplay"
 
-# 3D. Standalone Intl WebRadio v2.4.0, Ollama Local AI Deck v1.1.0, LiveFX Suite & Universal GPU Auto-Driver
-mkdir -p "${SQ_ROOT}/opt/cyberdeck/webradio-app" "${SQ_ROOT}/opt/cyberdeck/ollama-ai" "${SQ_ROOT}/opt/cyberdeck/live-fx" "${SQ_ROOT}/opt/cyberdeck/gpu-manager"
+# 3D. Standalone Intl WebRadio v2.4.0, Ollama Local AI Deck v1.1.0, LiveFX Suite, CyberExplorer HUD & Direct Tool Launchers
+mkdir -p "${SQ_ROOT}/opt/cyberdeck/webradio-app" "${SQ_ROOT}/opt/cyberdeck/ollama-ai" "${SQ_ROOT}/opt/cyberdeck/live-fx" "${SQ_ROOT}/opt/cyberdeck/gpu-manager" "${SQ_ROOT}/opt/cyberdeck/cyberexplorer"
 cp -f "${WIN_CD}/apps/webradio-app/cyberdeck_webradio.py" "${SQ_ROOT}/opt/cyberdeck/webradio-app/cyberdeck_webradio.py"
 cp -f "${WIN_CD}/apps/ollama-ai/cyberdeck_ollama_ai.py" "${SQ_ROOT}/opt/cyberdeck/ollama-ai/cyberdeck_ollama_ai.py"
 cp -f "${WIN_CD}/apps/live-fx/cyberdeck_livefx.py" "${SQ_ROOT}/opt/cyberdeck/live-fx/cyberdeck_livefx.py"
 cp -f "${WIN_CD}/apps/gpu-manager/cyberdeck_gpu_gui.py" "${SQ_ROOT}/opt/cyberdeck/gpu-manager/cyberdeck_gpu_gui.py"
+cp -f "${WIN_CD}/apps/cyberexplorer/cyberdeck_explorer.py" "${SQ_ROOT}/opt/cyberdeck/cyberexplorer/cyberdeck_explorer.py"
 cp -f "${WIN_CD}/scripts/cyberdeck-update.sh" "${SQ_ROOT}/usr/local/bin/cyberdeck-update"
 cp -f "${WIN_CD}/scripts/cyberdeck-gpu-autodriver.sh" "${SQ_ROOT}/usr/local/bin/cyberdeck-gpu-detect"
 cp -f "${WIN_CD}/scripts/cyberdeck-security-hardening.sh" "${SQ_ROOT}/usr/local/bin/cyberdeck-harden"
+cp -f "${WIN_CD}/scripts/cybersec-term.sh" "${SQ_ROOT}/usr/local/bin/cybersec-term"
 cp -f "${WIN_CD}/desktop/themes/cyberdeck-theme-switch.sh" "${SQ_ROOT}/usr/local/bin/cyberdeck-theme"
-sed -i 's/\r$//' "${SQ_ROOT}/usr/local/bin/cyberdeck-update" "${SQ_ROOT}/usr/local/bin/cyberdeck-gpu-detect" "${SQ_ROOT}/usr/local/bin/cyberdeck-harden" "${SQ_ROOT}/usr/local/bin/cyberdeck-theme"
+cp -f "${WIN_CD}/desktop/terminal/cyberdeck-banner.sh" "${SQ_ROOT}/etc/profile.d/cyberdeck-banner.sh"
+sed -i 's/\r$//' "${SQ_ROOT}/usr/local/bin/cyberdeck-update" "${SQ_ROOT}/usr/local/bin/cyberdeck-gpu-detect" "${SQ_ROOT}/usr/local/bin/cyberdeck-harden" "${SQ_ROOT}/usr/local/bin/cybersec-term" "${SQ_ROOT}/usr/local/bin/cyberdeck-theme" "${SQ_ROOT}/etc/profile.d/cyberdeck-banner.sh"
+cat > "${SQ_ROOT}/usr/local/bin/cyberdeck-explorer" <<'EOF'
+#!/usr/bin/env bash
+exec python3 /opt/cyberdeck/cyberexplorer/cyberdeck_explorer.py "$@"
+EOF
+ln -sf /usr/local/bin/cybersec-term "${SQ_ROOT}/usr/local/bin/cybertools"
 chmod +x "${SQ_ROOT}/opt/cyberdeck/webradio-app/cyberdeck_webradio.py" \
          "${SQ_ROOT}/opt/cyberdeck/ollama-ai/cyberdeck_ollama_ai.py" \
          "${SQ_ROOT}/opt/cyberdeck/live-fx/cyberdeck_livefx.py" \
          "${SQ_ROOT}/opt/cyberdeck/gpu-manager/cyberdeck_gpu_gui.py" \
+         "${SQ_ROOT}/opt/cyberdeck/cyberexplorer/cyberdeck_explorer.py" \
+         "${SQ_ROOT}/usr/local/bin/cyberdeck-explorer" \
          "${SQ_ROOT}/usr/local/bin/cyberdeck-update" \
          "${SQ_ROOT}/usr/local/bin/cyberdeck-gpu-detect" \
          "${SQ_ROOT}/usr/local/bin/cyberdeck-harden" \
-         "${SQ_ROOT}/usr/local/bin/cyberdeck-theme"
+         "${SQ_ROOT}/usr/local/bin/cybersec-term" \
+         "${SQ_ROOT}/usr/local/bin/cyberdeck-theme" \
+         "${SQ_ROOT}/etc/profile.d/cyberdeck-banner.sh"
+cat > "${SQ_ROOT}/usr/share/applications/cyberdeck-explorer.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=21 CyberExplorer HUD
+GenericName=Futuristic File & Folder Explorer
+Comment=CyberDeckOS Animated Holographic File Explorer with Live Preview, Split-Pane & SHA-256 Inspector
+Exec=/usr/local/bin/cyberdeck-explorer %U
+Icon=system-file-manager
+Terminal=false
+StartupWMClass=cyberdeck-explorer
+MimeType=inode/directory;
+Categories=X-CyberDeck-Core;X-CyberDeck-HUD;System;FileTools;FileManager;Utility;
+EOF
+cp -f "${SQ_ROOT}/usr/share/applications/cyberdeck-explorer.desktop" "${SQ_ROOT}/etc/skel/Desktop/21-cyberexplorer.desktop"
+cp -f "${SQ_ROOT}/usr/share/applications/cyberdeck-explorer.desktop" "${SQ_ROOT}/home/whitehat/Desktop/21-cyberexplorer.desktop"
+chmod +x "${SQ_ROOT}/etc/skel/Desktop/21-cyberexplorer.desktop" "${SQ_ROOT}/home/whitehat/Desktop/21-cyberexplorer.desktop"
 mkdir -p "${SQ_ROOT}/usr/share/plasma/wallpapers/org.futuristicsoftwares.cyberdeck.livewallpaper" "${SQ_ROOT}/etc/systemd/system/multi-user.target.wants"
 cp -rf "${WIN_CD}/desktop/live-wallpaper/org.futuristicsoftwares.cyberdeck.livewallpaper/." "${SQ_ROOT}/usr/share/plasma/wallpapers/org.futuristicsoftwares.cyberdeck.livewallpaper/"
 cat > "${SQ_ROOT}/etc/systemd/system/cyberdeck-gpu-autodriver.service" <<'EOF'

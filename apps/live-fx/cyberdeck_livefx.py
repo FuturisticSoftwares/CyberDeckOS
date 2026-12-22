@@ -801,11 +801,14 @@ def run_qt_app(mode: str) -> int:
             b_sync = QPushButton("🎨 SYNC THEME COLORS")
             b_sync.clicked.connect(self._sync_theme)
 
-            for b in (b_wp, b_lock, b_ss, b_sync):
+            b_wpdir = QPushButton("📂 4K WALLPAPERS")
+            b_wpdir.clicked.connect(self._open_wallpapers_folder)
+
+            for b in (b_wp, b_lock, b_ss, b_sync, b_wpdir):
                 r2.addWidget(b)
             dl.addLayout(r2)
 
-            self.status_lbl = QLabel("Tip: Click inside the preview above to trigger interactive holographic ripples! Switching CyberDeck Themes auto-recolors Live Wallpapers & Screensavers.")
+            self.status_lbl = QLabel("4K Wallpapers: /usr/share/backgrounds/cyberdeckos  •  Live Plugin: Desktop Right-Click → Wallpaper → CyberDeckOS Live Holographic Wallpaper")
             self.status_lbl.setStyleSheet("color:#6aff9c;font-size:10px;")
             dl.addWidget(self.status_lbl)
             vl.addWidget(deck)
@@ -836,6 +839,15 @@ def run_qt_app(mode: str) -> int:
             self.preview.set_params(c["scene"], c["primary"], c["secondary"], c["speed"], c["auto_cycle"])
             ok, msg = apply_kde_live_wallpaper(c["scene"], c["primary"], c["secondary"], c["bg"], c["speed"], c["auto_cycle"])
             self.status_lbl.setText(f"[THEME SYNC {c['primary']}/{c['secondary']}] {msg}")
+
+        def _open_wallpapers_folder(self):
+            wp_dir = "/usr/share/backgrounds/cyberdeckos"
+            if shutil.which("cyberdeck-explorer"):
+                subprocess.Popen(["cyberdeck-explorer", wp_dir], start_new_session=True)
+                self.status_lbl.setText(f"[OPENED] 4K Wallpapers in CyberExplorer ({wp_dir}) — click any image & press '★ SET WALLPAPER'!")
+            elif shutil.which("xdg-open"):
+                subprocess.Popen(["xdg-open", wp_dir], start_new_session=True)
+                self.status_lbl.setText(f"[OPENED] {wp_dir}")
 
         def _apply_live_wallpaper(self):
             c = self._collect_cfg()

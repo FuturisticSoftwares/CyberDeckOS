@@ -70,4 +70,11 @@ printf "  ${_CD_GRN}[ USER   ]  %s${_CD_RST}\n" "${_CD_USER}"
 printf "  ${_CD_CYN}[ SYSTEM ]  %s${_CD_RST}\n" "${_CD_HOST^^}"
 printf "  ${_CD_YLW}[ SHELL  ]  %s${_CD_RST}\n" "${_CD_SHELL_VER}"
 printf "  ${_CD_MAG}[ ANON   ]  %s${_CD_RST}\n" "${_CD_ANON_LINE}"
+printf "  ${_CD_CYN}[ TOOLS  ]  Type 'tools' or 'usage <nmap|nikto|sqlmap|gobuster|wifi|web|harden>' for instant commands${_CD_RST}\n"
 printf "${_CD_DIM}─────────────────────────────────────────────────────────────────────────────────────────${_CD_RST}\n"
+
+# Built-In CyberTerminal Tactical Scanner & Usage Helpers
+tools()    { /usr/local/bin/cybersec-term --list; }
+scanners() { /usr/local/bin/cybersec-term --list; }
+usage()    { /usr/local/bin/cybersec-term --print "${1:-all}"; }
+files()    { /usr/local/bin/cyberdeck-explorer "${1:-$PWD}" >/dev/null 2>&1 & }

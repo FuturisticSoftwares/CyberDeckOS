@@ -259,6 +259,88 @@ Categories=X-CyberDeck-Settings;X-CyberDeck-HUD;System;Security;
 SECDTP
     echo "[APPLIED] CyberDeckOS Full-Stack Kernel & Anti-Tamper Hardener (/usr/local/bin/cyberdeck-harden) installed!"
   fi
+  if [[ -d "${src}/apps/cyberexplorer" ]]; then
+    sudo mkdir -p /opt/cyberdeck/cyberexplorer
+    sudo cp -rf "${src}/apps/cyberexplorer/." /opt/cyberdeck/cyberexplorer/
+    sudo chmod +x /opt/cyberdeck/cyberexplorer/cyberdeck_explorer.py
+    sudo tee /usr/local/bin/cyberdeck-explorer >/dev/null <<'CEXBIN'
+#!/usr/bin/env bash
+exec python3 /opt/cyberdeck/cyberexplorer/cyberdeck_explorer.py "$@"
+CEXBIN
+    sudo chmod +x /usr/local/bin/cyberdeck-explorer
+    sudo tee /usr/share/applications/cyberdeck-explorer.desktop >/dev/null <<'CEXDTP'
+[Desktop Entry]
+Type=Application
+Name=21 CyberExplorer HUD
+GenericName=Futuristic File & Folder Explorer
+Comment=CyberDeckOS Animated Holographic File Explorer with Live Preview, Split-Pane & SHA-256 Inspector
+Exec=/usr/local/bin/cyberdeck-explorer %U
+Icon=system-file-manager
+Terminal=false
+StartupWMClass=cyberdeck-explorer
+MimeType=inode/directory;
+Categories=X-CyberDeck-Core;X-CyberDeck-HUD;System;FileTools;FileManager;Utility;
+CEXDTP
+    mkdir -p "${HOME}/Desktop"
+    cp -f /usr/share/applications/cyberdeck-explorer.desktop "${HOME}/Desktop/21-cyberexplorer.desktop"
+    chmod +x "${HOME}/Desktop/21-cyberexplorer.desktop"
+    sudo tee /usr/share/applications/cyberdeck-wallpapers.desktop >/dev/null <<'WPDTP'
+[Desktop Entry]
+Type=Application
+Name=4K Wallpapers & Screensaver Folder
+Comment=Browse all CyberDeckOS 4K Wallpapers in CyberExplorer & 1-Click Apply
+Exec=/usr/local/bin/cyberdeck-explorer /usr/share/backgrounds/cyberdeckos
+Icon=preferences-desktop-wallpaper
+Terminal=false
+Categories=X-CyberDeck-Settings;X-CyberDeck-HUD;Settings;DesktopSettings;
+WPDTP
+    command -v xdg-mime >/dev/null 2>&1 && xdg-mime default cyberdeck-explorer.desktop inode/directory 2>/dev/null || true
+    echo "[APPLIED] 21 CyberExplorer HUD (Futuristic Built-In File Explorer) + Wallpapers Gallery installed!"
+  fi
+  if [[ -f "${src}/scripts/cybersec-term.sh" ]]; then
+    sudo cp -f "${src}/scripts/cybersec-term.sh" /usr/local/bin/cybersec-term
+    sudo sed -i 's/\r$//' /usr/local/bin/cybersec-term
+    sudo chmod +x /usr/local/bin/cybersec-term
+    sudo ln -sf /usr/local/bin/cybersec-term /usr/local/bin/cybertools
+    # Upgrade all CyberSec / Scanner / Web Scanner / Wi-Fi Scanner launchers to launch DIRECTLY with full usage!
+    write_tool_dtp() {
+      local fname="$1" name="$2" comment="$3" key="$4" icon="$5" cats="$6"
+      sudo tee "/usr/share/applications/${fname}.desktop" >/dev/null <<EOF
+[Desktop Entry]
+Type=Application
+Name=${name}
+Comment=${comment}
+Exec=/usr/local/bin/cybersec-term ${key}
+Icon=${icon}
+Terminal=false
+Categories=${cats}
+EOF
+      sudo chmod +x "/usr/share/applications/${fname}.desktop"
+    }
+    write_tool_dtp "cybersec-nmap"        "Nmap Network & Port Scanner"    "Direct launch + usage: Nmap port, service & OS scanner"     "nmap"        "network-wired"        "X-CyberDeck-OSINT;Network;"
+    write_tool_dtp "cybersec-masscan"     "Masscan High-Speed Scanner"     "Direct launch + usage: High-speed async TCP port scanner"   "masscan"     "network-wired"        "X-CyberDeck-OSINT;Network;"
+    write_tool_dtp "cybersec-netdiscover" "NetDiscover & ARP-Scan"         "Direct launch + usage: Active/passive LAN & MAC scanner"    "netdiscover" "network-wired"        "X-CyberDeck-NetSec;X-CyberDeck-OSINT;"
+    write_tool_dtp "cybersec-tshark"      "TShark Live Packet Sniffer"     "Direct launch + usage: Live packet capture & dissection"    "tshark"      "wireshark"            "X-CyberDeck-NetSec;Network;"
+    write_tool_dtp "cybersec-nikto"       "Nikto Web Server Scanner"       "Direct launch + usage: Web server headers & CVE audit"      "nikto"       "security-high"        "X-CyberDeck-WebSec;Network;"
+    write_tool_dtp "cybersec-sqlmap"      "SQLMap Injection Auditor"       "Direct launch + usage: Automated SQLi auditor"              "sqlmap"      "security-high"        "X-CyberDeck-WebSec;Network;"
+    write_tool_dtp "cybersec-gobuster"    "Gobuster & FFUF Web Fuzzers"    "Direct launch + usage: Directory, vhost & DNS fuzzers"      "gobuster"    "security-high"        "X-CyberDeck-WebSec;Network;"
+    write_tool_dtp "cybersec-whatweb"     "WhatWeb & WAFW00F Recon"        "Direct launch + usage: Web stack, CMS & WAF fingerprinter"  "whatweb"     "internet-web-browser" "X-CyberDeck-OSINT;X-CyberDeck-WebSec;"
+    write_tool_dtp "cybersec-sslscan"     "SSLScan TLS/Cipher Auditor"     "Direct launch + usage: TLS cipher & certificate audit"      "sslscan"     "security-high"        "X-CyberDeck-WebSec;Network;"
+    write_tool_dtp "cybersec-wapiti"      "Wapiti Web Vuln Scanner"        "Direct launch + usage: Black-box XSS/SQLi/LFI web scanner"  "wapiti"      "security-high"        "X-CyberDeck-WebSec;Network;"
+    write_tool_dtp "cybersec-mitmproxy"   "MitmProxy HTTP/HTTPS Inspector" "Direct launch + usage: Interactive HTTP/HTTPS replay proxy" "mitmproxy"   "network-workgroup"    "X-CyberDeck-NetSec;X-CyberDeck-WebSec;"
+    write_tool_dtp "cybersec-aircrack"    "Aircrack-ng Wi-Fi Scanner Suite" "Direct launch + usage: 802.11 monitor, AP & WPA scanner"   "aircrack"    "network-wireless"     "X-CyberDeck-Wireless;Network;"
+    write_tool_dtp "cybersec-wavemon"     "Wavemon Live Wi-Fi RF Monitor"  "Direct launch + usage: Real-time Wi-Fi signal/SNR scanner"  "wavemon"     "network-wireless"     "X-CyberDeck-Wireless;Network;"
+    write_tool_dtp "cybersec-dnsrecon"    "DNSRecon & Whois OSINT"         "Direct launch + usage: DNS/SRV/MX/SPF & RDAP OSINT"         "dnsrecon"    "internet-services"    "X-CyberDeck-OSINT;Network;"
+    write_tool_dtp "cybersec-exiftool"    "ExifTool Metadata Forensics"    "Direct launch + usage: Image/PDF/GPS metadata forensics"    "exiftool"    "camera-photo"         "X-CyberDeck-OSINT;X-CyberDeck-DFIR;"
+    write_tool_dtp "cybersec-binwalk"     "Binwalk Firmware Analyzer"      "Direct launch + usage: Firmware extraction & entropy audit" "binwalk"     "drive-harddisk"       "X-CyberDeck-DFIR;System;"
+    write_tool_dtp "cybersec-sleuthkit"   "SleuthKit & Foremost DFIR"      "Direct launch + usage: Disk partition & deleted-file DFIR"  "sleuthkit"   "drive-harddisk"       "X-CyberDeck-DFIR;System;"
+    write_tool_dtp "cybersec-yara"        "YARA & Radare2 Analysis"        "Direct launch + usage: Malware rules & binary disassembly"  "yara"        "security-high"        "X-CyberDeck-DFIR;Development;"
+    write_tool_dtp "cybersec-john"        "John, Hashcat & Hydra Crypto"   "Direct launch + usage: Offline hash & auth strength audit"  "john"        "dialog-password"      "X-CyberDeck-Crypto;System;"
+    write_tool_dtp "cybersec-lynis"       "Lynis System Security Audit"    "Direct launch + usage: CIS hardening & rootkit audit"       "lynis"       "security-high"        "X-CyberDeck-DFIR;X-CyberDeck-Settings;"
+    command -v update-desktop-database >/dev/null 2>&1 && sudo update-desktop-database /usr/share/applications 2>/dev/null || true
+    command -v kbuildsycoca6 >/dev/null 2>&1 && kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
+    echo "[APPLIED] Direct CyberTerminal Launchers + Tactical Usage Sheets installed for ALL Network/Web/Wi-Fi scanners!"
+  fi
   if [[ -d "${src}/apps/spoofingbrowser-tools" ]]; then
     sudo mkdir -p /opt/cyberdeck/spoofingbrowser-tools
     sudo cp -rf "${src}/apps/spoofingbrowser-tools/." /opt/cyberdeck/spoofingbrowser-tools/
