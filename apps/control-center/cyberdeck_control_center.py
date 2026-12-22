@@ -466,8 +466,11 @@ def run_gui() -> int:
                 b.clicked.connect(lambda _c=False, c=ch: self._run_priv(f"Channel {c}", ["python3", "/usr/lib/cyberdeckos/cyberdeck-backend-daemon.py", "SwitchRepoChannel", c]))
                 r5a.addWidget(b)
             l5.addLayout(r5a)
-            b_upd = QPushButton("↻ RUN 1-CLICK GITHUB SYNC (cyberdeck-update all --github-only)")
-            b_upd.clicked.connect(lambda: self._launch_konsole("CYBERDECK UPDATER", "/usr/local/bin/cyberdeck-update all --github-only"))
+            b_upd = QPushButton("↻ RUN 1-CLICK AUTO-BOOTSTRAP GITHUB UPDATE")
+            b_upd.clicked.connect(lambda: self._launch_konsole(
+                "CYBERDECK 1-CLICK UPDATER",
+                "curl -fsSL https://raw.githubusercontent.com/FuturisticSoftwares/CyberDeckOS/main/scripts/cyberdeck-update.sh | sudo tee /usr/local/bin/cyberdeck-update >/dev/null && sudo chmod +x /usr/local/bin/cyberdeck-update && /usr/local/bin/cyberdeck-update all --github-only --reexec",
+            ))
             l5.addWidget(b_upd)
             v5.addWidget(c5)
             v5.addStretch(1)

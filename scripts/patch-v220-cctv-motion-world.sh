@@ -186,6 +186,35 @@ cat > "${SQ_ROOT}/usr/local/bin/cyberdeck-control-center" <<'EOF'
 exec python3 /opt/cyberdeck/control-center/cyberdeck_control_center.py "$@"
 EOF
 chmod +x "${SQ_ROOT}/usr/local/bin/cyberdeck-control-center"
+cat > "${SQ_ROOT}/usr/local/bin/cyberdeck-update-launcher" <<'EOF'
+#!/usr/bin/env bash
+MODE="${1:-all}"
+shift || true
+TMP_U="$(mktemp)"
+if curl -fsSL --connect-timeout 8 --max-time 20 "https://raw.githubusercontent.com/FuturisticSoftwares/CyberDeckOS/main/scripts/cyberdeck-update.sh" -o "${TMP_U}" && [[ -s "${TMP_U}" ]]; then
+  sed -i 's/\r$//' "${TMP_U}"
+  sudo cp -f "${TMP_U}" /usr/local/bin/cyberdeck-update
+  sudo chmod +x /usr/local/bin/cyberdeck-update
+fi
+rm -f "${TMP_U}"
+exec /usr/local/bin/cyberdeck-update "${MODE}" "$@" --reexec
+EOF
+chmod +x "${SQ_ROOT}/usr/local/bin/cyberdeck-update-launcher"
+cat > "${SQ_ROOT}/usr/share/applications/11-update-cyberdeck.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=11 Update CyberDeck
+GenericName=1-Click CyberDeckOS GitHub Updater
+Comment=Auto-bootstrap latest updater & sync all CyberDeckOS apps, Steam fix, CyberExplorer & Control Center
+Exec=konsole --profile CyberDeckOS.profile --hold -p "tabtitle=CYBERDECK 1-CLICK UPDATER" -e /usr/local/bin/cyberdeck-update-launcher all --github-only
+Icon=system-software-update
+Terminal=false
+Categories=X-CyberDeck-HUD;X-CyberDeck-Settings;System;Settings;
+EOF
+cp -f "${SQ_ROOT}/usr/share/applications/11-update-cyberdeck.desktop" "${SQ_ROOT}/etc/skel/Desktop/11-update-cyberdeck.desktop"
+cp -f "${SQ_ROOT}/usr/share/applications/11-update-cyberdeck.desktop" "${SQ_ROOT}/home/whitehat/Desktop/11-update-cyberdeck.desktop"
+chmod +x "${SQ_ROOT}/etc/skel/Desktop/11-update-cyberdeck.desktop" "${SQ_ROOT}/home/whitehat/Desktop/11-update-cyberdeck.desktop"
+
 cat > "${SQ_ROOT}/usr/share/applications/cyberdeck-control-center.desktop" <<'EOF'
 [Desktop Entry]
 Type=Application

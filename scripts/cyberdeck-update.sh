@@ -30,6 +30,24 @@ for arg in "$@"; do
   [[ "${arg}" == "--reexec" ]] && REEXECED="true"
 done
 
+# Auto-bootstrap latest cyberdeck-update.sh directly from GitHub on every click!
+if [[ "${REEXECED}" != "true" ]] && command -v curl >/dev/null 2>&1; then
+  TMP_SELF="$(mktemp)"
+  if curl -fsSL --connect-timeout 6 --max-time 15 "https://raw.githubusercontent.com/FuturisticSoftwares/CyberDeckOS/main/scripts/cyberdeck-update.sh" -o "${TMP_SELF}" 2>/dev/null && [[ -s "${TMP_SELF}" ]]; then
+    sed -i 's/\r$//' "${TMP_SELF}"
+    OLD_SELF_SHA="$(sha256sum /usr/local/bin/cyberdeck-update 2>/dev/null | awk '{print $1}' || true)"
+    NEW_SELF_SHA="$(sha256sum "${TMP_SELF}" 2>/dev/null | awk '{print $1}' || true)"
+    if [[ -n "${NEW_SELF_SHA}" && "${OLD_SELF_SHA}" != "${NEW_SELF_SHA}" ]]; then
+      echo "[BOOTSTRAP] Pulled newest cyberdeck-update from GitHub — auto-relaunching!"
+      sudo cp -f "${TMP_SELF}" /usr/local/bin/cyberdeck-update
+      sudo chmod +x /usr/local/bin/cyberdeck-update
+      rm -f "${TMP_SELF}"
+      exec /usr/local/bin/cyberdeck-update "${ORIG_ARGS[@]}" --reexec
+    fi
+  fi
+  rm -f "${TMP_SELF}"
+fi
+
 BACKUP_ROOT="${HOME}/.local/share/cyberdeck-backups/$(date -u +%Y%m%d_%H%M%S)"
 SYNC_DIR="${HOME}/.local/share/cyberdeck-repos"
 mkdir -p "${BACKUP_ROOT}" "${SYNC_DIR}"
@@ -126,6 +144,37 @@ update_os_core() {
     sudo cp -f "${src}/scripts/cyberdeck-update.sh" /usr/local/bin/cyberdeck-update
     sudo sed -i 's/\r$//' /usr/local/bin/cyberdeck-update
     sudo chmod +x /usr/local/bin/cyberdeck-update
+    # Install 1-click self-bootstrapping launcher for Desktop "11 Update CyberDeck" & Menu Updater
+    sudo tee /usr/local/bin/cyberdeck-update-launcher >/dev/null <<'UPLNCH'
+#!/usr/bin/env bash
+MODE="${1:-all}"
+shift || true
+TMP_U="$(mktemp)"
+echo "[BOOTSTRAP] Syncing latest CyberDeckOS updater from GitHub..."
+if curl -fsSL --connect-timeout 8 --max-time 20 "https://raw.githubusercontent.com/FuturisticSoftwares/CyberDeckOS/main/scripts/cyberdeck-update.sh" -o "${TMP_U}" && [[ -s "${TMP_U}" ]]; then
+  sed -i 's/\r$//' "${TMP_U}"
+  sudo cp -f "${TMP_U}" /usr/local/bin/cyberdeck-update
+  sudo chmod +x /usr/local/bin/cyberdeck-update
+fi
+rm -f "${TMP_U}"
+exec /usr/local/bin/cyberdeck-update "${MODE}" "$@" --reexec
+UPLNCH
+    sudo chmod +x /usr/local/bin/cyberdeck-update-launcher
+    sudo tee /usr/share/applications/11-update-cyberdeck.desktop >/dev/null <<'UPD11'
+[Desktop Entry]
+Type=Application
+Name=11 Update CyberDeck
+GenericName=1-Click CyberDeckOS GitHub Updater
+Comment=Auto-bootstrap latest updater & sync all CyberDeckOS apps, Steam fix, CyberExplorer & Control Center
+Exec=konsole --profile CyberDeckOS.profile --hold -p "tabtitle=CYBERDECK 1-CLICK UPDATER" -e /usr/local/bin/cyberdeck-update-launcher all --github-only
+Icon=system-software-update
+Terminal=false
+Categories=X-CyberDeck-HUD;X-CyberDeck-Settings;System;Settings;
+UPD11
+    sudo cp -f /usr/share/applications/11-update-cyberdeck.desktop /usr/share/applications/cyberdeck-settings-update.desktop
+    mkdir -p "${HOME}/Desktop"
+    cp -f /usr/share/applications/11-update-cyberdeck.desktop "${HOME}/Desktop/11-update-cyberdeck.desktop"
+    chmod +x "${HOME}/Desktop/11-update-cyberdeck.desktop"
     new_hash="$(sha256sum /usr/local/bin/cyberdeck-update | awk '{print $1}')"
     if [[ "${REEXECED}" != "true" && "${old_hash}" != "${new_hash}" ]]; then
       echo "[UPGRADED] Newer cyberdeck-update pulled from GitHub — re-running automatically with latest installer..."
