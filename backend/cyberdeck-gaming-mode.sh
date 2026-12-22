@@ -129,10 +129,15 @@ gaming_on() {
     fi
   done
 
-  # Gaming Memory, Hugepages & Low-Latency Network Sysctl
+  # Gaming Memory, Smart Hugepages (only on >=8GB RAM so 4GB VMs never starve Steam/CEF!) & Low-Latency Network Sysctl
+  local total_kb hp_val=0
+  total_kb="$(awk '/MemTotal/{print $2; exit}' /proc/meminfo 2>/dev/null || echo 4000000)"
+  if [[ "${total_kb}" -ge 7500000 ]]; then
+    hp_val=128
+  fi
   sysctl -q -w vm.swappiness=10 2>/dev/null || true
   sysctl -q -w vm.max_map_count=2147483642 2>/dev/null || true
-  sysctl -q -w vm.nr_hugepages=128 2>/dev/null || true
+  sysctl -q -w vm.nr_hugepages="${hp_val}" 2>/dev/null || true
   sysctl -q -w net.core.netdev_max_backlog=5000 2>/dev/null || true
   sysctl -q -w net.ipv4.tcp_fastopen=3 2>/dev/null || true
   [[ -w /sys/kernel/mm/transparent_hugepage/enabled ]] && echo "madvise" > /sys/kernel/mm/transparent_hugepage/enabled 2>/dev/null || true
@@ -142,7 +147,7 @@ gaming_on() {
   set_pipewire_quantum 128
 
   write_state "true" "${profile}" "${gov}"
-  echo "[OK] Gaming Mode ACTIVE! CPU=${gov}, GPU=HIGH, Hugepages=128, PipeWire=128q, GameMode=ON"
+  echo "[OK] Gaming Mode ACTIVE! CPU=${gov}, GPU=HIGH, Hugepages=${hp_val}, PipeWire=128q, GameMode=ON"
 }
 
 gaming_off() {

@@ -367,11 +367,12 @@ EOF
     if [[ -d "${src}/backend/steam" ]]; then
       sudo mkdir -p /usr/lib/cyberdeckos/gaming-profiles /var/lib/cyberdeckos /usr/share/cyberdeckos/launchers
       sudo cp -f "${src}/backend/steam/steam.conf" /usr/lib/cyberdeckos/gaming-profiles/steam.conf
+      sudo cp -f "${src}/backend/steam/cyberdeck-steam.sh" /usr/local/bin/cyberdeck-steam
       sudo cp -f "${src}/backend/steam/build-cyberdeckos-steam.sh" /usr/local/bin/cyberdeck-steam-prep
       sudo cp -f "${src}/backend/steam/cyberdeck-steam-repair.sh" /usr/local/bin/cyberdeck-steam-repair
       sudo cp -f "${src}/backend/steam/cyberdeck-steam-telemetry.py" /usr/lib/cyberdeckos/cyberdeck-steam-telemetry.py
-      sudo sed -i 's/\r$//' /usr/local/bin/cyberdeck-steam-prep /usr/local/bin/cyberdeck-steam-repair /usr/lib/cyberdeckos/gaming-profiles/steam.conf
-      sudo chmod +x /usr/local/bin/cyberdeck-steam-prep /usr/local/bin/cyberdeck-steam-repair /usr/lib/cyberdeckos/cyberdeck-steam-telemetry.py
+      sudo sed -i 's/\r$//' /usr/local/bin/cyberdeck-steam /usr/local/bin/cyberdeck-steam-prep /usr/local/bin/cyberdeck-steam-repair /usr/lib/cyberdeckos/gaming-profiles/steam.conf
+      sudo chmod +x /usr/local/bin/cyberdeck-steam /usr/local/bin/cyberdeck-steam-prep /usr/local/bin/cyberdeck-steam-repair /usr/lib/cyberdeckos/cyberdeck-steam-telemetry.py
       sudo tee /usr/local/bin/cyberdeck-steam-cloud >/dev/null <<'STCLD'
 #!/usr/bin/env bash
 exec /usr/local/bin/cyberdeck-steam-repair --cloud-sync

@@ -205,11 +205,12 @@ chmod +x "${SQ_ROOT}/etc/skel/Desktop/22-cyberdeck-control-center.desktop" "${SQ
 # 3D-3. Built-In Steam Pre-Config, Auto-Repair, Cloud-Sync & 30-Feed Holographic Telemetry Engine
 mkdir -p "${SQ_ROOT}/usr/lib/cyberdeckos/gaming-profiles" "${SQ_ROOT}/var/lib/cyberdeckos" "${SQ_ROOT}/usr/share/cyberdeckos/launchers" "${SQ_ROOT}/etc/systemd/system/timers.target.wants"
 cp -f "${WIN_CD}/backend/steam/steam.conf" "${SQ_ROOT}/usr/lib/cyberdeckos/gaming-profiles/steam.conf"
+cp -f "${WIN_CD}/backend/steam/cyberdeck-steam.sh" "${SQ_ROOT}/usr/local/bin/cyberdeck-steam"
 cp -f "${WIN_CD}/backend/steam/build-cyberdeckos-steam.sh" "${SQ_ROOT}/usr/local/bin/cyberdeck-steam-prep"
 cp -f "${WIN_CD}/backend/steam/cyberdeck-steam-repair.sh" "${SQ_ROOT}/usr/local/bin/cyberdeck-steam-repair"
 cp -f "${WIN_CD}/backend/steam/cyberdeck-steam-telemetry.py" "${SQ_ROOT}/usr/lib/cyberdeckos/cyberdeck-steam-telemetry.py"
-sed -i 's/\r$//' "${SQ_ROOT}/usr/local/bin/cyberdeck-steam-prep" "${SQ_ROOT}/usr/local/bin/cyberdeck-steam-repair" "${SQ_ROOT}/usr/lib/cyberdeckos/gaming-profiles/steam.conf"
-chmod +x "${SQ_ROOT}/usr/local/bin/cyberdeck-steam-prep" "${SQ_ROOT}/usr/local/bin/cyberdeck-steam-repair" "${SQ_ROOT}/usr/lib/cyberdeckos/cyberdeck-steam-telemetry.py"
+sed -i 's/\r$//' "${SQ_ROOT}/usr/local/bin/cyberdeck-steam" "${SQ_ROOT}/usr/local/bin/cyberdeck-steam-prep" "${SQ_ROOT}/usr/local/bin/cyberdeck-steam-repair" "${SQ_ROOT}/usr/lib/cyberdeckos/gaming-profiles/steam.conf"
+chmod +x "${SQ_ROOT}/usr/local/bin/cyberdeck-steam" "${SQ_ROOT}/usr/local/bin/cyberdeck-steam-prep" "${SQ_ROOT}/usr/local/bin/cyberdeck-steam-repair" "${SQ_ROOT}/usr/lib/cyberdeckos/cyberdeck-steam-telemetry.py"
 cat > "${SQ_ROOT}/usr/local/bin/cyberdeck-steam-telemetry" <<'EOF'
 #!/usr/bin/env bash
 exec python3 /usr/lib/cyberdeckos/cyberdeck-steam-telemetry.py "$@"

@@ -85,7 +85,7 @@ chmod 0755 /var/lib/cyberdeckos
 cat > /usr/share/cyberdeckos/launchers/steam.launch <<'LNC'
 [Launcher]
 Name=Steam
-Exec=/usr/games/steam
+Exec=/usr/local/bin/cyberdeck-steam
 SandboxExec=/usr/local/bin/cyberdeck-steam-sandbox
 Icon=steam
 Category=Game
@@ -96,25 +96,31 @@ LNC
 cat > /usr/local/bin/cyberdeck-steam-sandbox <<'SBX'
 #!/usr/bin/env bash
 export STEAM_RUNTIME=1
-STEAM_BIN="$(command -v steam 2>/dev/null || echo /usr/games/steam)"
 if command -v firejail >/dev/null 2>&1; then
-  exec firejail --noprofile "${STEAM_BIN}" "$@"
+  exec firejail --noprofile /usr/local/bin/cyberdeck-steam "$@"
 fi
-exec "${STEAM_BIN}" "$@"
+exec /usr/local/bin/cyberdeck-steam "$@"
 SBX
 chmod +x /usr/local/bin/cyberdeck-steam-sandbox
 
 cat > /usr/share/applications/cyberdeck-steam.desktop <<'SDTP'
 [Desktop Entry]
 Type=Application
-Name=Steam Gaming (Built-In)
+Name=17 Steam Gaming
 GenericName=Steam + Proton-GE + Vulkan
-Comment=Pre-configured Steam with Global Proton, DXVK, Vulkan & GameMode
-Exec=/usr/games/steam %U
+Comment=Pre-configured Steam with Global Proton, DXVK, Vulkan & VirtualBox/GPU CEF Fix
+Exec=/usr/local/bin/cyberdeck-steam %U
 Icon=steam
 Terminal=false
 Categories=X-CyberDeck-OfficeGame;Game;
 SDTP
+cp -f /usr/share/applications/cyberdeck-steam.desktop /usr/share/applications/17-steam.desktop
+for dsk in "${USER_HOME}/Desktop" "/etc/skel/Desktop"; do
+  if [[ -d "${dsk}" ]]; then
+    cp -f /usr/share/applications/cyberdeck-steam.desktop "${dsk}/17-steam.desktop"
+    chmod +x "${dsk}/17-steam.desktop"
+  fi
+done
 
 cat > /usr/share/applications/cyberdeck-steam-sandbox.desktop <<'SSDTP'
 [Desktop Entry]
