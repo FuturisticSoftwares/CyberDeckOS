@@ -317,9 +317,36 @@ update_apps() {
     sudo cp -rf "${SYNC_DIR}/CyberConky/." /opt/cyberdeck/cyberconky/
     sudo chmod +x /opt/cyberdeck/cyberconky/cyberconky.py
 
-    # Fix Plasma 6 systemd-xdg-autostart cgroup kill + dynamic Wayland/X11 detection!
+    # Bulletproof CyberConky v2.6.2 launcher: auto-detects X11/Wayland with fallback,
+    # cleanly restarts stale/hidden instances on manual click, and logs to /tmp/cyberconky.log
     sudo tee /usr/local/bin/cyberconky >/dev/null <<'CCBIN'
 #!/usr/bin/env bash
+UID_NUM="$(id -u)"
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/${UID_NUM}}"
+export HOME="${HOME:-/home/whitehat}"
+
+IS_AUTOSTART="false"
+for arg in "$@"; do
+  [[ "$arg" == "--autostart" ]] && IS_AUTOSTART="true"
+done
+
+if [[ -z "${DISPLAY:-}" && -z "${WAYLAND_DISPLAY:-}" ]]; then
+  PPID_PLASMA="$(pgrep -u "${UID_NUM}" -x plasmashell | head -n 1 || true)"
+  if [[ -n "${PPID_PLASMA}" && -r "/proc/${PPID_PLASMA}/environ" ]]; then
+    while IFS= read -r -d '' kv; do
+      case "$kv" in
+        DISPLAY=*|WAYLAND_DISPLAY=*|XAUTHORITY=*|DBUS_SESSION_BUS_ADDRESS=*) export "$kv" ;;
+      esac
+    done < "/proc/${PPID_PLASMA}/environ"
+  fi
+fi
+
+if [[ "${IS_AUTOSTART}" != "true" ]]; then
+  systemctl --user stop cyberconky.service 2>/dev/null || true
+  pkill -u "${UID_NUM}" -f "/opt/cyberdeck/cyberconky/cyberconky.py" 2>/dev/null || true
+  sleep 0.25
+fi
+
 if [[ -z "${QT_QPA_PLATFORM:-}" ]]; then
   if [[ -n "${DISPLAY:-}" ]]; then
     SNUM="${DISPLAY#:}"; SNUM="${SNUM%%.*}"
@@ -336,7 +363,30 @@ if [[ -z "${QT_QPA_PLATFORM:-}" ]]; then
   fi
   [[ -z "${QT_QPA_PLATFORM:-}" && -n "${WAYLAND_DISPLAY:-}" ]] && export QT_QPA_PLATFORM=wayland
 fi
-exec python3 /opt/cyberdeck/cyberconky/cyberconky.py "$@"
+
+if [[ "${IS_AUTOSTART}" == "true" ]]; then
+  exec python3 /opt/cyberdeck/cyberconky/cyberconky.py "$@"
+else
+  python3 /opt/cyberdeck/cyberconky/cyberconky.py --show "$@" >> /tmp/cyberconky.log 2>&1
+  RC=$?
+  if [[ "${RC}" -ne 0 ]]; then
+    if [[ "${QT_QPA_PLATFORM:-}" == "xcb" && -n "${WAYLAND_DISPLAY:-}" ]]; then
+      echo "[WARN] CyberConky xcb exited (${RC}), retrying on wayland..." >> /tmp/cyberconky.log
+      export QT_QPA_PLATFORM=wayland
+      exec python3 /opt/cyberdeck/cyberconky/cyberconky.py --show "$@" >> /tmp/cyberconky.log 2>&1
+    elif [[ "${QT_QPA_PLATFORM:-}" == "wayland" ]]; then
+      for sock in /tmp/.X11-unix/X*; do
+        if [[ -S "$sock" ]]; then
+          echo "[WARN] CyberConky wayland exited (${RC}), retrying on xcb..." >> /tmp/cyberconky.log
+          export DISPLAY=":${sock##*X}"
+          export QT_QPA_PLATFORM=xcb
+          exec python3 /opt/cyberdeck/cyberconky/cyberconky.py --show "$@" >> /tmp/cyberconky.log 2>&1
+        fi
+      done
+    fi
+  fi
+  exit "${RC}"
+fi
 CCBIN
     sudo tee /usr/local/bin/cyberconky-autostart >/dev/null <<'CCAUTO'
 #!/usr/bin/env bash
@@ -360,14 +410,44 @@ if [[ -n "${PPID_PLASMA}" && -r "/proc/${PPID_PLASMA}/environ" ]]; then
   done < "/proc/${PPID_PLASMA}/environ"
 fi
 pgrep -u "${UID_NUM}" -f "/opt/cyberdeck/cyberconky/cyberconky.py" >/dev/null 2>&1 && exit 0
-exec /usr/local/bin/cyberconky >> /tmp/cyberconky.log 2>&1
+exec /usr/local/bin/cyberconky --autostart >> /tmp/cyberconky.log 2>&1
 CCAUTO
     sudo chmod +x /usr/local/bin/cyberconky /usr/local/bin/cyberconky-autostart
 
+    # Remove legacy KWin rule (below=true / hardcoded off-screen position=1588) that hid CyberConky!
     mkdir -p "${HOME}/.config/systemd/user/plasma-workspace.target.wants" "${HOME}/.config/autostart" "${HOME}/Desktop"
+    sudo mkdir -p /etc/skel/.config/autostart /etc/xdg/autostart /usr/share/applications
+    cat > "${HOME}/.config/kwinrulesrc" <<'KWINRULE'
+[1]
+Description=CyberConky Right-Edge Transparent HUD
+desktops=\0
+desktopsrule=2
+noborder=true
+noborderrule=2
+skippager=true
+skippagerrule=2
+skipswitcher=true
+skipswitcherrule=2
+skiptaskbar=true
+skiptaskbarrule=2
+wmclass=cyberconky
+wmclasscomplete=false
+wmclassmatch=2
+
+[General]
+count=1
+rules=1
+KWINRULE
+    sudo cp -f "${HOME}/.config/kwinrulesrc" /etc/skel/.config/kwinrulesrc
+    if command -v qdbus6 >/dev/null 2>&1; then
+      qdbus6 org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
+    elif command -v qdbus >/dev/null 2>&1; then
+      qdbus org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
+    fi
+
     cat > "${HOME}/.config/systemd/user/cyberconky.service" <<'CCUNIT'
 [Unit]
-Description=CyberConky v2.6 Transparent Right-Panel Tactical HUD
+Description=CyberConky v2.6.2 Transparent Right-Panel Tactical HUD
 After=plasma-workspace.target plasma-plasmashell.service
 PartOf=graphical-session.target
 
@@ -376,35 +456,80 @@ Type=simple
 ExecStart=/usr/local/bin/cyberconky-autostart
 Restart=on-failure
 RestartSec=3
+SuccessExitStatus=0 143 SIGTERM
 
 [Install]
 WantedBy=plasma-workspace.target
 CCUNIT
     ln -sf "${HOME}/.config/systemd/user/cyberconky.service" "${HOME}/.config/systemd/user/plasma-workspace.target.wants/cyberconky.service"
+
+    # Separate Application Launcher entry (OUT of "Lost & Found" -> into CyberDeck HUD, System & Utilities!)
+    sudo tee /usr/share/applications/cyberconky.desktop >/dev/null <<'CCAPP'
+[Desktop Entry]
+Type=Application
+Name=CyberConky HUD
+GenericName=Right-Panel Tactical System HUD
+Comment=Transparent Right-Edge SmartWatch Telemetry, Audio, Ollama & Anonymous HUD
+Exec=/usr/local/bin/cyberconky --show
+Icon=cyberdeck-world
+Terminal=false
+StartupWMClass=cyberconky
+Categories=X-CyberDeck-HUD;X-CyberDeck-Core;System;Monitor;Utility;
+NoDisplay=false
+CCAPP
+    rm -f "${HOME}/.local/share/applications/cyberconky.desktop" 2>/dev/null || true
+
+    # Autostart-only entries (NoDisplay=true prevents duplicate menu / Lost & Found entries!)
+    sudo tee /etc/xdg/autostart/cyberconky.desktop >/dev/null <<'CCAUTOENTRY'
+[Desktop Entry]
+Type=Application
+Name=CyberConky HUD Autostart
+Comment=Auto-dock CyberConky Right-Panel Telemetry HUD on login
+Exec=/usr/local/bin/cyberconky-autostart
+Icon=cyberdeck-world
+Terminal=false
+Categories=X-CyberDeck-HUD;System;Utility;
+X-KDE-autostart-after=panel
+X-GNOME-Autostart-enabled=true
+NoDisplay=true
+CCAUTOENTRY
+    sudo cp -f /etc/xdg/autostart/cyberconky.desktop /etc/skel/.config/autostart/cyberconky.desktop
+    cp -f /etc/xdg/autostart/cyberconky.desktop "${HOME}/.config/autostart/cyberconky.desktop"
+
     cat > "${HOME}/Desktop/19-cyberconky.desktop" <<'CCDTP'
 [Desktop Entry]
 Type=Application
 Name=19 CyberConky HUD
 Comment=Launch / Dock CyberConky Right-Panel Live Telemetry HUD
-Exec=/usr/local/bin/cyberconky
+Exec=/usr/local/bin/cyberconky --show
 Icon=cyberdeck-world
 Terminal=false
-Categories=System;Utility;
+StartupWMClass=cyberconky
+Categories=X-CyberDeck-HUD;X-CyberDeck-Core;System;Monitor;Utility;
 CCDTP
     chmod +x "${HOME}/Desktop/19-cyberconky.desktop"
 
+    # Auto-repair ANY other CyberDeckOS launcher missing Categories= so "Lost & Found" stays 100% empty!
+    for df in /usr/share/applications/*cyber*.desktop "${HOME}/.local/share/applications/"*cyber*.desktop; do
+      [[ -f "${df}" ]] || continue
+      if ! grep -q '^NoDisplay=true' "${df}" && ! grep -q '^Categories=' "${df}"; then
+        echo "Categories=X-CyberDeck-HUD;System;Utility;" | sudo tee -a "${df}" >/dev/null
+      fi
+    done
+    command -v update-desktop-database >/dev/null 2>&1 && sudo update-desktop-database /usr/share/applications 2>/dev/null || true
+    command -v kbuildsycoca6 >/dev/null 2>&1 && kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
+
     # Restart CyberConky cleanly RIGHT NOW onto the Right Panel!
     pkill -x conky 2>/dev/null || true
+    systemctl --user stop cyberconky.service 2>/dev/null || true
     pkill -f "/opt/cyberdeck/cyberconky/cyberconky.py" 2>/dev/null || true
     sleep 0.4
     rm -f /tmp/cyberconky.log
     systemctl --user daemon-reload 2>/dev/null || true
-    if ! systemctl --user restart cyberconky.service 2>/dev/null; then
-      nohup /usr/local/bin/cyberconky >> /tmp/cyberconky.log 2>&1 &
-    fi
-    sleep 1
+    nohup /usr/local/bin/cyberconky --show >/dev/null 2>&1 &
+    sleep 1.2
     if pgrep -f "/opt/cyberdeck/cyberconky/cyberconky.py" >/dev/null 2>&1; then
-      echo "[APPLIED] CyberConky v2.6.0 LIVE & DOCKED on Right Panel!"
+      echo "[APPLIED] CyberConky v2.6.2 LIVE & DOCKED on Right Panel (Moved out of Lost & Found -> System/HUD)!"
     else
       echo "[WARN] CyberConky exited — check /tmp/cyberconky.log:"
       tail -n 10 /tmp/cyberconky.log 2>/dev/null || true

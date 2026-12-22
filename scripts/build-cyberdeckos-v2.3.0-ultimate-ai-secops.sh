@@ -446,33 +446,20 @@ if pgrep -u "${UID_NUM}" -f "/opt/cyberdeck/cyberconky/cyberconky.py" >/dev/null
   exit 0
 fi
 
-# Launch with automatic 1-time retry if desktop compositor wasn't finished
-(
-  /usr/local/bin/cyberconky >> /tmp/cyberconky.log 2>&1
-  RC=$?
-  if [[ "$RC" -ne 0 ]]; then
-    sleep 3
-    /usr/local/bin/cyberconky >> /tmp/cyberconky.log 2>&1
-  fi
-) </dev/null >/dev/null 2>&1 &
+# Foreground exec keeps main PID alive inside Plasma 6 systemd cgroup!
+exec /usr/local/bin/cyberconky --autostart >> /tmp/cyberconky.log 2>&1
 EOF
 chmod +x "${SQ_ROOT}/usr/local/bin/cyberconky-autostart"
 
-# KWin 6 Window Rule: ALWAYS pin CyberConky flush to Right Edge, Borderless, Skip Taskbar/Pager, All Desktops, Never Auto-Hidden!
+# KWin 6 Window Rule: Clean Borderless Skip-Taskbar Rule (NO forced below=true or hardcoded X=1588!)
 mkdir -p "${SQ_ROOT}/etc/skel/.config"
 cat > "${SQ_ROOT}/etc/skel/.config/kwinrulesrc" <<'EOF'
 [1]
 Description=CyberConky Right-Edge Transparent HUD
-above=false
-aboverule=3
-below=true
-belowrule=3
-desktops=\\0
+desktops=\0
 desktopsrule=2
 noborder=true
 noborderrule=2
-position=1588,8
-positionrule=3
 skippager=true
 skippagerrule=2
 skipswitcher=true
@@ -488,21 +475,34 @@ count=1
 rules=1
 EOF
 
-# Ensure CyberConky autostart is in ALL 3 XDG/Skel/Home paths + Desktop Icon fallback
+# Separate Autostart (NoDisplay=true) vs Application Launcher (proper Categories -> NEVER in Lost & Found!)
 cat > "${SQ_ROOT}/etc/xdg/autostart/cyberconky.desktop" <<'EOF'
 [Desktop Entry]
 Type=Application
-Name=CyberConky v2.5 Holographic HUD
-Comment=Transparent Right-Edge SmartWatch Telemetry, Audio, Ollama & Anonymous HUD
+Name=CyberConky HUD Autostart
+Comment=Auto-dock CyberConky Right-Panel Telemetry HUD on login
 Exec=/usr/local/bin/cyberconky-autostart
 Icon=cyberdeck-world
 Terminal=false
+Categories=X-CyberDeck-HUD;System;Utility;
 X-KDE-autostart-after=panel
 X-GNOME-Autostart-enabled=true
-NoDisplay=false
+NoDisplay=true
 EOF
 cp -f "${SQ_ROOT}/etc/xdg/autostart/cyberconky.desktop" "${SQ_ROOT}/etc/skel/.config/autostart/cyberconky.desktop"
-cp -f "${SQ_ROOT}/etc/xdg/autostart/cyberconky.desktop" "${SQ_ROOT}/usr/share/applications/cyberconky.desktop"
+cat > "${SQ_ROOT}/usr/share/applications/cyberconky.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=CyberConky HUD
+GenericName=Right-Panel Tactical System HUD
+Comment=Transparent Right-Edge SmartWatch Telemetry, Audio, Ollama & Anonymous HUD
+Exec=/usr/local/bin/cyberconky --show
+Icon=cyberdeck-world
+Terminal=false
+StartupWMClass=cyberconky
+Categories=X-CyberDeck-HUD;X-CyberDeck-Core;System;Monitor;Utility;
+NoDisplay=false
+EOF
 
 # Interactive CLI Tool Launcher helper for separated CyberSec menu entries
 cat > "${SQ_ROOT}/usr/local/bin/cybersec-term" <<'EOF'
