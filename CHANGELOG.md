@@ -5,6 +5,22 @@ Format adheres to [Keep a Changelog](https://keepachangelog.com/) and [Semantic 
 
 ---
 
+## [2.2.0] — 2026-12-22 (CyberDeckOS PROFESSIONAL — "HoloNova Ultimate" Full-System Themes, CYBER // ANONYMOUS MODE, Built-In VS Code/Steam/Python 3.13 & Holographic Suite)
+
+**ISO Artifact:** `CyberDeckOS.iso` (`2.87 GiB` / `3,080,978,432` bytes • Hybrid BIOS + UEFI `zstd` SquashFS, `176,872` files)  
+**SHA-256:** `0f57fcf3486ae11936fab3bc210b8c90a9bfa7d24526485e0b2a1c1e45072d28`  
+**Version Record:** [`versions/v2.2.0/RELEASE-MANIFEST.json`](versions/v2.2.0/RELEASE-MANIFEST.json)
+
+### Added & Upgraded
+- **`CYBER // ANONYMOUS MODE` (`/opt/cyberdeck/cyber-anonymous-mode`, CLI `cyber-anonymous` / alias `anonsurf`):** Complete full-system anonymity engine enforcing IPv4 transparent Tor routing (`TransPort 9040`), IPv6 zero-leak kill-switch (`sysctl` + `ip6tables DROP`), Tor DNS lock (`DNSPort 5353`), UDP/WebRTC/STUN leak drop, authenticated Tor ControlPort (`9051`) `SIGNAL NEWNYM` true exit IP rotation, digital footprint/fingerprint persona rotation, Holographic PyQt6 GUI Control Center, and live status/IP badges in both **Konsole** and **CyberConky v2.5.0**.
+- **16-Theme Full-System Visual Engine (`cyberdeck-theme` v2.2.0):** Fixed UTF-8 BOM in all 15 KDE Plasma 6 `.colors` schemes (eliminating all `KConfigIni` warnings), generated **16 unique dedicated high-resolution wallpapers** (1 per theme), generated **10 theme-matched Full-System CyberDeck-HUD Icon Packages (`820` SVGs)** covering every built-in app, folder, file type, device, and system utility, with instant live Plasma D-Bus accent/icon reload and always-transparent CyberConky sync.
+- **Built-In Visual Studio Code, Pre-Installed Steam & Full Latest Python 3.13.5 Suite:** Official Microsoft **VS Code** (`/usr/bin/code`), native Linux **Steam** (`/usr/games/steam` + `i386` Mesa/Vulkan), and full **Python 3.13.5** (`python3-full`, `pip`, `venv`, `idle3`, `ipython3`, `numpy`, `requests`, `flask`, `bs4`, `psutil`, `scapy`, `cryptography`, `pillow`) pre-installed and ready immediately on boot — zero setup required.
+- **Clean Holographic `CyberBrowser v2.4.0` + Separated `Intl WebRadio Stream` App:** Removed `RADIO` from CyberBrowser's left rail and fixed all UTF-8 glyphs; created a dedicated standalone holographic **Intl WebRadio Stream** app (powered by the bundled `WebRadio-Extension` for 250 countries) pinned on the **Desktop**, **Applications → Utilities**, **Window Panel**, and auto-loaded inside **Chromium**.
+- **Separated Holographic `SpoofingBrowser Tools` Suite:** Dedicated standalone desktop/menu applications under `CyberDeckOS-Tools → 06 // SpoofingBrowser Tools` (`Privacy & Fingerprint Shield`, `Advance Tracker OMNI`, `Live Public CCTV`, `Server Commander`, `Free Messaging Hub`).
+- **Bulletproof `CyberConky v2.5.0` Auto-Launch + Holographic Desktop Polish:** Self-healing X11/Plasma autostart installed across all 3 XDG/skel/home paths, KWin holographic blur/translucency enabled, KDE Wallet popup permanently disabled (`kwalletrc`), upgraded **CyberKeyboard RGB v2.1** (`xdotool type`), upgraded **VirtualDisplay v2.0** & **TerminalDeck** (`WHITEHATDEV` PowerShell banner + draggable/resizable/snappable Telemetry Dock Top/Bottom/Left/Right + individual pop-out cards), and auto-starting **CyberWorld 3D (`:8765`)** with `OpenFreeMap 3D` auto full-view navigation, mobile full-screen map UI, and deep passive DNS/CDN/MX/SPF/Subdomain/HQ tracing.
+
+---
+
 ## [2.1.0] — 2026-12-21 (CyberDeckOS PROFESSIONAL — "Apex Ultimate" Full White-Hat SecOps, SmartWatch CyberConky v2.3, Standalone RGB Keyboard & Zero-Debian Branding Release)
 
 **ISO Artifact:** `CyberDeckOS.iso` (`2.50 GiB` / `2,684,354,560` bytes • Hybrid BIOS + UEFI `zstd` SquashFS, `172,604` files)  

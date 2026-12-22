@@ -79,12 +79,14 @@ update_os_core() {
     sudo cp -f "${src}/desktop/wallpapers/"*.jpg /usr/share/backgrounds/cyberdeckos/ 2>/dev/null || true
   fi
 
-  # 3. Hot-update CyberDeck-HUD Icons & CyberDeck-Cursor
-  if [[ -d "${src}/desktop/icons/CyberDeck-HUD" ]]; then
-    sudo mkdir -p /usr/share/icons/CyberDeck-HUD
-    sudo cp -rf "${src}/desktop/icons/CyberDeck-HUD/." /usr/share/icons/CyberDeck-HUD/
-    command -v gtk-update-icon-cache >/dev/null 2>&1 && sudo gtk-update-icon-cache -f /usr/share/icons/CyberDeck-HUD 2>/dev/null || true
-  fi
+  # 3. Hot-update ALL 10 Full-System CyberDeck-HUD* Icon Packs & CyberDeck-Cursor
+  for pack in "${src}/desktop/icons"/CyberDeck-HUD*; do
+    [[ -d "${pack}" ]] || continue
+    pname="$(basename "${pack}")"
+    sudo mkdir -p "/usr/share/icons/${pname}"
+    sudo cp -rf "${pack}/." "/usr/share/icons/${pname}/"
+    command -v gtk-update-icon-cache >/dev/null 2>&1 && sudo gtk-update-icon-cache -f "/usr/share/icons/${pname}" 2>/dev/null || true
+  done
   if [[ -d "${src}/desktop/cursors/CyberDeck-Cursor" ]]; then
     sudo mkdir -p /usr/share/icons/CyberDeck-Cursor
     sudo cp -rf "${src}/desktop/cursors/CyberDeck-Cursor/." /usr/share/icons/CyberDeck-Cursor/
@@ -118,7 +120,24 @@ update_os_core() {
     sudo cp -f "${src}/scripts/cyberdeck-update.sh" /usr/local/bin/cyberdeck-update
     sudo chmod +x /usr/local/bin/cyberdeck-update
   fi
-  echo "[APPLIED] CyberDeckOS HUDs, Themes, Wallpapers, Icons, Cursor & AI synced!"
+  if [[ -d "${src}/apps/cyber-anonymous-mode" ]]; then
+    sudo mkdir -p /opt/cyberdeck/cyber-anonymous-mode
+    sudo cp -rf "${src}/apps/cyber-anonymous-mode/." /opt/cyberdeck/cyber-anonymous-mode/
+    sudo chmod +x /opt/cyberdeck/cyber-anonymous-mode/cyber-anonymous-mode.sh /opt/cyberdeck/cyber-anonymous-mode/cyber_anonymous_gui.py
+    sudo ln -sf /opt/cyberdeck/cyber-anonymous-mode/cyber-anonymous-mode.sh /usr/local/bin/cyber-anonymous
+    sudo ln -sf /opt/cyberdeck/cyber-anonymous-mode/cyber-anonymous-mode.sh /usr/local/bin/anonsurf
+  fi
+  if [[ -d "${src}/apps/webradio-app" ]]; then
+    sudo mkdir -p /opt/cyberdeck/webradio-app
+    sudo cp -rf "${src}/apps/webradio-app/." /opt/cyberdeck/webradio-app/
+    sudo chmod +x /opt/cyberdeck/webradio-app/cyberdeck_webradio.py
+  fi
+  if [[ -d "${src}/apps/spoofingbrowser-tools" ]]; then
+    sudo mkdir -p /opt/cyberdeck/spoofingbrowser-tools
+    sudo cp -rf "${src}/apps/spoofingbrowser-tools/." /opt/cyberdeck/spoofingbrowser-tools/
+    sudo chmod +x /opt/cyberdeck/spoofingbrowser-tools/spoofing_tools_app.py
+  fi
+  echo "[APPLIED] CyberDeckOS HUDs, CYBER // ANONYMOUS MODE, WebRadio App, SpoofingBrowser Tools, Themes & AI synced!"
 }
 
 update_browser() {

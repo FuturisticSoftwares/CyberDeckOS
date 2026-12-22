@@ -3080,3 +3080,30 @@
 .prose-hud strong {
   color: var(--ink-primary);
 }
+
+/* Mobile & Tablet Responsive Adaptation for Built-In Virtual Screen Display */
+@media (max-width: 820px) {
+  .cmd-vdisplay-shell.is-fullscreen {
+    padding: 0 !important;
+  }
+  .cmd-vdesktop-icons {
+    grid-auto-flow: row !important;
+    grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)) !important;
+    grid-template-rows: auto !important;
+    right: 0.45rem !important;
+    bottom: auto !important;
+    max-height: 46% !important;
+    overflow-y: auto !important;
+  }
+  .cmd-vconky {
+    display: none !important;
+  }
+  .cmd-vwin {
+    left: 4px !important;
+    top: 4px !important;
+    width: calc(100% - 8px) !important;
+    height: calc(100% - 8px) !important;
+    max-width: calc(100% - 8px) !important;
+    max-height: calc(100% - 8px) !important;
+  }
+}

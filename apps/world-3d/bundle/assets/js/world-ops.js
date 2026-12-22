@@ -1248,13 +1248,52 @@
     const midLon = (orig.lon + dest.lon) / 2;
     const midLat = (orig.lat + dest.lat) / 2;
     const spanKm = computeGreatCircleKm(orig.lon, orig.lat, dest.lon, dest.lat);
-    const fitZ = spanKm < 2 ? 14.8 : (spanKm < 12 ? 12.2 : (spanKm < 60 ? 10.2 : (spanKm < 300 ? 7.6 : (spanKm < 1500 ? 5.0 : 2.6))));
-    flyToPoint(midLon, midLat, fitZ, 28);
+    const fitZ = spanKm < 2 ? 15.6 : (spanKm < 12 ? 13.4 : (spanKm < 60 ? 10.6 : (spanKm < 300 ? 7.8 : (spanKm < 1500 ? 5.0 : 2.6))));
+    enterNav3DFullView();
+    setTimeout(() => flyToPoint(midLon, midLat, fitZ, 52), activeMapMode === 'openfreemap-3d' ? 60 : 260);
 
     if (!silentVoice) {
       speakNavPrompt(`Route ready to ${dest.name}. ${formatDistMetric(built.distanceM)}, ${formatDurationEta(built.durationS).durStr}. Estimated arrival at ${formatDurationEta(built.durationS).etaClock}.`);
     }
     if (shareState.active) publishShareBeacon();
+  }
+
+  function isMobileViewport() {
+    return (global.innerWidth || 1280) <= 820;
+  }
+
+  function enterNav3DFullView() {
+    if (worldWin && !worldWin.classList.contains('is-vdisplay-embedded')) {
+      worldWin.classList.add('is-maximized');
+      const fb = document.getElementById('world-cam-full-btn');
+      if (fb) fb.classList.add('is-active');
+    }
+    const grid = document.getElementById('world-main-grid');
+    const intelBtn = document.getElementById('world-intel-btn');
+    if (grid) grid.classList.add('is-intel-hidden');
+    if (intelBtn) intelBtn.classList.remove('is-active');
+    toggleIncidentsDrawer(false);
+
+    const switchNeeded = activeMapMode !== 'openfreemap-3d';
+    const apply3dPitch = () => {
+      if (mapInstance && !offlineCanvasFallback) {
+        mapInstance.resize();
+        const curPitch = mapInstance.getPitch();
+        if (curPitch < 42) {
+          mapInstance.easeTo({ pitch: 52, duration: 500 });
+        }
+      }
+      drawSynchronizedOverlayFrame(performance.now());
+    };
+
+    if (switchNeeded) {
+      initOrSwitchMapMode('openfreemap-3d').then(() => {
+        setTimeout(apply3dPitch, 180);
+        setTimeout(() => mapInstance && mapInstance.resize(), 360);
+      });
+    } else {
+      setTimeout(apply3dPitch, 140);
+    }
   }
 
   function openDirectionsToTarget(target) {
@@ -1266,6 +1305,7 @@
       navState.originText = Number.isFinite(gpsState.lat) ? `${gpsState.lat.toFixed(6)}, ${gpsState.lon.toFixed(6)}` : 'My Location';
     }
     openLeftDrawerExclusive('world-nav-drawer');
+    enterNav3DFullView();
     renderNavDrawerBody();
     if (Number.isFinite(gpsState.lat)) {
       computeNavRoute(false);
@@ -1374,9 +1414,9 @@
       toggleWorldWindow(true);
       setTimeout(() => {
         openLeftDrawerExclusive('world-nav-drawer');
-        toggleIncidentsDrawer(false);
+        enterNav3DFullView();
         renderNavDrawerBody();
-        flyToPoint(sharedIncomingState.lon, sharedIncomingState.lat, 15.8, 36);
+        setTimeout(() => flyToPoint(sharedIncomingState.lon, sharedIncomingState.lat, 16.4, 52), 260);
         showClickInspector({
           id: liveId ? `LIVE-${liveId.slice(0, 8)}` : 'SHARED-GPS',
           category: 'SHARED REAL-TIME LOCATION',
@@ -9250,13 +9290,22 @@
     const radarCanvas = document.getElementById('world-ops-canvas');
     if (!mapDiv || !radarCanvas) return;
 
-    // AUTO-ACTIVATE FULL LIVE CYBER WARFARE TRIO (CYBER WARFARE + LIVE SITES + LIVE INCIDENTS) when selecting Cyber Warfare Live Threat Map!
+    // AUTO-ACTIVATE FULL LIVE CYBER WARFARE TRIO (Desktop) or Unobstructed Mobile Full-Map when selecting Cyber Warfare Live Threat Map!
     if (mode === 'cyber-warfare-3d') {
-      activateCyberWarfareTrio();
-      const grid = document.getElementById('world-main-grid');
-      const intelBtn = document.getElementById('world-intel-btn');
-      if (grid) grid.classList.remove('is-intel-hidden');
-      if (intelBtn) intelBtn.classList.add('is-active');
+      if (isMobileViewport()) {
+        layerState.attacks = true;
+        layerState.network = true;
+        Object.keys(attackTypeFilter).forEach((k) => { attackTypeFilter[k] = true; });
+        syncLayerButtonsUi();
+        openLeftDrawerExclusive('');
+        toggleIncidentsDrawer(false);
+      } else {
+        activateCyberWarfareTrio();
+        const grid = document.getElementById('world-main-grid');
+        const intelBtn = document.getElementById('world-intel-btn');
+        if (grid) grid.classList.remove('is-intel-hidden');
+        if (intelBtn) intelBtn.classList.add('is-active');
+      }
       activeIntelTab = 'feed';
       updateIntelTabButtons();
       renderIntelTabBody();
@@ -10907,11 +10956,14 @@
 
     const navToggleBtn = SEC.el('button', {
       type: 'button', id: 'world-nav-btn', className: 'world-map-nav-btn', text: '🧭 NAVIGATE & SHARE',
-      title: 'Real-Time GPS Turn-by-Turn Voice Navigator & Family/Friends Live Location Sharing',
+      title: 'Open OpenFreeMap 3D Full-View GPS Voice Navigator & Real-Time Location Sharing',
       onClick: () => {
         const willOpen = navDrawer.classList.contains('is-collapsed');
         openLeftDrawerExclusive(willOpen ? 'world-nav-drawer' : '');
-        if (willOpen) renderNavDrawerBody();
+        if (willOpen) {
+          enterNav3DFullView();
+          renderNavDrawerBody();
+        }
       }
     });
     const mapNavDock = SEC.el('div', { id: 'world-map-nav-dock', className: 'world-map-nav-dock' }, [navToggleBtn]);
@@ -11746,8 +11798,21 @@
       renderIntelTabBody();
       renderSearchDrawerBody();
       renderNavDrawerBody();
-      if (!sharedIncomingState.active) activateCyberWarfareTrio();
-      initOrSwitchMapMode(activeMapMode);
+      if (isMobileViewport()) {
+        // Mobile Browser View: maximize map to full screen & keep all overlays minimal/collapsed by default!
+        win.classList.add('is-maximized');
+        const grid = document.getElementById('world-main-grid');
+        const intelBtn = document.getElementById('world-intel-btn');
+        if (grid) grid.classList.add('is-intel-hidden');
+        if (intelBtn) intelBtn.classList.remove('is-active');
+        openLeftDrawerExclusive('');
+        toggleIncidentsDrawer(false);
+        layerState.attacks = true;
+        syncLayerButtonsUi();
+      } else if (!sharedIncomingState.active) {
+        activateCyberWarfareTrio();
+      }
+      initOrSwitchMapMode(sharedIncomingState.active ? 'openfreemap-3d' : activeMapMode);
       setTimeout(() => mapInstance && mapInstance.resize(), 150);
       pollAllLiveFeeds().then(() => {
         if (!govMonitorState.data || !govMonitorState.data.portals?.length) {

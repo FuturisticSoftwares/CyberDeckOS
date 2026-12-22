@@ -1,0 +1,30 @@
+{
+  "product": "CyberDeckOS PROFESSIONAL",
+  "version": "v2.2.0",
+  "codename": "HoloNova Ultimate",
+  "releasedAtUtc": "2026-12-22T10:30:51Z",
+  "owner": "Cabin Castle (PinoyUnknown)",
+  "developer": "Team White Hat / FuturisticSoftwares",
+  "repository": "https://github.com/FuturisticSoftwares/CyberDeckOS",
+  "iso": {
+    "filename": "CyberDeckOS.iso",
+    "versionedName": "CyberDeckOS-v2.2.0.iso",
+    "architecture": "amd64",
+    "bootModes": ["Legacy BIOS (ISOLINUX)", "UEFI (GRUB2 EFI)"],
+    "filesystem": "SquashFS 4.0 (zstd, 176,872 files)",
+    "sectors": 1504384,
+    "sizeBytes": 3080978432,
+    "sizeGiB": 2.87,
+    "sha256": "0f57fcf3486ae11936fab3bc210b8c90a9bfa7d24526485e0b2a1c1e45072d28"
+  },
+  "highlights": [
+    "CYBER // ANONYMOUS MODE (/opt/cyberdeck/cyber-anonymous-mode, alias anonsurf): full IPv4 transparent Tor routing + IPv6 zero-leak kill-switch + Tor DNS 5353 + UDP/WebRTC drop + authenticated Tor ControlPort 9051 SIGNAL NEWNYM identity rotation + digital footprint/fingerprint persona rotation + Holographic PyQt6 Control Center + live CyberConky & Konsole status/IP readout",
+    "16-Theme Full-System Visual Engine (cyberdeck-theme v2.2.0): fixed UTF-8 BOM in all 15 KDE Plasma 6 .colors schemes (ZERO KConfigIni warnings), 16 unique dedicated 1920x1080 generated wallpapers, 10 theme-matched full-system HUD icon packs (820 SVG icons), live D-Bus icon/accent refresh & always-transparent CyberConky sync",
+    "Pre-Installed Built-In Visual Studio Code (/usr/bin/code), Native Linux Steam (/usr/games/steam + i386 Vulkan/Mesa) & Full Latest Python 3.13.5 Suite (IDLE3, IPython3, pip, venv, numpy, requests, flask, bs4, psutil, scapy, cryptography, pillow) — zero installation needed on boot",
+    "Clean Holographic CyberBrowser v2.4.0 (RADIO removed from browser rail, zero UTF-8 mojibake) + Separated Standalone Intl WebRadio Stream HUD App (Desktop, Applications -> Utilities, Window Panel & auto-loaded Chromium WebRadio-Extension)",
+    "Separated Holographic SpoofingBrowser Tools Suite (Privacy & Fingerprint Shield, Advance Tracker OMNI, Live Public CCTV, Server Commander, Free Messaging Hub)",
+    "Bulletproof 3-path CyberConky v2.5.0 autostart on boot + live CYBER // ANONYMOUS MODE telemetry & 1-click [🛡] / [↻] buttons + KWin holographic blur/translucency + KDE Wallet popup disabled",
+    "Upgraded VirtualDisplay v2.0 & TerminalDeck (WHITEHATDEV PowerShell banner, draggable/resizable/snappable Telemetry Dock Top/Bottom/Left/Right + individual pop-out cards + Rail snapping) & CyberKeyboard RGB v2.1 (reliable xdotool type floating keyboard)",
+    "Auto-starting CyberWorld 3D (:8765 daemon on boot) with OpenFreeMap 3D Auto Full-View Navigation, Mobile Full-Screen Map UI & Deep Passive DNS/CDN/MX/SPF/Subdomain/Corporate HQ Infrastructure Tracer"
+  ]
+}

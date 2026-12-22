@@ -1,0 +1,68 @@
+{
+  "manifest_version": 3,
+  "name": "WebRadio — Global FM & Tuner",
+  "short_name": "WebRadio",
+  "version": "1.0.5",
+  "description": "Ad-free international web radio tuner across 250 countries with background audio, Channel Lock, 6 visualizers & offline synth.",
+  "author": "FuturisticSoftwares | Owner: Cabin Castle",
+  "homepage_url": "https://play.google.com/store/apps/dev?id=7374638355121114347",
+  "minimum_chrome_version": "116",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "action": {
+    "default_title": "WebRadio — Global FM & Tuner",
+    "default_popup": "player.html?mode=popup",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
+  },
+  "side_panel": {
+    "default_path": "player.html?mode=sidepanel"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "permissions": [
+    "offscreen",
+    "storage",
+    "sidePanel",
+    "alarms",
+    "contextMenus"
+  ],
+  "host_permissions": [
+    "https://de1.api.radio-browser.info/*",
+    "https://fi1.api.radio-browser.info/*",
+    "https://at1.api.radio-browser.info/*",
+    "https://dns.google/*"
+  ],
+  "commands": {
+    "toggle-play-pause": {
+      "suggested_key": {
+        "default": "Alt+Shift+P"
+      },
+      "description": "Play or pause WebRadio background audio"
+    },
+    "next-station": {
+      "suggested_key": {
+        "default": "Alt+Shift+N"
+      },
+      "description": "Skip to next live radio station"
+    },
+    "open-side-panel": {
+      "suggested_key": {
+        "default": "Alt+Shift+S"
+      },
+      "description": "Open WebRadio docked Side Panel"
+    }
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self';"
+  }
+}

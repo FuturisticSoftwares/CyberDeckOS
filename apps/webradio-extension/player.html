@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#02060E">
+<title>WebRadio — Global FM &amp; Tuner (Chrome &amp; Edge Extension)</title>
+<link rel="stylesheet" href="player.css">
+
+</head>
+<body>
+<div class="wr-bg-grid" aria-hidden="true"></div>
+<div class="wr-bg-visor" aria-hidden="true"></div>
+
+<!-- Welcome / Local Profile Sign-In Gate (100% On-Device + Instant Guest Access) -->
+<section id="wr-signin-gate" class="wr-gate hidden" role="dialog" aria-modal="true" aria-label="Welcome to WebRadio">
+  <div class="wr-gate-card">
+    <span class="wr-corner wr-c-tl"></span><span class="wr-corner wr-c-tr"></span>
+    <span class="wr-corner wr-c-bl"></span><span class="wr-corner wr-c-br"></span>
+    <div class="wr-gate-logo">
+      <img src="assets/ic_webradio.png" alt="WebRadio Logo">
+      <h1>WEB<span>RADIO</span> // 3000</h1>
+      <p>International Public Web Radio &amp; Podcast Stream</p>
+    </div>
+
+    <div class="wr-field">
+      <label for="wr-in-name">Listener Name (Optional)</label>
+      <input id="wr-in-name" class="wr-input" type="text" maxlength="48" placeholder="e.g. kevin">
+    </div>
+    <div class="wr-field">
+      <label for="wr-in-email">Local Profile Email</label>
+      <input id="wr-in-email" class="wr-input" type="email" maxlength="96" placeholder="email or gmail" autocomplete="email">
+    </div>
+    <label class="wr-check">
+      <input id="wr-in-agree" type="checkbox" checked>
+      <span>I accept the <a href="#" id="wr-gate-privacy-link">Privacy Policy</a> (100% on-device preferences &amp; favorites).</span>
+    </label>
+    <div id="wr-gate-err" class="wr-err"></div>
+
+    <button id="wr-btn-signin" class="wr-btn primary" type="button">✦ Enter with Local Profile</button>
+    <button id="wr-btn-guest" class="wr-btn ghost" type="button">Continue as Guest (No Email Needed)</button>
+    <div id="wr-guest-locked-msg" class="wr-lock-notice">🔒 Account Sign-In Active — Guest mode is disabled on this installation. Sign in with a valid email or Gmail address.</div>
+
+    <div class="wr-shield">
+      🛡 <strong>On-Device Privacy Guarantee:</strong> Your profile, favorites &amp; saved offline audio stay strictly on your device. Zero background reporting, zero hidden tracking, zero external email notifications. Streams open public radio &amp; podcasts only.
+    </div>
+    <div class="wr-gate-foot">
+      Developed by: FuturisticSoftwares · Owner: Cabin Castle · Play ID 7374638355121114347
+    </div>
+  </div>
+</section>
+
+<!-- Main Futuristic HUD Application -->
+<main class="wr-app">
+  <!-- Top Header -->
+  <header class="wr-header">
+    <div class="wr-brand">
+      <img src="assets/ic_webradio.png" alt="WebRadio">
+      <div class="wr-brand-txt">
+        <div class="wr-brand-title">WEB<span>RADIO</span> // INTL</div>
+        <div class="wr-brand-sub">REAL-TIME LIVE · 250 ISO</div>
+      </div>
+    </div>
+    <div class="wr-hdr-actions">
+      <div id="wr-status-pill" class="wr-status-pill"><span class="dot"></span><span id="wr-status-pill-txt">STANDBY</span></div>
+      <button id="wr-btn-pro-pill" class="wr-pro-pill" type="button" title="Upgrade to WebRadio Pro ($1.00 USD lifetime)">💎 PRO $1</button>
+      <button id="wr-btn-sidepanel" class="wr-ext-btn" type="button" title="Dock in Browser Side Panel (Alt+Shift+S)">◧</button>
+      <button id="wr-btn-popout" class="wr-ext-btn" type="button" title="Open Full-Page Player Tab">↗</button>
+      <button id="wr-btn-hide" class="wr-icon-btn hide-btn" type="button" title="Close popup &amp; keep playing in background">
+        ⬇<span class="wr-hide-lbl">HIDE</span>
+      </button>
+      <button id="wr-btn-menu" class="wr-icon-btn" type="button" title="Settings, Pro License &amp; Controls">☰</button>
+    </div>
+  </header>
+
+  <!-- Hero Orbital Tuner & Lower-Third HUD Card -->
+  <section class="wr-hero" aria-label="Now Playing Tuner">
+    <span class="wr-corner wr-c-tl"></span><span class="wr-corner wr-c-tr"></span>
+    <span class="wr-corner wr-c-bl"></span><span class="wr-corner wr-c-br"></span>
+
+    <div class="wr-hero-top">
+      <div class="wr-radar-wrap">
+        <canvas id="wr-radar-canvas" width="104" height="104"></canvas>
+        <div id="wr-radar-iso" class="wr-radar-iso">PH</div>
+      </div>
+      <div class="wr-now-meta">
+        <div class="wr-now-kicker">
+          <span id="wr-now-class" class="wr-badge">COMMERCIAL FM</span>
+          <span id="wr-now-codec" class="wr-codec">MP3 · 96 KBPS</span>
+          <span id="wr-lock-badge" class="wr-badge pub" style="font-size:7.8px;padding:1px 5px;" title="Channel Lock active: stays strictly on your selected station">🔒 LOCKED</span>
+        </div>
+        <div id="wr-now-title" class="wr-now-title">MOR Philippines FM</div>
+        <div id="wr-now-sub" class="wr-now-sub">Philippines · opm, pop, hits</div>
+      </div>
+      <button id="wr-now-fav" class="wr-fav-hero" type="button" title="Toggle Favorite" aria-label="Favorite station">☆</button>
+    </div>
+
+    <div id="wr-viz-wrap" class="wr-viz-wrap">
+      <canvas id="wr-eq-canvas" title="Tap to switch visualizer style"></canvas>
+      <div id="wr-viz-status" class="wr-viz-status">READY · TAP PLAY TO STREAM</div>
+      <div id="wr-viz-timer" class="wr-viz-timer"></div>
+      <div class="wr-viz-actions">
+        <button id="wr-btn-viz-style" class="wr-viz-btn" type="button" title="Switch visualizer style">🎨 BARS</button>
+        <button id="wr-btn-viz-min" class="wr-viz-btn" type="button" title="Minimize / Restore Visualizer">⊟</button>
+        <button id="wr-btn-viz-max" class="wr-viz-btn" type="button" title="Maximize Full-Screen Visualizer">⛶</button>
+      </div>
+    </div>
+
+    <div class="wr-controls">
+      <div class="wr-transport">
+        <button id="wr-btn-prev" class="wr-tbtn" type="button" title="Previous Station" aria-label="Previous">⏮</button>
+        <button id="wr-btn-play" class="wr-tbtn play" type="button" title="Play / Pause" aria-label="Play or Pause">▶</button>
+        <button id="wr-btn-next" class="wr-tbtn" type="button" title="Next Station" aria-label="Next">⏭</button>
+        <button id="wr-btn-stop" class="wr-tbtn stop" type="button" title="Stop" aria-label="Stop">⏹</button>
+        <button id="wr-btn-autotune" class="wr-tbtn auto" type="button" title="Find next verified live station (stays locked once playing)" aria-label="Auto-Tune">⚡</button>
+      </div>
+      <div class="wr-vol-sleep">
+        <div class="wr-vol-wrap">
+          <button id="wr-btn-mute" class="wr-mute-btn" type="button" title="Mute / Unmute" aria-label="Mute">🔊</button>
+          <input id="wr-vol-slider" class="wr-vol" type="range" min="0" max="100" value="80" aria-label="Volume">
+        </div>
+        <button id="wr-btn-sleep-toggle" class="wr-sleep-btn" type="button" title="Sleep Timer">⏱ OFF</button>
+      </div>
+    </div>
+
+    <div id="wr-sleep-row" class="wr-sleep-row">
+      <span class="wr-sleep-lbl">SLEEP TIMER:</span>
+      <div class="wr-sleep-pills">
+        <button class="wr-pill-sm active" data-sleep="0" type="button">OFF</button>
+        <button class="wr-pill-sm" data-sleep="15" type="button">15m</button>
+        <button class="wr-pill-sm" data-sleep="30" type="button">30m</button>
+        <button class="wr-pill-sm" data-sleep="60" type="button">60m</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Country Dropdown + Search + Quick Chips + Category Tabs -->
+  <section class="wr-nav-panel" aria-label="Country and Category Navigation">
+    <div class="wr-filter-row">
+      <select id="wr-country-select" class="wr-select" aria-label="Select Country">
+        <option value="ALL">🌐 All Countries (250 ISO)</option>
+      </select>
+      <input id="wr-search" class="wr-input" type="search" placeholder="Search station, city, genre..." aria-label="Search stations">
+      <button id="wr-btn-add" class="wr-filter-btn" type="button" title="Add Custom Public Stream URL">+URL</button>
+      <button id="wr-btn-refresh" class="wr-filter-btn" type="button" title="Refresh Live Directory">↻</button>
+    </div>
+    <div id="wr-country-chips" class="wr-strip" role="tablist" aria-label="Quick countries"></div>
+    <div id="wr-cat-tabs" class="wr-strip" role="tablist" aria-label="Categories"></div>
+  </section>
+
+  <!-- Directory Status Line -->
+  <div class="wr-feed-bar">
+    <span id="wr-feed-count"><strong>0</strong> stations</span>
+    <span id="wr-mirror-tag" class="wr-mirror-tag">Public Seed + Live Mirrors</span>
+  </div>
+
+  <!-- Main Scrollable Viewport -->
+  <section id="wr-viewport" class="wr-list-wrap" aria-live="polite"></section>
+
+  <!-- Optional AdMob Slot (Hidden unless enabled in BuildConfig) -->
+  <div id="wr-ad-slot">AD SLOT READY · ADMOB STANDBY</div>
+
+  <!-- Compact Bottom Footer -->
+  <footer class="wr-footer">
+    <span>Developed by: <strong>FuturisticSoftwares</strong> Owner: <strong>Cabin Castle</strong></span>
+    <span id="wr-foot-user">Guest · v1.0.5</span>
+  </footer>
+</main>
+
+<!-- Slide-Over Collapsible About & Developer Info Drawer -->
+<div id="wr-backdrop" class="wr-backdrop"></div>
+<aside id="wr-drawer" class="wr-drawer" aria-label="About and Developer Panel">
+  <div class="wr-drawer-hdr">
+    <span class="t">◈ WEBRADIO // COMMAND INFO</span>
+    <button id="wr-drawer-close" class="wr-icon-btn" type="button" aria-label="Close panel">✕</button>
+  </div>
+  <div class="wr-drawer-body">
+    <details id="acc-pro-license" class="wr-acc wr-pro-acc" open>
+      <summary>💎 WebRadio Pro License ($1.00 USD Lifetime)</summary>
+      <div class="wr-acc-body">
+        <div class="wr-kv"><span class="k">License Status</span><span class="v" id="d-pro-status" style="color:#fbbf24;">FREE (18 Stations · 2 Viz)</span></div>
+        <div class="wr-kv"><span class="k">License Holder</span><span class="v" id="d-pro-holder">—</span></div>
+        <p style="margin:0;font-size:10.4px;color:#fef3c7;line-height:1.42;">Free includes <strong>18 live international stations</strong>, 2 visualizers, background playback &amp; 432Hz synth. Unlock <strong>all 250 countries, 64+ stations, 6 visualizers, custom URLs &amp; Offline Vault</strong> for a one-time <strong>$1.00 USD</strong> key.</p>
+        <div class="wr-btn-row">
+          <button id="d-btn-pro-buy" class="wr-btn tip-btn" type="button" style="flex:1;white-space:nowrap;">💎 Buy Pro ($1)</button>
+          <button id="d-btn-pro-open" class="wr-btn primary" type="button" style="flex:1;white-space:nowrap;">🔑 Enter Key</button>
+        </div>
+        <div class="wr-pro-disc">Sold directly by <strong>FuturisticSoftwares | Owner: Cabin Castle</strong> — not Google. Verified 100% offline with ECDSA P-256 cryptography.</div>
+      </div>
+    </details>
+
+    <details class="wr-acc" open>
+      <summary>🔒 Channel Lock &amp; Real-Time Radio Sync</summary>
+      <div class="wr-acc-body">
+        <div class="wr-kv"><span class="k">Channel Behavior</span><span class="v" id="d-lock-state" style="color:#34d399;">LOCKED · STAY ON CHANNEL</span></div>
+        <div class="wr-kv"><span class="k">Stream Engine</span><span class="v" style="color:#22d3ee;">MV3 Offscreen Audio (RAM Live)</span></div>
+        <div class="wr-kv"><span class="k">Verified Working</span><span class="v" id="d-sync-ok" style="color:#34d399;">64 live</span></div>
+        <div class="wr-kv"><span class="k">Filtered Offline</span><span class="v" id="d-sync-dead">0</span></div>
+        <div class="wr-kv"><span class="k">Last Global Sync</span><span class="v" id="d-sync-time">Ready</span></div>
+        <div class="wr-sync-track"><div id="d-sync-fill" class="wr-sync-fill"></div></div>
+        <div id="d-sync-note" style="font-family:var(--mono);font-size:9px;color:#7dd3fc;">Real-time RAM live buffer (no offline loop). Tap Sync while paused to probe relays.</div>
+        <label class="wr-switch-row">
+          <span><strong>🔒 Lock Chosen Channel (Recommended)</strong><br><small style="color:#7da2c2;">Never jumps to another channel; auto-reconnects same stream if signal drops</small></span>
+          <input id="d-chk-chlock" type="checkbox" checked>
+        </label>
+        <label class="wr-switch-row">
+          <span><strong>Auto-Hide Offline Streams</strong><br><small style="color:#7da2c2;">Keep only verified playable streams visible</small></span>
+          <input id="d-chk-hidedead" type="checkbox" checked>
+        </label>
+        <div class="wr-btn-row">
+          <button id="d-btn-sync-all" class="wr-btn primary" type="button" style="flex:1;">⟳ Sync &amp; Verify</button>
+          <button id="d-btn-autotune-now" class="wr-btn" type="button" style="flex:1;color:#6ee7b7;border-color:rgba(16,185,129,0.5);">⚡ Find Live</button>
+        </div>
+      </div>
+    </details>
+
+    <details id="acc-paypal-tip" class="wr-acc tip-acc" open>
+      <summary>💛 Support / Tip the Developer (PayPal)</summary>
+      <div class="wr-acc-body">
+        <p style="margin:0;line-height:1.45;color:#fef3c7;">Enjoying <strong>WebRadio</strong>? Send a voluntary tip directly to <strong>FuturisticSoftwares · Cabin Castle</strong> on PayPal (account currency: <strong>Philippine Peso · PHP</strong>) to support future updates!</p>
+        <div id="wr-tip-chips" class="wr-tip-chips">
+          <button type="button" class="wr-tip-chip" data-tip-usd="1" title="Send $1 USD directly via PayPal (auto-converted to PHP)">$1</button>
+          <button type="button" class="wr-tip-chip" data-tip-usd="5" title="Send $5 USD directly via PayPal (auto-converted to PHP)">$5</button>
+          <button type="button" class="wr-tip-chip" data-tip-usd="10" title="Send $10 USD directly via PayPal (auto-converted to PHP)">$10</button>
+        </div>
+        <button id="d-btn-paypal-tip" class="wr-btn tip-btn" type="button">💛 Tip via PayPal Direct (₱100 PHP) ↗</button>
+        <div class="wr-tip-url-row">
+          <span id="d-tip-url-txt">https://www.paypal.me/facebookgamer/100</span>
+          <button id="d-btn-paypal-copy" class="wr-pill-sm" type="button" style="padding:3px 7px;font-size:9px;color:#fde68a;border-color:rgba(251,191,36,0.4);">Copy</button>
+        </div>
+        <p style="margin:0;font-size:9.3px;color:#cbd5e1;line-height:1.38;"><em>Tap <strong>$1</strong>, <strong>$5</strong>, or <strong>$10</strong> to send USD (converted to PHP by PayPal), or tap the main button to tip directly via <code>paypal.me/facebookgamer/100</code> (₱100 PHP). 100% voluntary — unlocks no extra features.</em></p>
+      </div>
+    </details>
+
+    <details class="wr-acc">
+      <summary>📻 What is WebRadio? (Purpose &amp; Usage)</summary>
+      <div class="wr-acc-body">
+        <p style="margin:0;line-height:1.48;"><strong>WebRadio</strong> is a standalone, futuristic international internet radio &amp; public podcast streaming player designed to connect listeners anywhere in the world to <strong>thousands of open public FM/AM web radio stations across 250 countries</strong> — all inside one fast, clean, distraction-free interface.</p>
+        <div><strong>What it is used for:</strong></div>
+        <div style="line-height:1.45;">
+          • <strong>Global Live Radio:</strong> Tune into music, breaking news, civic/public radio, jazz, synthwave, anime, OPM, J-Pop, K-Pop &amp; international talk stations by country or genre.<br>
+          • <strong>Public Podcasts &amp; Archive Audio:</strong> Listen live or save open public MP3/M4A/OGG episodes directly into your private Offline Audio Vault.<br>
+          • <strong>Continuous Background Audio:</strong> Close the popup or switch browser tabs while music keeps playing via Manifest V3 offscreen audio + keyboard media keys.<br>
+          • <strong>Zero-Internet Focus &amp; Travel:</strong> Play saved local audio files or 4 built-in Web Audio DSP ambient synth channels in Airplane Mode.<br>
+          • <strong>Customizable Visualizers &amp; Side Panel:</strong> Pick from 6 neon visualizer styles across Toolbar Popup, docked Side Panel, and Full-Page Tab.
+        </div>
+        <p style="margin:0;font-size:10px;color:#6ee7b7;">Purpose: Ad-free, privacy-first global audio discovery &amp; relaxation with automatic live tuning and zero hidden tracking.</p>
+      </div>
+    </details>
+
+    <details class="wr-acc">
+      <summary>🎨 Visualizer Styles (6 Themes)</summary>
+      <div class="wr-acc-body">
+        <p style="margin:0;font-size:10.5px;">Choose your favorite visualizer design — syncs across the Toolbar Popup, Side Panel, Full Tab, and Full-Screen visualizer! (4 extra styles unlock with Pro.)</p>
+        <div id="wr-drawer-viz-grid" class="wr-btn-row"></div>
+        <button id="d-btn-viz-max" class="wr-btn primary" type="button">⛶ Open Full-Screen Visualizer</button>
+      </div>
+    </details>
+
+    <details class="wr-acc" open>
+      <summary>✦ About Developer &amp; Official Links</summary>
+      <div class="wr-acc-body">
+        <div class="wr-kv"><span class="k">App Name</span><span class="v" id="d-app">WebRadio</span></div>
+        <div class="wr-kv"><span class="k">Version</span><span class="v" id="d-ver">1.0.5 (6)</span></div>
+        <div class="wr-kv"><span class="k">Edition</span><span class="v"><span id="d-edition-badge" class="wr-paid-pill">FREE STARTER · PRO $1.00</span></span></div>
+        <div class="wr-kv"><span class="k">Package ID</span><span class="v" id="d-pkg">com.WebRadio.FuturisticSoftwares</span></div>
+        <div class="wr-kv"><span class="k">Developer</span><span class="v" id="d-dev">FuturisticSoftwares | Owner: Cabin Castle</span></div>
+        <div class="wr-kv"><span class="k">Play Account ID</span><span class="v" id="d-aid">7374638355121114347</span></div>
+        <button id="d-btn-play" class="wr-link-btn em" type="button">
+          <span>▶ Google Play Developer Store</span><span>↗</span>
+        </button>
+        <button id="d-btn-github" class="wr-link-btn" type="button">
+          <span>⌘ GitHub: PinoyUnknown/WebRadio</span><span>↗</span>
+        </button>
+        <button id="d-btn-privacy" class="wr-link-btn" type="button">
+          <span>🛡 View Privacy Policy (Offline)</span><span>→</span>
+        </button>
+      </div>
+    </details>
+
+    <details class="wr-acc" open>
+      <summary>👤 Local Listener Profile</summary>
+      <div class="wr-acc-body">
+        <div class="wr-kv"><span class="k">Mode</span><span class="v" id="d-prof-mode">Guest</span></div>
+        <div class="wr-kv"><span class="k">Email</span><span class="v" id="d-prof-email">Not stored</span></div>
+        <p style="margin:0;font-size:10px;color:#7da2c2;">Stored strictly on-device in local storage. Never sent to any server or email address.</p>
+        <div class="wr-btn-row">
+          <button id="d-btn-switch" class="wr-btn" type="button" style="flex:1;">Switch / Sign In</button>
+          <button id="d-btn-clear" class="wr-btn danger" type="button" style="flex:1;">Clear Local Data</button>
+        </div>
+      </div>
+    </details>
+
+    <details class="wr-acc">
+      <summary>⬇ Background Audio &amp; Sleep Timer</summary>
+      <div class="wr-acc-body">
+        <p style="margin:0;">Audio runs continuously inside a Chrome Manifest V3 Offscreen Document even after you close the popup or switch tabs. Control playback anytime using your keyboard media keys, Windows/macOS media bar, or shortcuts: <code>Alt+Shift+P</code> (Play/Pause), <code>Alt+Shift+N</code> (Next), <code>Alt+Shift+S</code> (Side Panel).</p>
+        <button id="d-btn-hide" class="wr-btn primary" type="button">⬇ Hide App &amp; Keep Playing</button>
+        <div class="wr-sleep-pills" style="justify-content:space-between;">
+          <button class="wr-pill-sm" data-sleep="0" type="button" style="flex:1;">OFF</button>
+          <button class="wr-pill-sm" data-sleep="15" type="button" style="flex:1;">15m</button>
+          <button class="wr-pill-sm" data-sleep="30" type="button" style="flex:1;">30m</button>
+          <button class="wr-pill-sm" data-sleep="60" type="button" style="flex:1;">60m</button>
+        </div>
+      </div>
+    </details>
+
+    <details class="wr-acc">
+      <summary>⌨ Desktop Modes &amp; Keyboard Shortcuts</summary>
+      <div class="wr-acc-body">
+        <div><strong>• Popup Player:</strong> Left-click the toolbar icon for instant access. Closing it keeps radio playing.</div>
+        <div><strong>• Docked Side Panel:</strong> Click <code>◧</code> or press <code>Alt+Shift+S</code> to keep WebRadio docked beside your tabs.</div>
+        <div><strong>• Full-Page Studio Tab:</strong> Click <code>↗</code> to open a wide dashboard view with Full-Screen visualizer.</div>
+        <div><strong>• Quick Keys:</strong> <code>Alt+Shift+P</code> Play/Pause · <code>Alt+Shift+N</code> Next Station · Right-click icon for menu.</div>
+      </div>
+    </details>
+
+    <details class="wr-acc">
+      <summary>💾 Offline Audio &amp; Cache Status</summary>
+      <div class="wr-acc-body">
+        <div class="wr-kv"><span class="k">Cached Countries</span><span class="v" id="d-cache-cnt">0</span></div>
+        <div class="wr-kv"><span class="k">Offline Vault Files</span><span class="v" id="d-vault-cnt">0</span></div>
+        <div class="wr-kv"><span class="k">Ambient Synth Channels</span><span class="v">4 Ready</span></div>
+        <button id="d-btn-open-off" class="wr-btn" type="button">Open Offline Vault &amp; Synth</button>
+      </div>
+    </details>
+
+    <details class="wr-acc">
+      <summary>✓ Store &amp; Stream Scope (MV3)</summary>
+      <div class="wr-acc-body">
+        <div class="wr-kv"><span class="k">Edition / Price</span><span class="v" id="d-store-price">Free Starter · Pro $1.00 USD</span></div>
+        <div class="wr-kv"><span class="k">Stream Scope</span><span class="v">Open Public · Auto-Synced</span></div>
+        <div class="wr-kv"><span class="k">Ads / SDK</span><span class="v" id="d-admob">Ad-Free Paid Edition</span></div>
+        <div class="wr-kv"><span class="k">Hidden Tracking</span><span class="v" style="color:#34d399;">ZERO / NONE</span></div>
+        <p style="margin:0;font-size:10px;color:#7da2c2;">Directory powered by open community HTTPS mirrors (<code>radio-browser.info</code>). Private or encrypted radio frequencies are not accessed or scanned.</p>
+      </div>
+    </details>
+  </div>
+</aside>
+
+<!-- Add Custom Public Stream URL Modal -->
+<div id="wr-add-modal" class="wr-modal" role="dialog" aria-modal="true" aria-label="Add Public Stream URL">
+  <div class="wr-modal-box">
+    <div class="wr-modal-hdr">
+      <span>+ ADD PUBLIC STREAM / PODCAST URL</span>
+      <button id="wr-add-close" class="wr-icon-btn" type="button">✕</button>
+    </div>
+    <div class="wr-modal-body">
+      <div class="wr-field">
+        <label for="add-name">Station or Podcast Title</label>
+        <input id="add-name" class="wr-input" type="text" placeholder="e.g. Classic FM Live">
+      </div>
+      <div class="wr-field">
+        <label for="add-url">Public Stream URL (HTTP / HTTPS)</label>
+        <input id="add-url" class="wr-input" type="url" placeholder="https://example.org/stream.mp3">
+      </div>
+      <div class="wr-field">
+        <label for="add-cc">Country Code (2-letter ISO)</label>
+        <input id="add-cc" class="wr-input" type="text" maxlength="2" value="PH" placeholder="PH">
+      </div>
+      <div class="wr-field">
+        <label for="add-class">Category</label>
+        <select id="add-class" class="wr-select" style="max-width:100%;">
+          <option value="PUBLIC RADIO">Public / News Radio</option>
+          <option value="COMMERCIAL FM">Commercial FM / Music</option>
+          <option value="PODCAST">Public Podcast Episode</option>
+        </select>
+      </div>
+      <div class="wr-btn-row" style="justify-content:flex-end;">
+        <button id="add-cancel" class="wr-btn ghost" type="button">Cancel</button>
+        <button id="add-save" class="wr-btn primary" type="button">Save &amp; Play</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Offline Privacy Policy Modal -->
+<div id="wr-priv-modal" class="wr-modal" role="dialog" aria-modal="true" aria-label="Privacy Policy">
+  <div class="wr-modal-box" style="max-width:560px;">
+    <div class="wr-modal-hdr">
+      <span>🛡 PRIVACY POLICY — WEBRADIO</span>
+      <button id="wr-priv-close" class="wr-icon-btn" type="button">✕</button>
+    </div>
+    <iframe id="wr-priv-frame" class="wr-modal-iframe" title="WebRadio Privacy Policy"></iframe>
+  </div>
+</div>
+
+<!-- Full-Screen Maximized Visualizer Modal -->
+<section id="wr-viz-fs" class="wr-viz-fs" role="dialog" aria-modal="true" aria-label="Maximized Audio Visualizer">
+  <div class="wr-viz-fs-top">
+    <div style="font-family:var(--mono);font-size:11px;font-weight:800;color:var(--cyan);letter-spacing:0.1em;">
+      ◈ WEBRADIO // VISUALIZER STAGE
+    </div>
+    <button id="wr-fs-min-btn" class="wr-btn" type="button" style="height:30px;padding:0 10px;">⊟ Minimize</button>
+  </div>
+  <div class="wr-viz-fs-stage">
+    <canvas id="wr-fs-canvas"></canvas>
+    <div class="wr-viz-fs-info">
+      <div id="wr-fs-title" class="st-title">MOR Philippines FM</div>
+      <div id="wr-fs-sub" class="st-sub">Philippines · MP3 96 KBPS · STANDBY</div>
+    </div>
+  </div>
+  <div id="wr-fs-style-chips" class="wr-viz-styles-row"></div>
+  <div class="wr-viz-fs-bar">
+    <button id="wr-fs-prev" class="wr-tbtn" type="button" aria-label="Previous">⏮</button>
+    <button id="wr-fs-play" class="wr-tbtn play" type="button" style="width:58px;height:46px;" aria-label="Play/Pause">▶</button>
+    <button id="wr-fs-next" class="wr-tbtn" type="button" aria-label="Next">⏭</button>
+    <button id="wr-fs-stop" class="wr-tbtn stop" type="button" aria-label="Stop">⏹</button>
+    <button id="wr-fs-auto" class="wr-tbtn auto" type="button" title="Auto-Tune Live" aria-label="Auto-Tune">⚡</button>
+  </div>
+</section>
+
+<!-- WebRadio Pro License Upgrade & Activation Modal -->
+<div id="wr-pro-modal" class="wr-modal" role="dialog" aria-modal="true" aria-label="WebRadio Pro License">
+  <div class="wr-modal-box">
+    <div class="wr-modal-hdr">
+      <span>💎 WEBRADIO PRO · $1.00 USD LIFETIME</span>
+      <button id="wr-pro-close" class="wr-icon-btn" type="button" aria-label="Close">✕</button>
+    </div>
+    <div class="wr-modal-body">
+      <div class="wr-pro-banner-box">
+        <strong id="wr-pro-reason">Unlock every station, country &amp; visualizer forever — one-time $1.00 USD (~₱58 PHP).</strong>
+        <ul class="wr-pro-list">
+          <li><strong>All 64 Pre-Verified Live Stations + 8 Podcasts</strong> across 33 countries</li>
+          <li><strong>250-Country Live Radio Directory</strong> auto-sync (<code>radio-browser.info</code>)</li>
+          <li><strong>Custom Stream URLs (+URL)</strong> — add any open public MP3/AAC feed</li>
+          <li><strong>All 6 Futuristic Visualizers</strong> + Full-Screen Studio Visualizer (<code>⛶</code>)</li>
+          <li><strong>All 4 Zero-Internet DSP Synths</strong> + Offline Audio Vault file import</li>
+        </ul>
+      </div>
+
+      <div id="wr-pro-active-box" style="display:none;padding:10px;border-radius:8px;border:1px solid rgba(16,185,129,0.55);background:rgba(6,48,36,0.45);">
+        <div style="font-family:var(--mono);font-size:11px;font-weight:800;color:#34d399;margin-bottom:4px;">✦ WEBRADIO PRO ACTIVATED</div>
+        <div id="wr-pro-active-meta" style="font-family:var(--mono);font-size:10px;color:#a7f3d0;margin-bottom:8px;"></div>
+        <button id="wr-pro-deactivate-btn" class="wr-btn danger" type="button" style="width:100%;">Remove License Key from This Browser</button>
+      </div>
+
+      <div id="wr-pro-form-box">
+        <button id="wr-pro-buy-btn" class="wr-btn tip-btn" type="button" style="width:100%;margin-bottom:10px;">
+          💎 Purchase Pro License Key — $1.00 USD ↗
+        </button>
+        <div class="wr-field">
+          <label for="wr-pro-key-input">Already bought a key? Paste it below (offline verify):</label>
+          <input id="wr-pro-key-input" class="wr-input" type="text" placeholder="WRPRO-xxxxxxxx..." autocomplete="off" spellcheck="false">
+        </div>
+        <button id="wr-pro-activate-btn" class="wr-btn primary" type="button" style="width:100%;margin-top:6px;">
+          🔑 Activate WebRadio Pro
+        </button>
+      </div>
+
+      <div id="wr-pro-msg" class="wr-pro-msg" role="status"></div>
+
+      <div class="wr-pro-disc">
+        <strong>Payment Disclosure:</strong> After paying <strong>$1.00 USD</strong>, include your email in the payment note (or email <code>n0ns3ns31988@gmail.com</code>) if buying via direct PayPal, or copy your instant key from our checkout page. Sold directly by <strong>FuturisticSoftwares | Owner: Cabin Castle</strong> — <em>not Google</em>. Zero subscriptions; zero ads; verified 100% offline.
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="wr-toast" class="wr-toast" role="status"></div>
+
+<script src="license.js"></script>
+<script src="chrome-bridge.js"></script>
+<script src="player.js"></script>
+</body>
+</html>
