@@ -12,13 +12,26 @@
 #>
 param(
   [string]$VmName = 'CyberDeckOS-v2.0',
-  [int]$RamMB = 4096,
-  [int]$Cpus = 2,
-  [int]$DiskGB = 32,
+  [int]$RamMB = 0,
+  [int]$Cpus = 0,
+  [int]$DiskGB = 64,
   [switch]$NoStart
 )
 
 $ErrorActionPreference = 'Stop'
+
+# Auto-size RAM & CPUs safely based on host PC hardware (zero host starvation!)
+$cs = Get-CimInstance Win32_ComputerSystem -ErrorAction SilentlyContinue
+$hostRamGB = if ($cs) { [math]::Round($cs.TotalPhysicalMemory / 1GB, 1) } else { 8 }
+$hostCpus  = if ($cs) { [int]$cs.NumberOfLogicalProcessors } else { 4 }
+if ($RamMB -le 0) {
+  if ($hostRamGB -ge 15)     { $RamMB = 8192 }
+  elseif ($hostRamGB -ge 11) { $RamMB = 6144 }
+  else                       { $RamMB = 4608 } # 4.5 GB on 8 GB host -> +512 MB extra Live overlay headroom!
+}
+if ($Cpus -le 0) {
+  $Cpus = [math]::Max(2, [math]::Min(4, [math]::Floor($hostCpus / 2)))
+}
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 $IsoPath = Join-Path $RepoRoot 'CyberDeckOS.iso'
 $NewIsoPath = Join-Path $RepoRoot 'CyberDeckOS.iso.new'
@@ -69,11 +82,18 @@ if ($existing -match """$([regex]::Escape($VmName))""") {
     & $VBoxManage controlvm $VmName audioout on 2>$null | Out-Null
     $ErrorActionPreference = 'Stop'
   } else {
-    Write-Host "[INFO] VM '$VmName' exists (powered off) — updating ISO, Intel HD Audio, 1920x1080 & Scaled Mode..." -ForegroundColor Yellow
+    Write-Host "[INFO] VM '$VmName' exists (powered off) — upgrading RAM ($RamMB MB), CPUs ($Cpus), Disk ($DiskGB GB SSD), KVM paravirt, Intel HD Audio & Scaled Mode..." -ForegroundColor Yellow
     & $VBoxManage storageattach $VmName --storagectl 'IDE' --port 0 --device 0 --type dvddrive --medium $IsoPath
     $ErrorActionPreference = 'Continue'
     & $VBoxManage modifyvm $VmName --audio-controller hda --audio-driver default --audio-enabled on --audio-out on --audio-in off 2>$null | Out-Null
-    & $VBoxManage modifyvm $VmName --memory $RamMB --cpus $Cpus 2>$null | Out-Null
+    & $VBoxManage modifyvm $VmName --memory $RamMB --cpus $Cpus --vram 128 --paravirtprovider kvm --nestedpaging on 2>$null | Out-Null
+    & $VBoxManage storagectl $VmName --name 'SATA' --hostiocache on 2>$null | Out-Null
+    $VmBase = Join-Path $env:USERPROFILE "VirtualBox VMs\$VmName"
+    $VdiPath = Join-Path $VmBase "$VmName.vdi"
+    if (Test-Path $VdiPath) {
+      & $VBoxManage modifymedium disk $VdiPath --resize ($DiskGB * 1024) 2>$null | Out-Null
+      & $VBoxManage storageattach $VmName --storagectl 'SATA' --port 0 --device 0 --type hdd --medium $VdiPath --nonrotational on --discard on 2>$null | Out-Null
+    }
     $ErrorActionPreference = 'Stop'
   }
 } else {
@@ -85,6 +105,8 @@ if ($existing -match """$([regex]::Escape($VmName))""") {
     --memory $RamMB `
     --cpus $Cpus `
     --ioapic on `
+    --paravirtprovider kvm `
+    --nestedpaging on `
     --vram 128 `
     --graphicscontroller vmsvga `
     --accelerate3d on `
@@ -99,8 +121,8 @@ if ($existing -match """$([regex]::Escape($VmName))""") {
     --boot1 dvd --boot2 disk --boot3 none --boot4 none
 
   & $VBoxManage createmedium disk --filename $VdiPath --size ($DiskGB * 1024) --format VDI
-  & $VBoxManage storagectl $VmName --name 'SATA' --add sata --controller IntelAhci
-  & $VBoxManage storageattach $VmName --storagectl 'SATA' --port 0 --device 0 --type hdd --medium $VdiPath
+  & $VBoxManage storagectl $VmName --name 'SATA' --add sata --controller IntelAhci --hostiocache on
+  & $VBoxManage storageattach $VmName --storagectl 'SATA' --port 0 --device 0 --type hdd --medium $VdiPath --nonrotational on --discard on
 
   & $VBoxManage storagectl $VmName --name 'IDE' --add ide
   & $VBoxManage storageattach $VmName --storagectl 'IDE' --port 0 --device 0 --type dvddrive --medium $IsoPath

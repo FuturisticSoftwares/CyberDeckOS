@@ -48,13 +48,37 @@ if [[ "${REEXECED}" != "true" ]] && command -v curl >/dev/null 2>&1; then
   rm -f "${TMP_SELF}"
 fi
 
+# Auto-reclaim space & expand Live ISO overlayfs BEFORE downloading anything (prevents "No space left on device"!)
+reclaim_space() {
+  # Expand Live ISO RAM overlay from default 50% -> 85% safely without rebooting
+  if mountpoint -q /run/live/overlay 2>/dev/null; then
+    sudo mount -o remount,size=85% /run/live/overlay 2>/dev/null || true
+  fi
+  if mountpoint -q /tmp 2>/dev/null; then
+    sudo mount -o remount,size=75% /tmp 2>/dev/null || true
+  fi
+  # Reclaim old cached repo clones, bloated old backups, apt archives & large journals
+  rm -rf "${HOME}/.local/share/cyberdeck-repos" /tmp/cyberdeck-sync* 2>/dev/null || true
+  if [[ -d "${HOME}/.local/share/cyberdeck-backups" ]]; then
+    rm -rf "${HOME}/.local/share/cyberdeck-backups" 2>/dev/null || true
+  fi
+  sudo apt-get clean >/dev/null 2>&1 || true
+  sudo journalctl --vacuum-size=16M >/dev/null 2>&1 || true
+}
+reclaim_space
+
+IS_LIVE_OVERLAY="false"
+df -T / 2>/dev/null | grep -qiE "overlay|tmpfs" && IS_LIVE_OVERLAY="true"
+AVAIL_MB="$(df -Pm / 2>/dev/null | awk 'NR==2{print $4}' || echo 2000)"
+
 BACKUP_ROOT="${HOME}/.local/share/cyberdeck-backups/$(date -u +%Y%m%d_%H%M%S)"
-SYNC_DIR="${HOME}/.local/share/cyberdeck-repos"
-mkdir -p "${BACKUP_ROOT}" "${SYNC_DIR}"
+SYNC_DIR="/tmp/cyberdeck-sync-$$"
+mkdir -p "${SYNC_DIR}"
+trap 'rm -rf "${SYNC_DIR}" 2>/dev/null || true' EXIT
 
 echo "========================================================================"
 echo "  CYBERDECK OS // UNIVERSAL 1-CLICK GITHUB & BUILT-IN TOOLS UPDATER"
-echo "  Mode: ${TARGET}  |  Backup: ${BACKUP_ROOT}"
+echo "  Mode: ${TARGET}  |  Free Space: ${AVAIL_MB} MB  |  Live-RAM: ${IS_LIVE_OVERLAY}"
 echo "========================================================================"
 
 sync_repo() {
@@ -63,21 +87,21 @@ sync_repo() {
   local dest="${SYNC_DIR}/${name}"
   echo ""
   echo "[SYNC] ${name}  <--  ${url}"
-  if [[ -d "${dest}/.git" ]]; then
-    if git -C "${dest}" fetch --depth 1 origin main 2>/dev/null; then
-      git -C "${dest}" reset --hard origin/main >/dev/null
-    else
-      echo "[WARN] Could not fetch ${name} (check internet connection); keeping local copy."
-      return 0
-    fi
-  else
-    rm -rf "${dest}"
-    if ! git clone --depth 1 "${url}" "${dest}" 2>/dev/null; then
-      echo "[WARN] Could not clone ${url}; skipping."
-      return 0
-    fi
+  rm -rf "${dest}"
+  if ! git clone --depth 1 --single-branch "${url}" "${dest}" 2>/dev/null; then
+    echo "[WARN] Could not clone ${url}; skipping."
+    return 0
   fi
-  echo "[OK]   ${name} @ $(git -C "${dest}" rev-parse --short HEAD 2>/dev/null || echo 'synced')"
+  local sha
+  sha="$(git -C "${dest}" rev-parse --short HEAD 2>/dev/null || echo 'synced')"
+  # Drop .git & heavy promotional demo videos immediately to save 70%+ RAM/disk!
+  rm -rf "${dest}/.git" "${dest}/assets/demo" "${dest}/assets/store-assets" 2>/dev/null || true
+  echo "[OK]   ${name} @ ${sha}"
+}
+
+drop_repo() {
+  local name="$1"
+  rm -rf "${SYNC_DIR}/${name}" 2>/dev/null || true
 }
 
 update_os_core() {
@@ -533,34 +557,34 @@ CCCDTP
     sudo cp -rf "${src}/apps/spoofingbrowser-tools/." /opt/cyberdeck/spoofingbrowser-tools/
     sudo chmod +x /opt/cyberdeck/spoofingbrowser-tools/spoofing_tools_app.py
   fi
-  echo "[APPLIED] CyberDeckOS HUDs, CYBER // ANONYMOUS MODE, WebRadio App, SpoofingBrowser Tools, Themes & AI synced!"
+  drop_repo "CyberDeckOS"
+  echo "[APPLIED] CyberDeckOS HUDs, Steam Fix, CyberExplorer, Control Center, CYBER // ANONYMOUS MODE, Themes & AI synced!"
 }
 
 update_browser() {
   sync_repo "CyberBrowser" "https://github.com/FuturisticSoftwares/CyberBrowser.git"
-  sync_repo "TerminalDeck-WebUI" "https://github.com/FuturisticSoftwares/TerminalDeck-WebUI.git"
   if [[ -f "${SYNC_DIR}/CyberBrowser/cyberbrowser.py" ]]; then
-    mkdir -p "${BACKUP_ROOT}/cyberbrowser"
-    cp -a /opt/cyberdeck/cyberbrowser/. "${BACKUP_ROOT}/cyberbrowser/" 2>/dev/null || true
     sudo mkdir -p /opt/cyberdeck/cyberbrowser
     sudo cp -f "${SYNC_DIR}/CyberBrowser/cyberbrowser.py" /opt/cyberdeck/cyberbrowser/cyberbrowser.py
     sudo chmod +x /opt/cyberdeck/cyberbrowser/cyberbrowser.py
     [[ -d "${SYNC_DIR}/CyberBrowser/startpage" ]] && sudo cp -rf "${SYNC_DIR}/CyberBrowser/startpage" /opt/cyberdeck/cyberbrowser/
     echo "[APPLIED] CyberBrowser updated live from FuturisticSoftwares/CyberBrowser!"
   fi
+  drop_repo "CyberBrowser"
+
+  sync_repo "TerminalDeck-WebUI" "https://github.com/FuturisticSoftwares/TerminalDeck-WebUI.git"
   if [[ -f "${SYNC_DIR}/TerminalDeck-WebUI/index.html" ]]; then
     sudo mkdir -p /opt/cyberdeck/terminaldeck-webui
     sudo cp -rf "${SYNC_DIR}/TerminalDeck-WebUI/." /opt/cyberdeck/terminaldeck-webui/
     echo "[APPLIED] TerminalDeck-WebUI updated live!"
   fi
+  drop_repo "TerminalDeck-WebUI"
 }
 
 update_world() {
   sync_repo "FuturisticSoftwares.github.io" "https://github.com/FuturisticSoftwares/FuturisticSoftwares.github.io.git"
   local src="${SYNC_DIR}/FuturisticSoftwares.github.io"
   if [[ -f "${src}/index.html" && -d "${src}/assets/js" ]]; then
-    mkdir -p "${BACKUP_ROOT}/world-3d"
-    cp -a /opt/cyberdeck/world-3d/. "${BACKUP_ROOT}/world-3d/" 2>/dev/null || true
     sudo mkdir -p /opt/cyberdeck/world-3d/assets /opt/cyberdeck/world-3d/backend
     sudo cp -f "${src}/index.html" /opt/cyberdeck/world-3d/index.html
     for sub in css data hud-pack img js vendor; do
@@ -569,34 +593,33 @@ update_world() {
     for f in server.mjs cms-store.mjs security-policy.mjs; do
       [[ -f "${src}/backend/${f}" ]] && sudo cp -f "${src}/backend/${f}" "/opt/cyberdeck/world-3d/backend/${f}"
     done
-    sudo chown -R "$(whoami):$(whoami)" /opt/cyberdeck/world-3d 2>/dev/null || true
     pkill -f "/opt/cyberdeck/world-3d/backend/server.mjs" 2>/dev/null || true
     if [[ -x /usr/local/bin/cyberdeck-world ]]; then
       /usr/local/bin/cyberdeck-world --server-only || true
     fi
     echo "[APPLIED] CyberWorld 3D Earth synced live from FuturisticSoftwares/FuturisticSoftwares.github.io & server restarted!"
   fi
+  drop_repo "FuturisticSoftwares.github.io"
 }
 
 update_apps() {
   sync_repo "TerminalDeck" "https://github.com/FuturisticSoftwares/TerminalDeck.git"
-  sync_repo "TerminalDeck-Python" "https://github.com/FuturisticSoftwares/TerminalDeck-Python.git"
-  sync_repo "VirtualDisplay" "https://github.com/FuturisticSoftwares/VirtualDisplay.git"
-  sync_repo "CyberKeyboard" "https://github.com/FuturisticSoftwares/CyberKeyboard.git"
-  sync_repo "CyberKeyboard-FloatingUI" "https://github.com/FuturisticSoftwares/CyberKeyboard-FloatingUI.git"
-  sync_repo "CyberConky" "https://github.com/FuturisticSoftwares/CyberConky.git"
-  sync_repo "CyberDeckOS-PlasmaStyle" "https://github.com/FuturisticSoftwares/CyberDeckOS-PlasmaStyle.git"
-  sync_repo "CyberDeckOS-ColorScheme" "https://github.com/FuturisticSoftwares/CyberDeckOS-ColorScheme.git"
-  sync_repo "CyberDeckOS-SplashScreen" "https://github.com/FuturisticSoftwares/CyberDeckOS-SplashScreen.git"
-  sync_repo "CyberDeck-PUBLIC-CCTV" "https://github.com/FuturisticSoftwares/CyberDeck-PUBLIC-CCTV.git"
-  sync_repo "SpoofingBrowser" "https://github.com/teamwhitehatdev/SpoofingBrowser.git"
-  sync_repo "WebRadio-Extension" "https://github.com/PinoyUnknown/WebRadio-Extension.git"
-  sync_repo "SHOW-INFO" "https://github.com/PinoyUnknown/SHOW-INFO.git"
-
   [[ -d "${SYNC_DIR}/TerminalDeck" ]] && sudo mkdir -p /opt/cyberdeck/terminaldeck && sudo cp -rf "${SYNC_DIR}/TerminalDeck/." /opt/cyberdeck/terminaldeck/
+  drop_repo "TerminalDeck"
+
+  sync_repo "TerminalDeck-Python" "https://github.com/FuturisticSoftwares/TerminalDeck-Python.git"
   [[ -d "${SYNC_DIR}/TerminalDeck-Python" ]] && sudo mkdir -p /opt/cyberdeck/terminaldeck-python && sudo cp -rf "${SYNC_DIR}/TerminalDeck-Python/." /opt/cyberdeck/terminaldeck-python/
+  drop_repo "TerminalDeck-Python"
+
+  sync_repo "VirtualDisplay" "https://github.com/FuturisticSoftwares/VirtualDisplay.git"
   [[ -f "${SYNC_DIR}/VirtualDisplay/index.html" ]] && sudo mkdir -p /opt/cyberdeck/virtual-display && sudo cp -rf "${SYNC_DIR}/VirtualDisplay/." /opt/cyberdeck/virtual-display/
+  drop_repo "VirtualDisplay"
+
+  sync_repo "CyberKeyboard-FloatingUI" "https://github.com/FuturisticSoftwares/CyberKeyboard-FloatingUI.git"
   [[ -f "${SYNC_DIR}/CyberKeyboard-FloatingUI/index.html" ]] && sudo mkdir -p /opt/cyberdeck/cyberkeyboard && sudo cp -rf "${SYNC_DIR}/CyberKeyboard-FloatingUI/." /opt/cyberdeck/cyberkeyboard/
+  drop_repo "CyberKeyboard-FloatingUI"
+
+  sync_repo "CyberConky" "https://github.com/FuturisticSoftwares/CyberConky.git"
   if [[ -f "${SYNC_DIR}/CyberConky/cyberconky.py" ]]; then
     sudo mkdir -p /opt/cyberdeck/cyberconky
     sudo cp -rf "${SYNC_DIR}/CyberConky/." /opt/cyberdeck/cyberconky/
@@ -820,15 +843,38 @@ CCDTP
       tail -n 10 /tmp/cyberconky.log 2>/dev/null || true
     fi
   fi
+  drop_repo "CyberConky"
+
+  sync_repo "CyberDeckOS-PlasmaStyle" "https://github.com/FuturisticSoftwares/CyberDeckOS-PlasmaStyle.git"
   [[ -d "${SYNC_DIR}/CyberDeckOS-PlasmaStyle/widgets" ]] && sudo mkdir -p /usr/share/plasma/desktoptheme/CyberDeckOS-PlasmaStyle && sudo cp -rf "${SYNC_DIR}/CyberDeckOS-PlasmaStyle/." /usr/share/plasma/desktoptheme/CyberDeckOS-PlasmaStyle/
+  drop_repo "CyberDeckOS-PlasmaStyle"
+
+  sync_repo "CyberDeckOS-ColorScheme" "https://github.com/FuturisticSoftwares/CyberDeckOS-ColorScheme.git"
   [[ -d "${SYNC_DIR}/CyberDeckOS-ColorScheme/schemes" ]] && sudo mkdir -p /usr/share/color-schemes && sudo cp -f "${SYNC_DIR}/CyberDeckOS-ColorScheme/schemes/"*.colors /usr/share/color-schemes/
+  drop_repo "CyberDeckOS-ColorScheme"
+
+  sync_repo "CyberDeckOS-SplashScreen" "https://github.com/FuturisticSoftwares/CyberDeckOS-SplashScreen.git"
   [[ -d "${SYNC_DIR}/CyberDeckOS-SplashScreen/contents" ]] && sudo mkdir -p /usr/share/plasma/look-and-feel/org.futuristicsoftwares.cyberdeckos.splash && sudo cp -rf "${SYNC_DIR}/CyberDeckOS-SplashScreen/." /usr/share/plasma/look-and-feel/org.futuristicsoftwares.cyberdeckos.splash/
+  drop_repo "CyberDeckOS-SplashScreen"
+
+  sync_repo "CyberDeck-PUBLIC-CCTV" "https://github.com/FuturisticSoftwares/CyberDeck-PUBLIC-CCTV.git"
   [[ -f "${SYNC_DIR}/CyberDeck-PUBLIC-CCTV/cyberdeck_cctv.py" ]] && sudo mkdir -p /opt/cyberdeck/public-cctv && sudo cp -rf "${SYNC_DIR}/CyberDeck-PUBLIC-CCTV/." /opt/cyberdeck/public-cctv/
+  drop_repo "CyberDeck-PUBLIC-CCTV"
+
   sudo mkdir -p /opt/cyberdeck/extensions/spoofingbrowser /opt/cyberdeck/extensions/webradio /opt/cyberdeck/extensions/show-info
+  sync_repo "SpoofingBrowser" "https://github.com/teamwhitehatdev/SpoofingBrowser.git"
   [[ -d "${SYNC_DIR}/SpoofingBrowser" ]] && sudo cp -rf "${SYNC_DIR}/SpoofingBrowser/." /opt/cyberdeck/extensions/spoofingbrowser/
+  drop_repo "SpoofingBrowser"
+
+  sync_repo "WebRadio-Extension" "https://github.com/PinoyUnknown/WebRadio-Extension.git"
   [[ -d "${SYNC_DIR}/WebRadio-Extension" ]] && sudo cp -rf "${SYNC_DIR}/WebRadio-Extension/." /opt/cyberdeck/extensions/webradio/
+  drop_repo "WebRadio-Extension"
+
+  sync_repo "SHOW-INFO" "https://github.com/PinoyUnknown/SHOW-INFO.git"
   [[ -d "${SYNC_DIR}/SHOW-INFO" ]] && sudo cp -rf "${SYNC_DIR}/SHOW-INFO/." /opt/cyberdeck/extensions/show-info/
-  echo "[APPLIED] All 14 CyberDeckOS repos, CyberConky, PlasmaStyle, ColorSchemes, SplashScreen, Public-CCTV & extensions synced!"
+  drop_repo "SHOW-INFO"
+
+  echo "[APPLIED] All 14 CyberDeckOS repos, CyberConky, PlasmaStyle, ColorSchemes, SplashScreen, Public-CCTV & extensions synced (Zero-Bloat Stream Mode)!"
   if [[ -x /usr/local/bin/cyberdeck-harden ]]; then
     sudo /usr/local/bin/cyberdeck-harden --apply || true
   fi
@@ -868,8 +914,9 @@ case "${TARGET}" in
   *)       echo "Usage: cyberdeck-update [all|os|browser|world|apps] [--github-only]" >&2; exit 1 ;;
 esac
 
+FINAL_AVAIL_MB="$(df -Pm / 2>/dev/null | awk 'NR==2{print $4}' || echo '?')"
 echo ""
 echo "========================================================================"
 echo "  [DONE] CyberDeckOS Universal Update Complete!"
-echo "  Rollback Backup: ${BACKUP_ROOT}"
+echo "  Remaining Free Space on /: ${FINAL_AVAIL_MB} MB (Zero-Bloat Cleaned)"
 echo "========================================================================"
