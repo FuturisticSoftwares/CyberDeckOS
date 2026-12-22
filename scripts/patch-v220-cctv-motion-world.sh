@@ -1,0 +1,293 @@
+#!/usr/bin/env bash
+# =============================================================================
+# CyberDeckOS PROFESSIONAL v2.2.0 — Complete All-In-One Patch:
+#   1. CyberDeck-PUBLIC-CCTV v2.2.0 (Zero-Freeze ffmpeg + yt-dlp Shared-Fanout
+#      Live Motion MJPEG for JP, PH, KR, AU, UK, US, EU & Space + Real Public IPs)
+#   2. CyberBrowser v2.5.0 (Zero-Install Auto-Model Built-In Local Ollama AI,
+#      PINOY sidebar removed, Rich Animated Startpage, Custom Add/Remove Bookmarks,
+#      Fixed 127.0.0.1:18780 Local HUD Server)
+#   3. VirtualDisplay v2.2.0 (All 13 Built-In Apps working: CyberWorld 3D,
+#      Local AI, Intl WebRadio, CyberShell, Net Scanner, Global Public CCTV,
+#      CyberPad, Sci-Calc, RGB Keyboard, SysMon HUD, SpoofingBrowser, GitHub Sync)
+#   4. 14 Intl WebRadio v2.4.0 (Dedicated Unclipped 680x114 Broadcast Lower-Third
+#      HUD Bar + Live Animated EQ + MPV Native Audio Controls)
+#   5. CyberConky v2.5.3 Bulletproof Plasma 6 Auto-Display on Boot (Foreground
+#      exec for systemd-xdg-autostart + plasma-workspace.target user unit +
+#      Dynamic Right-Edge Docking with zero off-screen KWin clamp)
+#   6. Global Multi-City Real-Target RED LINE 3D Earth Cyber Warfare Sync
+# =============================================================================
+set -euo pipefail
+
+WIN_ROOT="/mnt/c/Project-PinoyUnknown/FuturisticSoftwares.github.io"
+WIN_CD="${WIN_ROOT}/CyberDeckOS"
+SRC_ISO="${WIN_CD}/CyberDeckOS.iso"
+WORK="/tmp/cd-v220-livecam"
+ISO_ROOT="${WORK}/iso-root"
+SQ_ROOT="${WORK}/squash-root"
+OUT_ISO="${WORK}/CyberDeckOS-v2.2.0.iso"
+
+if [[ ! -f "${SRC_ISO}" ]]; then
+  echo "[ERROR] Source ISO not found: ${SRC_ISO}" >&2
+  exit 1
+fi
+
+echo "[1/6] Extracting CyberDeckOS.iso & SquashFS..."
+rm -rf "${WORK}"
+mkdir -p "${ISO_ROOT}" "${SQ_ROOT}"
+xorriso -osirrox on -indev "${SRC_ISO}" -extract / "${ISO_ROOT}" 2>&1 | tail -n 6
+chmod -R u+w "${ISO_ROOT}"
+unsquashfs -f -d "${SQ_ROOT}" "${ISO_ROOT}/live/filesystem.squashfs" | tail -n 6
+
+echo "[2/6] Installing latest yt-dlp + verifying ffmpeg & Built-In Local Ollama inside chroot..."
+mount --bind /dev "${SQ_ROOT}/dev"
+mount --bind /dev/pts "${SQ_ROOT}/dev/pts"
+mount -t proc proc "${SQ_ROOT}/proc"
+mount -t sysfs sysfs "${SQ_ROOT}/sys"
+cp -f /etc/resolv.conf "${SQ_ROOT}/etc/resolv.conf" || true
+trap 'umount -lf "${SQ_ROOT}/sys" "${SQ_ROOT}/proc" "${SQ_ROOT}/dev/pts" "${SQ_ROOT}/dev" 2>/dev/null || true' EXIT
+
+chroot "${SQ_ROOT}" /usr/bin/env -i HOME=/root PATH=/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin DEBIAN_FRONTEND=noninteractive bash -c '
+set -euo pipefail
+curl -fSL --connect-timeout 15 --max-time 60 https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o /usr/local/bin/yt-dlp || true
+if [[ -s /usr/local/bin/yt-dlp ]]; then
+  chmod 0755 /usr/local/bin/yt-dlp
+else
+  rm -f /usr/local/bin/yt-dlp
+  apt-get update -qq
+  apt-get install -y --no-install-recommends yt-dlp
+  apt-get clean
+  rm -rf /var/lib/apt/lists/*
+fi
+which ffmpeg yt-dlp ollama || true
+ffmpeg -version | head -n 1
+yt-dlp --version
+ollama --version || true
+'
+
+umount -lf "${SQ_ROOT}/sys" "${SQ_ROOT}/proc" "${SQ_ROOT}/dev/pts" "${SQ_ROOT}/dev" 2>/dev/null || true
+trap - EXIT
+
+echo "[3/6] Deploying CCTV v2.2, CyberBrowser v2.5, VirtualDisplay v2.2, WebRadio v2.4 & Global 3D World..."
+# 3A. CyberDeck-PUBLIC-CCTV v2.2.0
+mkdir -p "${SQ_ROOT}/opt/cyberdeck/public-cctv/assets/hud"
+cp -f "${WIN_ROOT}/CyberDeck-PUBLIC-CCTV/cyberdeck_cctv.py" "${SQ_ROOT}/opt/cyberdeck/public-cctv/cyberdeck_cctv.py"
+cp -f "${WIN_ROOT}/CyberDeck-PUBLIC-CCTV/index.html" "${SQ_ROOT}/opt/cyberdeck/public-cctv/index.html"
+cp -f "${WIN_ROOT}/CyberDeck-PUBLIC-CCTV/README.md" "${SQ_ROOT}/opt/cyberdeck/public-cctv/README.md"
+cp -f "${WIN_ROOT}/CyberDeck-PUBLIC-CCTV/assets/hud/fs-square-frame.png" "${SQ_ROOT}/opt/cyberdeck/public-cctv/assets/hud/fs-square-frame.png"
+chmod +x "${SQ_ROOT}/opt/cyberdeck/public-cctv/cyberdeck_cctv.py"
+
+# 3B. CyberBrowser v2.5.0
+mkdir -p "${SQ_ROOT}/opt/cyberdeck/cyberbrowser/startpage"
+cp -f "${WIN_ROOT}/CyberBrowser/cyberbrowser.py" "${SQ_ROOT}/opt/cyberdeck/cyberbrowser/cyberbrowser.py"
+cp -f "${WIN_ROOT}/CyberBrowser/startpage/index.html" "${SQ_ROOT}/opt/cyberdeck/cyberbrowser/startpage/index.html"
+cp -f "${WIN_ROOT}/CyberBrowser/startpage/styles.css" "${SQ_ROOT}/opt/cyberdeck/cyberbrowser/startpage/styles.css"
+cp -f "${WIN_ROOT}/CyberBrowser/startpage/app.js" "${SQ_ROOT}/opt/cyberdeck/cyberbrowser/startpage/app.js"
+chmod +x "${SQ_ROOT}/opt/cyberdeck/cyberbrowser/cyberbrowser.py"
+
+# 3C. VirtualDisplay v2.2.0 (All 13 Apps + Built-In Local AI + Global CCTV + Loopback HTTP launcher)
+mkdir -p "${SQ_ROOT}/opt/cyberdeck/virtual-display/src"
+cp -f "${WIN_ROOT}/VirtualDisplay/index.html" "${SQ_ROOT}/opt/cyberdeck/virtual-display/index.html"
+cp -f "${WIN_ROOT}/VirtualDisplay/src/virtual-display.js" "${SQ_ROOT}/opt/cyberdeck/virtual-display/src/virtual-display.js"
+cp -f "${WIN_ROOT}/VirtualDisplay/src/virtual-display.css" "${SQ_ROOT}/opt/cyberdeck/virtual-display/src/virtual-display.css"
+cat > "${SQ_ROOT}/usr/local/bin/cyberdeck-vdisplay" <<'EOF'
+#!/usr/bin/env bash
+export QT_QPA_PLATFORM=xcb
+export OLLAMA_HOST="http://127.0.0.1:11434"
+export OLLAMA_MODELS="/var/lib/ollama/models"
+[[ -x /usr/local/bin/cyberdeck-world ]] && /usr/local/bin/cyberdeck-world --server-only >/dev/null 2>&1 || true
+exec python3 /opt/cyberdeck/cyberbrowser/cyberbrowser.py --vdisplay "$@"
+EOF
+chmod +x "${SQ_ROOT}/usr/local/bin/cyberdeck-vdisplay"
+
+# 3D. Standalone Intl WebRadio v2.4.0 (True Unclipped Broadcast Lower-Third HUD + MPV Audio)
+mkdir -p "${SQ_ROOT}/opt/cyberdeck/webradio-app"
+cp -f "${WIN_CD}/apps/webradio-app/cyberdeck_webradio.py" "${SQ_ROOT}/opt/cyberdeck/webradio-app/cyberdeck_webradio.py"
+chmod +x "${SQ_ROOT}/opt/cyberdeck/webradio-app/cyberdeck_webradio.py"
+
+# 3E. Built-In Local Ollama Environment (Zero Install Needed!)
+mkdir -p "${SQ_ROOT}/etc/profile.d"
+cat > "${SQ_ROOT}/etc/profile.d/cyberdeck-ollama.sh" <<'EOF'
+export OLLAMA_HOST="http://127.0.0.1:11434"
+export OLLAMA_MODELS="/var/lib/ollama/models"
+export CYBERDECK_AI_MODEL="qwen2.5:0.5b"
+EOF
+chmod 0644 "${SQ_ROOT}/etc/profile.d/cyberdeck-ollama.sh"
+if [[ -d "${SQ_ROOT}/var/lib/ollama" ]]; then
+  chown -R 1000:1000 "${SQ_ROOT}/var/lib/ollama" 2>/dev/null || true
+  chmod -R a+rX "${SQ_ROOT}/var/lib/ollama" || true
+  echo "  -> Verified preloaded Ollama models:"
+  ls -la "${SQ_ROOT}/var/lib/ollama/models/manifests/registry.ollama.ai/library" 2>/dev/null || true
+fi
+
+# 3F. Global Multi-City RED LINE 3D Earth Cyber Warfare Sync + Loopback VirtualDisplay Framing Support
+cp -f "${WIN_ROOT}/assets/js/world-ops.js" "${SQ_ROOT}/opt/cyberdeck/world-3d/assets/js/world-ops.js"
+cp -f "${WIN_ROOT}/assets/js/security-core.js" "${SQ_ROOT}/opt/cyberdeck/world-3d/assets/js/security-core.js"
+cp -f "${WIN_ROOT}/assets/data/live-cyber-snapshot.json" "${SQ_ROOT}/opt/cyberdeck/world-3d/assets/data/live-cyber-snapshot.json"
+cp -f "${WIN_ROOT}/backend/server.mjs" "${SQ_ROOT}/opt/cyberdeck/world-3d/backend/server.mjs"
+chown -R 1000:1000 "${SQ_ROOT}/opt/cyberdeck/world-3d" 2>/dev/null || true
+
+echo "[4/6] Installing CyberConky v2.5.3 Bulletproof Plasma 6 Auto-Display on Boot (Right Panel)..."
+mkdir -p "${SQ_ROOT}/opt/cyberdeck/cyberconky"
+cp -f "${WIN_ROOT}/CyberConky/cyberconky.py" "${SQ_ROOT}/opt/cyberdeck/cyberconky/cyberconky.py"
+chmod +x "${SQ_ROOT}/opt/cyberdeck/cyberconky/cyberconky.py"
+
+# IMPORTANT: Foreground `exec` so KDE Plasma 6 systemd-xdg-autostart-generator NEVER cgroup-kills CyberConky!
+cat > "${SQ_ROOT}/usr/local/bin/cyberconky-autostart" <<'EOF'
+#!/usr/bin/env bash
+# Bulletproof CyberConky v2.5.3 Foreground Plasma 6 Launcher (NEVER killed by systemd cgroup!)
+UID_NUM="$(id -u)"
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/${UID_NUM}}"
+export HOME="${HOME:-/home/whitehat}"
+
+# Wait up to 45s for plasmashell AND a live Wayland/X11 display socket
+for _ in $(seq 1 45); do
+  if pgrep -u "${UID_NUM}" -x plasmashell >/dev/null 2>&1; then
+    if [[ -n "${WAYLAND_DISPLAY:-}" && -S "${XDG_RUNTIME_DIR}/${WAYLAND_DISPLAY}" ]]; then
+      break
+    fi
+    if ls /tmp/.X11-unix/X* >/dev/null 2>&1; then
+      break
+    fi
+  fi
+  sleep 1
+done
+sleep 2
+
+# Inherit live DISPLAY / WAYLAND_DISPLAY / XAUTHORITY / DBUS from plasmashell
+PPID_PLASMA="$(pgrep -u "${UID_NUM}" -x plasmashell | head -n 1 || true)"
+if [[ -n "${PPID_PLASMA}" && -r "/proc/${PPID_PLASMA}/environ" ]]; then
+  while IFS= read -r -d '' kv; do
+    case "$kv" in
+      DISPLAY=*|WAYLAND_DISPLAY=*|XAUTHORITY=*|DBUS_SESSION_BUS_ADDRESS=*)
+        export "$kv"
+        ;;
+    esac
+  done < "/proc/${PPID_PLASMA}/environ"
+fi
+
+# Prevent duplicates
+if pgrep -u "${UID_NUM}" -f "/opt/cyberdeck/cyberconky/cyberconky.py" >/dev/null 2>&1; then
+  exit 0
+fi
+
+# Foreground exec keeps main PID alive inside Plasma 6 systemd cgroup!
+exec /usr/local/bin/cyberconky >> /tmp/cyberconky.log 2>&1
+EOF
+chmod +x "${SQ_ROOT}/usr/local/bin/cyberconky-autostart"
+
+# Native KDE Plasma 6 systemd --user service (auto-starts right after plasma-workspace.target + restarts if needed!)
+mkdir -p "${SQ_ROOT}/etc/systemd/user/plasma-workspace.target.wants" \
+         "${SQ_ROOT}/etc/systemd/user/default.target.wants"
+cat > "${SQ_ROOT}/etc/systemd/user/cyberconky.service" <<'EOF'
+[Unit]
+Description=CyberConky v2.5.3 Transparent Right-Panel Tactical HUD
+After=plasma-workspace.target plasma-plasmashell.service
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/cyberconky-autostart
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=plasma-workspace.target
+EOF
+ln -sf /etc/systemd/user/cyberconky.service "${SQ_ROOT}/etc/systemd/user/plasma-workspace.target.wants/cyberconky.service"
+
+# Clean KWin rule: NO hardcoded off-screen X=1588 clamp and NO forced-behind-desktop bug; CyberConky self-pins dynamically to right edge!
+cat > "${SQ_ROOT}/etc/skel/.config/kwinrulesrc" <<'EOF'
+[1]
+Description=CyberConky Right-Edge Transparent HUD
+desktops=\0
+desktopsrule=2
+noborder=true
+noborderrule=2
+skippager=true
+skippagerrule=2
+skipswitcher=true
+skipswitcherrule=2
+skiptaskbar=true
+skiptaskbarrule=2
+wmclass=cyberconky
+wmclasscomplete=false
+wmclassmatch=2
+
+[General]
+count=1
+rules=1
+EOF
+mkdir -p "${SQ_ROOT}/home/whitehat/.config/autostart" "${SQ_ROOT}/home/whitehat/Desktop" "${SQ_ROOT}/etc/skel/Desktop"
+cp -f "${SQ_ROOT}/etc/skel/.config/kwinrulesrc" "${SQ_ROOT}/home/whitehat/.config/kwinrulesrc"
+rm -f "${SQ_ROOT}/home/whitehat/.config/cyberconky/config.json"
+
+cat > "${SQ_ROOT}/etc/xdg/autostart/cyberconky.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=CyberConky v2.5.3 Holographic HUD
+Comment=Transparent Right-Edge SmartWatch Telemetry, Audio, Ollama & Anonymous HUD
+Exec=/usr/local/bin/cyberconky-autostart
+Icon=cyberdeck-world
+Terminal=false
+X-KDE-autostart-after=panel
+X-GNOME-Autostart-enabled=true
+NoDisplay=false
+EOF
+cp -f "${SQ_ROOT}/etc/xdg/autostart/cyberconky.desktop" "${SQ_ROOT}/etc/skel/.config/autostart/cyberconky.desktop"
+cp -f "${SQ_ROOT}/etc/xdg/autostart/cyberconky.desktop" "${SQ_ROOT}/home/whitehat/.config/autostart/cyberconky.desktop"
+cp -f "${SQ_ROOT}/etc/xdg/autostart/cyberconky.desktop" "${SQ_ROOT}/usr/share/applications/cyberconky.desktop"
+
+cat > "${SQ_ROOT}/etc/skel/Desktop/19-cyberconky.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=19 CyberConky HUD
+Comment=Launch / Dock CyberConky Right-Panel Live Telemetry HUD
+Exec=/usr/local/bin/cyberconky
+Icon=cyberdeck-world
+Terminal=false
+Categories=System;Utility;
+EOF
+chmod +x "${SQ_ROOT}/etc/skel/Desktop/19-cyberconky.desktop"
+cp -f "${SQ_ROOT}/etc/skel/Desktop/19-cyberconky.desktop" "${SQ_ROOT}/home/whitehat/Desktop/19-cyberconky.desktop"
+chown -R 1000:1000 "${SQ_ROOT}/home/whitehat/.config" "${SQ_ROOT}/home/whitehat/Desktop" 2>/dev/null || true
+
+# Verify Python syntax of ALL 4 updated Python apps inside chroot squashfs
+chroot "${SQ_ROOT}" python3 -m py_compile \
+  /opt/cyberdeck/public-cctv/cyberdeck_cctv.py \
+  /opt/cyberdeck/cyberbrowser/cyberbrowser.py \
+  /opt/cyberdeck/webradio-app/cyberdeck_webradio.py \
+  /opt/cyberdeck/cyberconky/cyberconky.py
+
+echo "[5/6] Repacking Fast zstd SquashFS..."
+rm -f "${ISO_ROOT}/live/filesystem.squashfs"
+mksquashfs "${SQ_ROOT}" "${ISO_ROOT}/live/filesystem.squashfs" \
+  -comp zstd -Xcompression-level 2 -processors 2 -mem 256M -noappend -no-progress
+du -B 1 -s "${SQ_ROOT}" | cut -f1 > "${ISO_ROOT}/live/filesystem.size"
+ls -lh "${ISO_ROOT}/live/filesystem.squashfs"
+
+echo "[6/6] Building Hybrid BIOS+UEFI CyberDeckOS-v2.2.0.iso & SHA-256..."
+(cd "${ISO_ROOT}" && find . -type f ! -name 'md5sum.txt' ! -path './isolinux/*' -print0 | xargs -0 md5sum > md5sum.txt)
+
+ISOHDPFX="/usr/lib/ISOLINUX/isohdpfx.bin"
+xorriso -as mkisofs \
+  -R -r -J -joliet-long -l \
+  -iso-level 3 \
+  -V "CYBERDECKOS_V2_2_0" \
+  -A "CyberDeckOS PROFESSIONAL v2.2.0" \
+  -publisher "FuturisticSoftwares (Team White Hat)" \
+  -isohybrid-mbr "${ISOHDPFX}" \
+  -partition_offset 16 \
+  -c isolinux/boot.cat \
+  -b isolinux/isolinux.bin \
+  -no-emul-boot -boot-load-size 4 -boot-info-table \
+  -eltorito-alt-boot \
+  -e boot/grub/efi.img \
+  -no-emul-boot -isohybrid-gpt-basdat -isohybrid-apm-hfsplus \
+  -o "${OUT_ISO}" \
+  "${ISO_ROOT}" 2>&1 | tail -n 10
+
+xorriso -indev "${OUT_ISO}" -report_el_torito plain 2>&1 | grep -E "El Torito|Boot record" || true
+sha256sum "${OUT_ISO}" > "${OUT_ISO}.sha256"
+ls -lh "${OUT_ISO}"
+cat "${OUT_ISO}.sha256"
+echo "[ALL-IN-ONE-V220-ISO-READY] ${OUT_ISO}"

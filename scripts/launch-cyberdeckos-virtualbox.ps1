@@ -21,6 +21,23 @@ param(
 $ErrorActionPreference = 'Stop'
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 $IsoPath = Join-Path $RepoRoot 'CyberDeckOS.iso'
+$NewIsoPath = Join-Path $RepoRoot 'CyberDeckOS.iso.new'
+$ShaPath = Join-Path $RepoRoot 'CyberDeckOS.iso.sha256'
+$NewShaPath = Join-Path $RepoRoot 'CyberDeckOS.iso.sha256.new'
+
+if (Test-Path $NewIsoPath) {
+  try {
+    Move-Item -LiteralPath $NewIsoPath -Destination $IsoPath -Force -ErrorAction Stop
+    if (Test-Path $NewShaPath) {
+      $newShaText = (Get-Content -LiteralPath $NewShaPath -Raw).Replace('CyberDeckOS.iso.new', 'CyberDeckOS.iso').Trim()
+      $newShaText | Set-Content -LiteralPath $ShaPath -Encoding ascii
+      Remove-Item -LiteralPath $NewShaPath -Force -ErrorAction SilentlyContinue
+    }
+    Write-Host "[OK] Auto-promoted verified CyberDeckOS.iso.new -> CyberDeckOS.iso!" -ForegroundColor Green
+  } catch {
+    Write-Host "[WARN] CyberDeckOS.iso is still locked by a running VM — power off the VM and re-run to load CyberDeckOS.iso.new!" -ForegroundColor Yellow
+  }
+}
 
 if (-not (Test-Path $IsoPath)) {
   $AltIso = Join-Path $RepoRoot 'live-build\out\CyberDeckOS.iso'

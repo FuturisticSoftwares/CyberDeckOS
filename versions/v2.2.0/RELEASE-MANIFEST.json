@@ -2,7 +2,7 @@
   "product": "CyberDeckOS PROFESSIONAL",
   "version": "v2.2.0",
   "codename": "HoloNova Ultimate — Local Ollama AI & Tier-1 CyberSec Edition",
-  "releasedAtUtc": "2026-12-22T13:33:43Z",
+  "releasedAtUtc": "2026-12-22T15:37:01Z",
   "owner": "Cabin Castle (PinoyUnknown)",
   "developer": "Team White Hat / FuturisticSoftwares",
   "repository": "https://github.com/FuturisticSoftwares/CyberDeckOS",
@@ -11,19 +11,19 @@
     "versionedName": "CyberDeckOS-v2.2.0.iso",
     "architecture": "amd64",
     "bootModes": ["Legacy BIOS (ISOLINUX)", "UEFI (GRUB2 EFI)"],
-    "filesystem": "SquashFS 4.0 (zstd, 178,840 files)",
-    "sectors": 1679360,
-    "sizeBytes": 3439329280,
-    "sizeGiB": 3.20,
-    "sha256": "e45539ed48e6a5c70714994b29245e22375f8fc356b8e481a8ec750189be2a70"
+    "filesystem": "SquashFS 4.0 (zstd, 179,068 files)",
+    "sectors": 1680960,
+    "sizeBytes": 3442606080,
+    "sizeGiB": 3.21,
+    "sha256": "742d3d2a6f2d120ba777ae2d62d4243f20a9c3b51e0b43725c37235122000895"
   },
   "highlights": [
-    "Built-In 100% Local Ollama LLM Engine (v0.40.25, bound strictly to 127.0.0.1:11434) with Preloaded Offline qwen2.5:0.5b Model (/var/lib/ollama/models, verified live CPU inference) + Holographic PyQt6 '18 Ollama Local AI' Agentic CyberSec/OSINT/DFIR Console",
-    "Tier-1 Kali / Parrot / Arch / CachyOS / Fedora CyberSec, OSINT & DFIR Built-In Suite: nmap, masscan, netdiscover, arp-scan, dnsrecon, dnsenum, exiftool, whatweb, wafw00f, gobuster, ffuf, dirb, nikto, wireshark, tshark, tcpdump, mitmproxy, proxychains4, sqlmap, wfuzz, wapiti, sslscan, sleuthkit, foremost, scalpel, binwalk, testdisk, yara, radare2, gdb, chkrootkit, rkhunter, lynis, clamav, steghide, john, hashcat, hydra, medusa, crunch, aircrack-ng, wavemon, btop, fastfetch, earlyoom, golang, tmux, zsh",
-    "CyberDeck-PUBLIC-CCTV v2.1.0: Pure CyberDeckOS branding (SpoofingBrowser tab removed), Zero external YouTube/browser popups (engine-level navigation guard + removed external button), 448+ simultaneous global Public IP cameras with REAL DNS-resolved Public IPv4 displayed on every tile & Circuit HUD Focus Modal + IP search filtering",
-    "System-Wide Audio & Native MPV WebRadio v2.3.0 Fix: mpv, ffmpeg, sox, full GStreamer plugins, VirtualBox Intel HDA modprobe tuning (power_save=0 model=generic position_fix=1), auto-unmuting cyberdeck-audio-init (card profile analog-stereo + 90% ALSA/PipeWire/WirePlumber across all 3 autostart paths), and native MPV audio engine inside '14 Intl WebRadio' with 🔊 TEST chime",
-    "CyberConky v2.5.2 Bulletproof Auto-Display Fix: removed premature WebEngine init, replaced KWin-hidden Tool window flag, added smart Wayland/X11 autostart + KWin kwinrulesrc right-edge rule + live local Ollama status + 🔊 audio chime button",
-    "Cleanly Separated Application Panel, CyberSec Categories (01-12), Dedicated CyberDeckOS System Settings Panel & Separated KDE Plasma Bottom Panel Launchers",
-    "CYBER // ANONYMOUS MODE, 16-Theme Full-System Visual Engine (820 HUD SVGs + 16 1920x1080 wallpapers), Built-In VS Code, Native Linux Steam, Python 3.13.5, LibreOffice, Arduino, CyberBrowser v2.4.0 & Auto-Starting CyberWorld 3D"
+    "CyberDeck-PUBLIC-CCTV v2.2.0 Zero-Freeze Global Live-Motion Engine: Shared-Fanout ffmpeg + latest yt-dlp (2026.12.12) MJPEG Live Transcoder + Native Direct MJPEG & DOST-PAGASA Animated Radar delivering smooth simultaneous live motion across Japan (Tokyo Shibuya/Shinjuku), Philippines (Taal/Mayon/PAGASA), South Korea (Seoul), Australia (Sydney), Hong Kong, Singapore, UK London, USA Freeways, Norway, Italy & NASA ISS with real Public IPv4 telemetry and zero YouTube popups",
+    "CyberBrowser v2.5.0: Zero-Install Auto-Model Built-In Local Ollama AI (auto-detects preloaded qwen2.5:0.5b via /api/tags + multi-turn /api/chat), PINOY sidebar button removed, Rich Animated 3D Horizon/Radar/Constellation Startpage, 100% User-Controlled Custom Add/Remove Bookmarks (zero hardcoded pins), and fixed 127.0.0.1:18780 Local HUD server",
+    "VirtualDisplay v2.2.0: All 13 Built-In Virtual Apps operational (CyberWorld 3D same-origin loopback embed, Built-In Local Ollama AI, Intl WebRadio Lower-Third, CyberShell with `ai` command, Net Scanner, Global Multi-Country Public CCTV, CyberPad, Sci-Calc, RGB Keyboard, SysMon HUD, SpoofingBrowser, PinoyUnknown & GitHub Sync)",
+    "14 Intl WebRadio v2.4.0: Dedicated unclipped 680x114 Broadcast Lower-Third HUD Bar with live animated VU equalizer, station/country/codec readout, prev/play-pause/next/stop, volume slider, 🔊 TEST chime & native MPV audio engine",
+    "CyberConky v2.5.3 Bulletproof Plasma 6 Auto-Boot Right-Panel Display: Foreground exec autostart (immune to KDE Plasma 6 systemd-xdg-autostart cgroup kills) + native plasma-workspace.target systemd user unit + dynamic right-edge docking with zero off-screen KWin clamp",
+    "Global Multi-City Real-Target RED LINE 3D Earth Cyber Warfare Engine synced into /opt/cyberdeck/world-3d (42 global hubs, multi-country DNS+GeoIP target resolution, 22-country live websites)",
+    "Built-In 100% Local Ollama LLM (v0.40.25 + qwen2.5:0.5b), Tier-1 Kali/Parrot/Arch/CachyOS/Fedora CyberSec & DFIR Suite, Separated App/Settings Panels, CYBER // ANONYMOUS MODE, 16-Theme Engine (820 HUD SVGs), Pre-Installed VS Code, Steam & Python 3.13.5"
   ]
 }

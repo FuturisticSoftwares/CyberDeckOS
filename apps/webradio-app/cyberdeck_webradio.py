@@ -35,7 +35,20 @@ if sys.platform.startswith("linux") and not os.environ.get("QT_QPA_PLATFORM"):
     if os.environ.get("DISPLAY"):
         os.environ["QT_QPA_PLATFORM"] = "xcb"
 
-APP_VERSION = "2.3.0"
+APP_VERSION = "2.4.0"
+
+QUICK_SEED_STATIONS = [
+    {"name": "Wish 107.5 FM Manila", "country": "Philippines", "countryCode": "PH", "codec": "MP3", "bitrate": 128, "streamUrl": "https://stream.wish1075.com/stream"},
+    {"name": "96.3 Easy Rock Manila", "country": "Philippines", "countryCode": "PH", "codec": "MP3", "bitrate": 128, "streamUrl": "https://easyrock.radioca.st/stream"},
+    {"name": "SomaFM DEF CON Radio", "country": "United States", "countryCode": "US", "codec": "MP3", "bitrate": 128, "streamUrl": "https://ice2.somafm.com/defcon-128-mp3"},
+    {"name": "SomaFM Groove Salad", "country": "United States", "countryCode": "US", "codec": "MP3", "bitrate": 128, "streamUrl": "https://ice2.somafm.com/groovesalad-128-mp3"},
+    {"name": "SomaFM Vaporwaves Synth", "country": "United States", "countryCode": "US", "codec": "MP3", "bitrate": 128, "streamUrl": "https://ice2.somafm.com/vaporwaves-128-mp3"},
+    {"name": "J-Pop Sakura 17 Tokyo", "country": "Japan", "countryCode": "JP", "codec": "MP3", "bitrate": 128, "streamUrl": "https://igor.torontocast.com:1710/;"},
+    {"name": "BBC World Service News", "country": "United Kingdom", "countryCode": "GB", "codec": "MP3", "bitrate": 96, "streamUrl": "https://stream.live.vc.bbcmedia.co.uk/bbc_world_service"},
+    {"name": "FIP Radio France", "country": "France", "countryCode": "FR", "codec": "MP3", "bitrate": 128, "streamUrl": "https://icecast.radiofrance.fr/fip-midfi.mp3"},
+    {"name": "Radio Swiss Jazz", "country": "Switzerland", "countryCode": "CH", "codec": "MP3", "bitrate": 128, "streamUrl": "https://stream.srg-ssr.ch/m/rsj/mp3_128"},
+    {"name": "Nightride FM Synthwave", "country": "United States", "countryCode": "US", "codec": "AAC", "bitrate": 128, "streamUrl": "https://stream.nightride.fm/nightride.m4a"},
+]
 
 
 def resolve_extension_dir() -> Path | None:
@@ -393,7 +406,7 @@ def start_webradio_server(ext_dir: Path, engine: NativeMpvRadioEngine) -> tuple[
 
 
 def run_app() -> int:
-    from PyQt6.QtCore import Qt, QUrl
+    from PyQt6.QtCore import Qt, QTimer, QUrl
     from PyQt6.QtGui import QIcon, QPixmap
     from PyQt6.QtWebEngineCore import QWebEngineSettings
     from PyQt6.QtWebEngineWidgets import QWebEngineView
@@ -403,6 +416,7 @@ def run_app() -> int:
         QHBoxLayout,
         QLabel,
         QPushButton,
+        QSlider,
         QVBoxLayout,
         QWidget,
     )
@@ -423,14 +437,16 @@ def run_app() -> int:
         httpd, port = start_webradio_server(ext_dir, engine)
 
     class HolographicWebRadioApp(QWidget):
-        COMPACT_W, COMPACT_H = 540, 158
-        FULL_W, FULL_H = 540, 628
+        COMPACT_W, COMPACT_H = 680, 114
+        FULL_W, FULL_H = 560, 640
 
         def __init__(self):
             super().__init__()
             self._drag = None
             self._compact = False
             self._pinned_top = False
+            self._seed_idx = 0
+            self._eq_tick = 0
 
             self.setWindowTitle(f"CyberDeckOS // International WebRadio Stream v{APP_VERSION} (MPV Native Audio)")
             pm = QPixmap()
@@ -447,40 +463,54 @@ def run_app() -> int:
             frame.setObjectName("holoRadio")
             frame.setStyleSheet("""
                 QFrame#holoRadio {
-                    background: rgba(4, 11, 22, 242);
-                    border: 1.5px solid rgba(56, 236, 255, 220);
+                    background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+                        stop:0 rgba(2, 10, 22, 246),
+                        stop:0.5 rgba(6, 22, 42, 244),
+                        stop:1 rgba(2, 10, 22, 246));
+                    border: 1.5px solid rgba(56, 236, 255, 225);
+                    border-left: 4px solid #6aff9c;
                     border-radius: 10px;
                 }
-                QLabel { color: #38ecff; font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 800; }
+                QLabel { color: #38ecff; font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 800; background: transparent; }
+                QLabel#ltTitle { color: #ffffff; font-size: 12.5px; font-weight: 900; }
+                QLabel#ltSub { color: #94c8df; font-size: 9.5px; font-weight: 600; }
+                QLabel#ltPill {
+                    color: #fde047; border: 1px solid #facc15; background: rgba(250, 204, 21, 36);
+                    border-radius: 4px; padding: 1px 6px; font-size: 8.5px; font-weight: 800;
+                }
+                QLabel#ltEq { color: #6aff9c; font-size: 11px; font-weight: 900; letter-spacing: 1px; }
                 QPushButton {
-                    background: rgba(8, 26, 46, 210);
+                    background: rgba(8, 26, 46, 215);
                     color: #8ceeff;
-                    border: 1px solid rgba(56, 236, 255, 160);
+                    border: 1px solid rgba(56, 236, 255, 165);
                     border-radius: 4px;
                     font-family: 'JetBrains Mono', monospace;
-                    font-size: 9px;
+                    font-size: 9.5px;
                     font-weight: 700;
-                    padding: 2px 7px;
+                    padding: 3px 8px;
                 }
                 QPushButton:hover { color: #ffffff; border-color: #6aff9c; background: rgba(14, 48, 76, 240); }
                 QPushButton:checked { color: #6aff9c; border-color: #2ef2a4; background: rgba(6, 46, 36, 230); }
+                QSlider::groove:horizontal { height: 5px; background: #0c2238; border-radius: 2px; border: 1px solid #195370; }
+                QSlider::handle:horizontal { width: 12px; margin: -4px 0; border-radius: 6px; background: #38ecff; border: 1px solid #ffffff; }
+                QSlider::sub-page:horizontal { background: #6aff9c; border-radius: 2px; }
             """)
             vl = QVBoxLayout(frame)
-            vl.setContentsMargins(8, 6, 8, 8)
+            vl.setContentsMargins(10, 6, 10, 8)
             vl.setSpacing(6)
 
             hdr = QHBoxLayout()
-            hdr.setSpacing(4)
-            lbl = QLabel("◈ INTL WEBRADIO // MPV NATIVE")
-            hdr.addWidget(lbl, 1)
+            hdr.setSpacing(5)
+            self.hdr_lbl = QLabel("◈ INTL WEBRADIO // MPV NATIVE HUD")
+            hdr.addWidget(self.hdr_lbl, 1)
 
             test_btn = QPushButton("🔊 TEST")
             test_btn.setToolTip("Unmute PipeWire/ALSA Audio & Play Confirmation Chime")
             test_btn.setStyleSheet("color:#6aff9c;border-color:#10b981;")
             test_btn.clicked.connect(lambda: threading.Thread(target=engine.play_test_chime, daemon=True).start())
 
-            self.mode_btn = QPushButton("▾ BAR")
-            self.mode_btn.setToolTip("Toggle Compact Lower-Third Bar / Full 250-Country Tuner")
+            self.mode_btn = QPushButton("▾ LOWER-3RD")
+            self.mode_btn.setToolTip("Switch between Broadcast Lower-Third HUD Bar & Full 250-Country Tuner")
             self.mode_btn.clicked.connect(self._toggle_compact)
 
             self.pin_btn = QPushButton("PIN")
@@ -489,15 +519,15 @@ def run_app() -> int:
             self.pin_btn.clicked.connect(self._toggle_pin)
 
             dock_btn = QPushButton("↙ DOCK")
-            dock_btn.setToolTip("Dock to Lower-Third Bottom-Left")
+            dock_btn.setToolTip("Dock Flush to Lower-Third Bottom-Left")
             dock_btn.clicked.connect(self.dock_lower_third)
 
             min_btn = QPushButton("—")
-            min_btn.setFixedWidth(22)
+            min_btn.setFixedWidth(24)
             min_btn.clicked.connect(self.showMinimized)
 
             cls_btn = QPushButton("✕")
-            cls_btn.setFixedWidth(22)
+            cls_btn.setFixedWidth(24)
             cls_btn.setStyleSheet("color:#ff6b8b;border-color:#ff4d6d;")
             cls_btn.clicked.connect(self.close)
 
@@ -505,6 +535,78 @@ def run_app() -> int:
                 hdr.addWidget(b)
             vl.addLayout(hdr)
 
+            # DEDICATED UNCLIPPED BROADCAST LOWER-THIRD HUD BAR (Shown when Lower-Third Mode is Enabled!)
+            self.lt_bar = QFrame()
+            self.lt_bar.setObjectName("ltInner")
+            self.lt_bar.setStyleSheet("QFrame#ltInner { background: rgba(2, 12, 26, 200); border: 1px solid rgba(56, 236, 255, 110); border-radius: 7px; }")
+            lt_row = QHBoxLayout(self.lt_bar)
+            lt_row.setContentsMargins(10, 6, 10, 6)
+            lt_row.setSpacing(10)
+
+            lt_meta = QVBoxLayout()
+            lt_meta.setSpacing(2)
+            lt_top = QHBoxLayout()
+            lt_top.setSpacing(6)
+            self.lt_pill = QLabel("○ STANDBY")
+            self.lt_pill.setObjectName("ltPill")
+            self.lt_eq = QLabel("▁▂▁▂▁")
+            self.lt_eq.setObjectName("ltEq")
+            lt_top.addWidget(self.lt_pill)
+            lt_top.addWidget(self.lt_eq)
+            lt_top.addStretch(1)
+            lt_meta.addLayout(lt_top)
+
+            self.lt_title = QLabel(QUICK_SEED_STATIONS[0]["name"])
+            self.lt_title.setObjectName("ltTitle")
+            self.lt_sub = QLabel("Philippines [PH] · MP3 128k · READY · TAP ▶ PLAY")
+            self.lt_sub.setObjectName("ltSub")
+            lt_meta.addWidget(self.lt_title)
+            lt_meta.addWidget(self.lt_sub)
+            lt_row.addLayout(lt_meta, 1)
+
+            lt_ctrls = QHBoxLayout()
+            lt_ctrls.setSpacing(4)
+            b_prev = QPushButton("⏮")
+            b_prev.setToolTip("Previous Station")
+            b_prev.setFixedSize(28, 28)
+            b_prev.clicked.connect(lambda: self._step_station(-1))
+
+            self.lt_play_btn = QPushButton("▶ PLAY")
+            self.lt_play_btn.setToolTip("Play / Pause Live Radio")
+            self.lt_play_btn.setFixedHeight(28)
+            self.lt_play_btn.setStyleSheet("color:#02130c;background:#2ef2a4;border-color:#6aff9c;font-weight:900;padding:2px 10px;")
+            self.lt_play_btn.clicked.connect(self._lt_play_pause)
+
+            b_next = QPushButton("⏭")
+            b_next.setToolTip("Next Station")
+            b_next.setFixedSize(28, 28)
+            b_next.clicked.connect(lambda: self._step_station(1))
+
+            b_stop = QPushButton("⏹")
+            b_stop.setToolTip("Stop Stream")
+            b_stop.setFixedSize(28, 28)
+            b_stop.setStyleSheet("color:#ff8fa3;border-color:#ff4d6d;")
+            b_stop.clicked.connect(self._lt_stop)
+
+            self.lt_vol = QSlider(Qt.Orientation.Horizontal)
+            self.lt_vol.setRange(0, 100)
+            self.lt_vol.setValue(85)
+            self.lt_vol.setFixedWidth(74)
+            self.lt_vol.setToolTip("Live Stream Volume")
+            self.lt_vol.valueChanged.connect(lambda v: threading.Thread(target=engine.set_volume, args=(v / 100.0,), daemon=True).start())
+
+            b_expand = QPushButton("▴ TUNER")
+            b_expand.setToolTip("Expand Full 250-Country Radio Directory")
+            b_expand.setFixedHeight(28)
+            b_expand.clicked.connect(self._toggle_compact)
+
+            for w in (b_prev, self.lt_play_btn, b_next, b_stop, self.lt_vol, b_expand):
+                lt_ctrls.addWidget(w)
+            lt_row.addLayout(lt_ctrls)
+            self.lt_bar.hide()
+            vl.addWidget(self.lt_bar)
+
+            # FULL 250-COUNTRY WEB RADIO TUNER VIEW
             self.web = QWebEngineView()
             s = self.web.settings()
             s.setAttribute(QWebEngineSettings.WebAttribute.JavascriptEnabled, True)
@@ -520,6 +622,56 @@ def run_app() -> int:
             vl.addWidget(self.web, 1)
             outer.addWidget(frame)
 
+            self._sync_timer = QTimer(self)
+            self._sync_timer.timeout.connect(self._sync_lower_third_ui)
+            self._sync_timer.start(350)
+
+        def _sync_lower_third_ui(self):
+            st = engine.get_state()
+            station = st.get("station") or QUICK_SEED_STATIONS[self._seed_idx]
+            name = str(station.get("name") or "International Live Radio")[:44]
+            country = str(station.get("country") or station.get("countryCode") or "Global")
+            cc = str(station.get("countryCode") or station.get("cc") or "INT").upper()
+            codec = str(station.get("codec") or "MP3").upper()
+            br = int(station.get("bitrate") or 128)
+            status_txt = str(st.get("status") or "READY")
+            playing = bool(st.get("isPlaying"))
+            buffering = bool(st.get("isBuffering"))
+
+            self.lt_title.setText(f"📻 {name}")
+            self.lt_sub.setText(f"{country} [{cc}] · {codec} {br}k · {status_txt}")
+            if playing:
+                self._eq_tick = (self._eq_tick + 1) % 4
+                eq_frames = ("▂▆▄█▃", "▅▃█▄▆", "█▄▆▂▅", "▃█▂▅▇")
+                self.lt_eq.setText(eq_frames[self._eq_tick])
+                self.lt_pill.setText("● ON AIR")
+                self.lt_pill.setStyleSheet("color:#6aff9c;border:1px solid #2ef2a4;background:rgba(46,242,164,45);border-radius:4px;padding:1px 6px;font-size:8.5px;font-weight:800;")
+                self.lt_play_btn.setText("⏸ PAUSE")
+            elif buffering:
+                self.lt_eq.setText("▃▃▃▃▃")
+                self.lt_pill.setText("◌ TUNING")
+                self.lt_pill.setStyleSheet("color:#38ecff;border:1px solid #38ecff;background:rgba(56,236,255,36);border-radius:4px;padding:1px 6px;font-size:8.5px;font-weight:800;")
+                self.lt_play_btn.setText("⏸ PAUSE")
+            else:
+                self.lt_eq.setText("▁▁▁▁▁")
+                self.lt_pill.setText("○ STANDBY")
+                self.lt_pill.setStyleSheet("color:#fde047;border:1px solid #facc15;background:rgba(250,204,21,36);border-radius:4px;padding:1px 6px;font-size:8.5px;font-weight:800;")
+                self.lt_play_btn.setText("▶ PLAY")
+
+        def _lt_play_pause(self):
+            st = engine.get_state()
+            if st.get("station"):
+                threading.Thread(target=engine.toggle_pause, daemon=True).start()
+            else:
+                threading.Thread(target=engine.play_station, args=(QUICK_SEED_STATIONS[self._seed_idx],), daemon=True).start()
+
+        def _lt_stop(self):
+            threading.Thread(target=engine.stop, daemon=True).start()
+
+        def _step_station(self, delta: int):
+            self._seed_idx = (self._seed_idx + delta) % len(QUICK_SEED_STATIONS)
+            threading.Thread(target=engine.play_station, args=(QUICK_SEED_STATIONS[self._seed_idx],), daemon=True).start()
+
         def closeEvent(self, event):
             engine.shutdown()
             if httpd:
@@ -529,14 +681,29 @@ def run_app() -> int:
         def _toggle_compact(self):
             self._compact = not self._compact
             old_bottom = self.y() + self.height()
-            w, h = (self.COMPACT_W, self.COMPACT_H) if self._compact else (self.FULL_W, self.FULL_H)
+            if self._compact:
+                self.web.hide()
+                self.lt_bar.show()
+                self.hdr_lbl.setText("◈ LIVE INTERNATIONAL WEBRADIO // LOWER-THIRD HUD")
+                self.mode_btn.setText("▴ FULL TUNER")
+                w, h = self.COMPACT_W, self.COMPACT_H
+            else:
+                self.lt_bar.hide()
+                self.web.show()
+                self.hdr_lbl.setText("◈ INTL WEBRADIO // MPV NATIVE HUD")
+                self.mode_btn.setText("▾ LOWER-3RD")
+                w, h = self.FULL_W, self.FULL_H
+
+            self.setMinimumSize(w, h)
+            self.setMaximumSize(w if self._compact else 1600, h if self._compact else 1080)
             self.resize(w, h)
             scr = QApplication.primaryScreen()
             if scr:
                 g = scr.availableGeometry()
+                nx = max(g.left() + 10, min(self.x(), g.right() - w - 10))
                 ny = max(g.top() + 8, min(old_bottom - h, g.bottom() - h - 12))
-                self.move(self.x(), ny)
-            self.mode_btn.setText("▴ FULL" if self._compact else "▾ BAR")
+                self.move(nx, ny)
+            self._sync_lower_third_ui()
 
         def _toggle_pin(self):
             self._pinned_top = self.pin_btn.isChecked()
