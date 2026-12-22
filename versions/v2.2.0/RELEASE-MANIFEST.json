@@ -15,7 +15,7 @@
     "sectors": 1504384,
     "sizeBytes": 3080978432,
     "sizeGiB": 2.87,
-    "sha256": "603a319482ef6f2010afe47041d0953f43662e99eb25f6bd854b4137abd21236"
+    "sha256": "96fd46a1ee85ac2d3f1724500f4605f5f37fbe4c0f1096d7c2e076f1019438ea"
   },
   "highlights": [
     "CYBER // ANONYMOUS MODE (/opt/cyberdeck/cyber-anonymous-mode, alias anonsurf): full IPv4 transparent Tor routing + IPv6 zero-leak kill-switch + Tor DNS 5353 + UDP/WebRTC drop + authenticated Tor ControlPort 9051 SIGNAL NEWNYM identity rotation + digital footprint/fingerprint persona rotation + Holographic PyQt6 Control Center + live CyberConky & Konsole status/IP readout",
