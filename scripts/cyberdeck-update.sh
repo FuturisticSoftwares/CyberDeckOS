@@ -23,8 +23,11 @@ set -euo pipefail
 
 TARGET="${1:-all}"
 NO_APT="false"
+REEXECED="false"
+ORIG_ARGS=("$@")
 for arg in "$@"; do
   [[ "${arg}" == "--no-apt" || "${arg}" == "--github-only" ]] && NO_APT="true"
+  [[ "${arg}" == "--reexec" ]] && REEXECED="true"
 done
 
 BACKUP_ROOT="${HOME}/.local/share/cyberdeck-backups/$(date -u +%Y%m%d_%H%M%S)"
@@ -118,9 +121,16 @@ update_os_core() {
     sudo chmod +x /usr/local/bin/cyberdeck-ai
   fi
   if [[ -f "${src}/scripts/cyberdeck-update.sh" ]]; then
+    local old_hash="" new_hash=""
+    [[ -f /usr/local/bin/cyberdeck-update ]] && old_hash="$(sha256sum /usr/local/bin/cyberdeck-update | awk '{print $1}')"
     sudo cp -f "${src}/scripts/cyberdeck-update.sh" /usr/local/bin/cyberdeck-update
     sudo sed -i 's/\r$//' /usr/local/bin/cyberdeck-update
     sudo chmod +x /usr/local/bin/cyberdeck-update
+    new_hash="$(sha256sum /usr/local/bin/cyberdeck-update | awk '{print $1}')"
+    if [[ "${REEXECED}" != "true" && "${old_hash}" != "${new_hash}" ]]; then
+      echo "[UPGRADED] Newer cyberdeck-update pulled from GitHub — re-running automatically with latest installer..."
+      exec /usr/local/bin/cyberdeck-update "${ORIG_ARGS[@]}" --reexec
+    fi
   fi
   if [[ -d "${src}/apps/cyber-anonymous-mode" ]]; then
     sudo mkdir -p /opt/cyberdeck/cyber-anonymous-mode

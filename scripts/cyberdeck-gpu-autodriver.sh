@@ -32,8 +32,10 @@ done
 STATE_DIR="/run/cyberdeck-gpu"
 STATE_FILE="${STATE_DIR}/state.json"
 USER_STATE="${HOME}/.cache/cyberdeck-gpu.json"
-mkdir -p "${STATE_DIR}" 2>/dev/null || true
-chmod 0755 "${STATE_DIR}" 2>/dev/null || true
+if [[ "${EUID}" -eq 0 ]]; then
+  mkdir -p "${STATE_DIR}" 2>/dev/null || true
+  chmod 0755 "${STATE_DIR}" 2>/dev/null || true
+fi
 
 # Helper: collect rich PCI GPU inventory cleanly via Python (zero fragile grep!)
 collect_gpu_json() {
@@ -208,10 +210,15 @@ PRMEOF
     chmod +x /usr/local/bin/prime-run 2>/dev/null || true
   fi
 
-  # Save runtime telemetry JSON (readable by CyberConky, GPU Manager & Ollama)
-  printf "%s\n" "${json_data}" > "${STATE_FILE}" 2>/dev/null || true
+  # Save runtime telemetry JSON safely for both root and non-root users
+  if [[ -d "${STATE_DIR}" && -w "${STATE_DIR}" ]]; then
+    printf "%s\n" "${json_data}" > "${STATE_FILE}" || true
+    chmod 0644 "${STATE_FILE}" 2>/dev/null || true
+  fi
   mkdir -p "$(dirname "${USER_STATE}")" 2>/dev/null || true
-  printf "%s\n" "${json_data}" > "${USER_STATE}" 2>/dev/null || true
+  if [[ -w "$(dirname "${USER_STATE}")" ]]; then
+    printf "%s\n" "${json_data}" > "${USER_STATE}" || true
+  fi
 }
 
 ensure_nonfree_firmware_apt() {
@@ -321,18 +328,22 @@ case "${MODE}" in
     echo "========================================================================"
     echo "  CYBERDECK OS // LIVE GPU & GRAPHICS DRIVER TELEMETRY"
     echo "========================================================================"
-    python3 -c '
+    python3 - "${JSON_OUT}" <<'PYOUT'
 import json, sys
 d = json.loads(sys.argv[1])
-print(f"  Detected GPUs  : {d[\"gpu_count\"]}")
+print(f"  Detected GPUs  : {d['gpu_count']}")
 for g in d["gpus"]:
-    print(f"    • [{g[\"slot\"]}] {g[\"vendor\"]} — {g[\"name\"]} (Driver: {g[\"driver\"]})")
-print(f"  Hybrid Laptop  : {\"YES (use prime-run <app> for dGPU)\" if d[\"is_hybrid_laptop\"] else \"No\"}")
-print(f"  OpenGL Render  : {d[\"opengl_renderer\"]}")
-print(f"  Vulkan Devices : {\", \".join(d[\"vulkan_devices\"]) if d[\"vulkan_devices\"] else \"Mesa/Software\"}")
-print(f"  HW Video VA-API: {\"ACTIVE\" if d[\"vaapi_hw_video\"] else \"Standard\"}")
-print(f"  Recommended    : {\", \".join(d[\"recommended_packages\"])}")
-' "${JSON_OUT}"
+    print(f"    • [{g['slot']}] {g['vendor']} — {g['name']} (Driver: {g['driver']})")
+hyb = "YES (use prime-run <app> for dGPU)" if d["is_hybrid_laptop"] else "No"
+vks = ", ".join(d["vulkan_devices"]) if d["vulkan_devices"] else "Mesa/Software"
+va  = "ACTIVE" if d["vaapi_hw_video"] else "Standard"
+rec = ", ".join(d["recommended_packages"]) if d["recommended_packages"] else "mesa-vulkan-drivers"
+print(f"  Hybrid Laptop  : {hyb}")
+print(f"  OpenGL Render  : {d['opengl_renderer']}")
+print(f"  Vulkan Devices : {vks}")
+print(f"  HW Video VA-API: {va}")
+print(f"  Recommended    : {rec}")
+PYOUT
     echo "========================================================================"
     echo "  Run: sudo cyberdeck-gpu-detect --install   (auto-install optimal drivers)"
     ;;
