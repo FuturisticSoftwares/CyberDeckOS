@@ -399,18 +399,24 @@ cat > "${SQ_ROOT}/usr/local/bin/cyberconky" <<'EOF'
 UID_NUM="$(id -u)"
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/${UID_NUM}}"
 export HOME="${HOME:-/home/whitehat}"
+LOG_FILE="${HOME}/.cache/cyberconky.log"
+mkdir -p "${HOME}/.cache" 2>/dev/null || true
 
 IS_AUTOSTART="false"
 for arg in "$@"; do
   [[ "$arg" == "--autostart" ]] && IS_AUTOSTART="true"
 done
 
-if [[ -z "${DISPLAY:-}" && -z "${WAYLAND_DISPLAY:-}" ]]; then
+if [[ -z "${DISPLAY:-}" || -z "${XAUTHORITY:-}" || -z "${WAYLAND_DISPLAY:-}" || -z "${DBUS_SESSION_BUS_ADDRESS:-}" ]]; then
   PPID_PLASMA="$(pgrep -u "${UID_NUM}" -x plasmashell | head -n 1 || true)"
   if [[ -n "${PPID_PLASMA}" && -r "/proc/${PPID_PLASMA}/environ" ]]; then
     while IFS= read -r -d '' kv; do
       case "$kv" in
-        DISPLAY=*|WAYLAND_DISPLAY=*|XAUTHORITY=*|DBUS_SESSION_BUS_ADDRESS=*) export "$kv" ;;
+        DISPLAY=*) [[ -z "${DISPLAY:-}" ]] && export "$kv" ;;
+        WAYLAND_DISPLAY=*) [[ -z "${WAYLAND_DISPLAY:-}" ]] && export "$kv" ;;
+        XAUTHORITY=*) [[ -z "${XAUTHORITY:-}" ]] && export "$kv" ;;
+        DBUS_SESSION_BUS_ADDRESS=*) [[ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ]] && export "$kv" ;;
+        XDG_SESSION_TYPE=*) [[ -z "${XDG_SESSION_TYPE:-}" ]] && export "$kv" ;;
       esac
     done < "/proc/${PPID_PLASMA}/environ"
   fi
@@ -423,9 +429,14 @@ if [[ "${IS_AUTOSTART}" != "true" ]]; then
 fi
 
 if [[ -z "${QT_QPA_PLATFORM:-}" ]]; then
-  if [[ -n "${DISPLAY:-}" ]]; then
+  if [[ "${XDG_SESSION_TYPE:-}" == "wayland" && -n "${WAYLAND_DISPLAY:-}" ]]; then
+    export QT_QPA_PLATFORM=wayland
+  elif [[ -n "${DISPLAY:-}" ]]; then
     SNUM="${DISPLAY#:}"; SNUM="${SNUM%%.*}"
     [[ -S "/tmp/.X11-unix/X${SNUM}" ]] && export QT_QPA_PLATFORM=xcb
+  fi
+  if [[ -z "${QT_QPA_PLATFORM:-}" && -n "${WAYLAND_DISPLAY:-}" ]]; then
+    export QT_QPA_PLATFORM=wayland
   fi
   if [[ -z "${QT_QPA_PLATFORM:-}" ]]; then
     for sock in /tmp/.X11-unix/X*; do
@@ -436,42 +447,42 @@ if [[ -z "${QT_QPA_PLATFORM:-}" ]]; then
       fi
     done
   fi
-  [[ -z "${QT_QPA_PLATFORM:-}" && -n "${WAYLAND_DISPLAY:-}" ]] && export QT_QPA_PLATFORM=wayland
 fi
 
-if [[ "${IS_AUTOSTART}" == "true" ]]; then
-  exec python3 /opt/cyberdeck/cyberconky/cyberconky.py "$@"
-else
-  python3 /opt/cyberdeck/cyberconky/cyberconky.py --show "$@" >> /tmp/cyberconky.log 2>&1
-  RC=$?
-  if [[ "${RC}" -ne 0 ]]; then
-    if [[ "${QT_QPA_PLATFORM:-}" == "xcb" && -n "${WAYLAND_DISPLAY:-}" ]]; then
-      echo "[WARN] CyberConky xcb exited (${RC}), retrying on wayland..." >> /tmp/cyberconky.log
-      export QT_QPA_PLATFORM=wayland
-      exec python3 /opt/cyberdeck/cyberconky/cyberconky.py --show "$@" >> /tmp/cyberconky.log 2>&1
-    elif [[ "${QT_QPA_PLATFORM:-}" == "wayland" ]]; then
-      for sock in /tmp/.X11-unix/X*; do
-        if [[ -S "$sock" ]]; then
-          echo "[WARN] CyberConky wayland exited (${RC}), retrying on xcb..." >> /tmp/cyberconky.log
-          export DISPLAY=":${sock##*X}"
-          export QT_QPA_PLATFORM=xcb
-          exec python3 /opt/cyberdeck/cyberconky/cyberconky.py --show "$@" >> /tmp/cyberconky.log 2>&1
-        fi
-      done
-    fi
+EXTRA_ARGS=("$@")
+[[ "${IS_AUTOSTART}" != "true" ]] && EXTRA_ARGS=("--show" "$@")
+
+python3 /opt/cyberdeck/cyberconky/cyberconky.py "${EXTRA_ARGS[@]}" >> "${LOG_FILE}" 2>&1
+RC=$?
+if [[ "${RC}" -ne 0 ]]; then
+  if [[ "${QT_QPA_PLATFORM:-}" == "xcb" && -n "${WAYLAND_DISPLAY:-}" ]]; then
+    echo "[WARN] CyberConky xcb exited (${RC}), retrying on wayland..." >> "${LOG_FILE}"
+    export QT_QPA_PLATFORM=wayland
+    exec python3 /opt/cyberdeck/cyberconky/cyberconky.py "${EXTRA_ARGS[@]}" >> "${LOG_FILE}" 2>&1
+  elif [[ "${QT_QPA_PLATFORM:-}" == "wayland" ]]; then
+    for sock in /tmp/.X11-unix/X*; do
+      if [[ -S "$sock" ]]; then
+        echo "[WARN] CyberConky wayland exited (${RC}), retrying on xcb..." >> "${LOG_FILE}"
+        export DISPLAY=":${sock##*X}"
+        export QT_QPA_PLATFORM=xcb
+        exec python3 /opt/cyberdeck/cyberconky/cyberconky.py "${EXTRA_ARGS[@]}" >> "${LOG_FILE}" 2>&1
+      fi
+    done
   fi
-  exit "${RC}"
 fi
+exit "${RC}"
 EOF
 chmod +x "${SQ_ROOT}/usr/local/bin/cyberconky"
 
 # IMPORTANT: Foreground `exec` so KDE Plasma 6 systemd-xdg-autostart-generator NEVER cgroup-kills CyberConky!
 cat > "${SQ_ROOT}/usr/local/bin/cyberconky-autostart" <<'EOF'
 #!/usr/bin/env bash
-# Bulletproof CyberConky v2.6.2 Foreground Plasma 6 Launcher (NEVER killed by systemd cgroup!)
+# Bulletproof CyberConky v2.7.0 Foreground Plasma 6 Launcher (NEVER killed by systemd cgroup!)
 UID_NUM="$(id -u)"
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/${UID_NUM}}"
 export HOME="${HOME:-/home/whitehat}"
+LOG_FILE="${HOME}/.cache/cyberconky.log"
+mkdir -p "${HOME}/.cache" 2>/dev/null || true
 
 # Wait up to 45s for plasmashell AND a live Wayland/X11 display socket
 for _ in $(seq 1 45); do
@@ -492,7 +503,7 @@ PPID_PLASMA="$(pgrep -u "${UID_NUM}" -x plasmashell | head -n 1 || true)"
 if [[ -n "${PPID_PLASMA}" && -r "/proc/${PPID_PLASMA}/environ" ]]; then
   while IFS= read -r -d '' kv; do
     case "$kv" in
-      DISPLAY=*|WAYLAND_DISPLAY=*|XAUTHORITY=*|DBUS_SESSION_BUS_ADDRESS=*)
+      DISPLAY=*|WAYLAND_DISPLAY=*|XAUTHORITY=*|DBUS_SESSION_BUS_ADDRESS=*|XDG_SESSION_TYPE=*)
         export "$kv"
         ;;
     esac
@@ -505,16 +516,17 @@ if pgrep -u "${UID_NUM}" -f "/opt/cyberdeck/cyberconky/cyberconky.py" >/dev/null
 fi
 
 # Foreground exec keeps main PID alive inside Plasma 6 systemd cgroup!
-exec /usr/local/bin/cyberconky --autostart >> /tmp/cyberconky.log 2>&1
+exec /usr/local/bin/cyberconky --autostart >> "${LOG_FILE}" 2>&1
 EOF
 chmod +x "${SQ_ROOT}/usr/local/bin/cyberconky-autostart"
 
 # Native KDE Plasma 6 systemd --user service (auto-starts right after plasma-workspace.target + restarts if needed!)
 mkdir -p "${SQ_ROOT}/etc/systemd/user/plasma-workspace.target.wants" \
-         "${SQ_ROOT}/etc/systemd/user/default.target.wants"
+         "${SQ_ROOT}/etc/systemd/user/default.target.wants" \
+         "${SQ_ROOT}/etc/xdg/menus/plasma-applications-merged"
 cat > "${SQ_ROOT}/etc/systemd/user/cyberconky.service" <<'EOF'
 [Unit]
-Description=CyberConky v2.6.2 Transparent Right-Panel Tactical HUD
+Description=CyberConky v2.7.0 Transparent Right-Panel Tactical HUD
 After=plasma-workspace.target plasma-plasmashell.service
 PartOf=graphical-session.target
 
@@ -552,9 +564,29 @@ wmclassmatch=2
 count=1
 rules=1
 EOF
-mkdir -p "${SQ_ROOT}/home/whitehat/.config/autostart" "${SQ_ROOT}/home/whitehat/Desktop" "${SQ_ROOT}/etc/skel/Desktop"
+mkdir -p "${SQ_ROOT}/home/whitehat/.config/autostart" "${SQ_ROOT}/home/whitehat/Desktop" "${SQ_ROOT}/etc/skel/Desktop" "${SQ_ROOT}/home/whitehat/.local/share/applications" "${SQ_ROOT}/etc/skel/.local/share/applications"
 cp -f "${SQ_ROOT}/etc/skel/.config/kwinrulesrc" "${SQ_ROOT}/home/whitehat/.config/kwinrulesrc"
 rm -f "${SQ_ROOT}/home/whitehat/.config/cyberconky/config.json"
+
+# ZERO "Lost & Found" cleanup: remove legacy Conky desktop files & mirror XDG menu to plasma-applications-merged
+rm -f \
+  "${SQ_ROOT}/usr/share/applications/cyberdeck-settings-conky.desktop" \
+  "${SQ_ROOT}/usr/share/applications/cyberdeck-conky.desktop" \
+  "${SQ_ROOT}/usr/share/applications/19-cyberconky.desktop" 2>/dev/null || true
+if [[ -f "${SQ_ROOT}/etc/xdg/menus/applications-merged/cyberdeckos-tools.menu" ]]; then
+  cp -f "${SQ_ROOT}/etc/xdg/menus/applications-merged/cyberdeckos-tools.menu" "${SQ_ROOT}/etc/xdg/menus/plasma-applications-merged/cyberdeckos-tools.menu"
+fi
+if [[ -f "${SQ_ROOT}/usr/share/applications/conky.desktop" ]]; then
+  cat > "${SQ_ROOT}/etc/skel/.local/share/applications/conky.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=Conky
+Exec=conky
+NoDisplay=true
+Hidden=true
+EOF
+  cp -f "${SQ_ROOT}/etc/skel/.local/share/applications/conky.desktop" "${SQ_ROOT}/home/whitehat/.local/share/applications/conky.desktop"
+fi
 
 # Autostart-only entries (NoDisplay=true prevents Lost & Found duplication)
 cat > "${SQ_ROOT}/etc/xdg/autostart/cyberconky.desktop" <<'EOF'
@@ -565,7 +597,7 @@ Comment=Auto-dock CyberConky Right-Panel Telemetry HUD on login
 Exec=/usr/local/bin/cyberconky-autostart
 Icon=cyberdeck-world
 Terminal=false
-Categories=X-CyberDeck-HUD;System;Utility;
+Categories=System;Monitor;Utility;X-CyberDeck-HUD;
 X-KDE-autostart-after=panel
 X-GNOME-Autostart-enabled=true
 NoDisplay=true
@@ -573,7 +605,7 @@ EOF
 cp -f "${SQ_ROOT}/etc/xdg/autostart/cyberconky.desktop" "${SQ_ROOT}/etc/skel/.config/autostart/cyberconky.desktop"
 cp -f "${SQ_ROOT}/etc/xdg/autostart/cyberconky.desktop" "${SQ_ROOT}/home/whitehat/.config/autostart/cyberconky.desktop"
 
-# Proper Application Launcher entry (OUT of Lost & Found -> into CyberDeck HUD, System & Utilities!)
+# Proper Application Launcher entry (STANDARD KDE Categories FIRST -> NEVER in Lost & Found!)
 cat > "${SQ_ROOT}/usr/share/applications/cyberconky.desktop" <<'EOF'
 [Desktop Entry]
 Type=Application
@@ -584,7 +616,7 @@ Exec=/usr/local/bin/cyberconky --show
 Icon=cyberdeck-world
 Terminal=false
 StartupWMClass=cyberconky
-Categories=X-CyberDeck-HUD;X-CyberDeck-Core;System;Monitor;Utility;
+Categories=System;Monitor;Utility;X-CyberDeck-HUD;X-CyberDeck-Core;
 NoDisplay=false
 EOF
 
@@ -597,11 +629,11 @@ Exec=/usr/local/bin/cyberconky --show
 Icon=cyberdeck-world
 Terminal=false
 StartupWMClass=cyberconky
-Categories=X-CyberDeck-HUD;X-CyberDeck-Core;System;Monitor;Utility;
+Categories=System;Monitor;Utility;X-CyberDeck-HUD;X-CyberDeck-Core;
 EOF
 chmod +x "${SQ_ROOT}/etc/skel/Desktop/19-cyberconky.desktop"
 cp -f "${SQ_ROOT}/etc/skel/Desktop/19-cyberconky.desktop" "${SQ_ROOT}/home/whitehat/Desktop/19-cyberconky.desktop"
-chown -R 1000:1000 "${SQ_ROOT}/home/whitehat/.config" "${SQ_ROOT}/home/whitehat/Desktop" 2>/dev/null || true
+chown -R 1000:1000 "${SQ_ROOT}/home/whitehat/.config" "${SQ_ROOT}/home/whitehat/.local" "${SQ_ROOT}/home/whitehat/Desktop" 2>/dev/null || true
 
 # Verify Python syntax of ALL updated Python apps inside chroot squashfs
 chroot "${SQ_ROOT}" python3 -m py_compile \
