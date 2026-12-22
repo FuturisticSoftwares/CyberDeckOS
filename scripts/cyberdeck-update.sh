@@ -183,7 +183,12 @@ ASE
     sudo cp -rf "${src}/desktop/live-wallpaper/org.futuristicsoftwares.cyberdeck.livewallpaper/." /usr/share/plasma/wallpapers/org.futuristicsoftwares.cyberdeck.livewallpaper/
     mkdir -p "${HOME}/.local/share/plasma/wallpapers/org.futuristicsoftwares.cyberdeck.livewallpaper"
     cp -rf "${src}/desktop/live-wallpaper/org.futuristicsoftwares.cyberdeck.livewallpaper/." "${HOME}/.local/share/plasma/wallpapers/org.futuristicsoftwares.cyberdeck.livewallpaper/"
-    echo "[APPLIED] Native KDE Plasma 6 Live Holographic Wallpaper & Lockscreen plugin installed!"
+    # Activate Signature Counter-Rotating Gauge Ring as Animated Lockscreen immediately!
+    if command -v kwriteconfig6 >/dev/null 2>&1; then
+      kwriteconfig6 --file kscreenlockerrc --group Greeter --key WallpaperPlugin org.futuristicsoftwares.cyberdeck.livewallpaper || true
+      kwriteconfig6 --file kscreenlockerrc --group Greeter --group Wallpaper --group org.futuristicsoftwares.cyberdeck.livewallpaper --group General --key Scene gauge-rotator || true
+    fi
+    echo "[APPLIED] Native KDE Plasma 6 Live Holographic Wallpaper & Counter-Rotating Gauge Lockscreen installed!"
   fi
   if [[ -d "${src}/apps/spoofingbrowser-tools" ]]; then
     sudo mkdir -p /opt/cyberdeck/spoofingbrowser-tools

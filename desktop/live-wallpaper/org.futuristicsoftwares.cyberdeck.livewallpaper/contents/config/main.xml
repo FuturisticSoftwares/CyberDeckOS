@@ -5,7 +5,7 @@
   <kcfgfile name=""/>
   <group name="General">
     <entry name="Scene" type="String">
-      <default>orbital-earth</default>
+      <default>gauge-rotator</default>
     </entry>
     <entry name="PrimaryColor" type="String">
       <default>#38ecff</default>

@@ -16,6 +16,7 @@ Kirigami.FormLayout {
         textRole: "text"
         valueRole: "value"
         model: [
+            { text: "00 Signature Counter-Rotating Gauge Ring (Default)", value: "gauge-rotator" },
             { text: "01 Orbital 3D Earth & HUD Radar", value: "orbital-earth" },
             { text: "02 Vertical Cyber Matrix Rain", value: "matrix-rain" },
             { text: "03 Synthwave 3D Neon Horizon Grid", value: "neon-horizon" },

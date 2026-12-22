@@ -4,7 +4,7 @@ import org.kde.plasma.plasmoid
 WallpaperItem {
     id: root
 
-    property string activeScene: wallpaper.configuration.Scene || "orbital-earth"
+    property string activeScene: wallpaper.configuration.Scene || "gauge-rotator"
     property string primaryHex: wallpaper.configuration.PrimaryColor || "#38ecff"
     property string secondaryHex: wallpaper.configuration.SecondaryColor || "#6aff9c"
     property string bgHex: wallpaper.configuration.BackgroundColor || "#020712"
@@ -12,7 +12,7 @@ WallpaperItem {
     property bool autoCycle: Boolean(wallpaper.configuration.AutoCycle)
 
     property var scenesList: [
-        "orbital-earth", "matrix-rain", "neon-horizon", "neural-mesh",
+        "gauge-rotator", "orbital-earth", "matrix-rain", "neon-horizon", "neural-mesh",
         "hex-reactor", "warp-hyperdrive", "cyber-warfare", "plasma-waves", "circuit-pulses"
     ]
     property int cycleIdx: 0
@@ -117,7 +117,209 @@ WallpaperItem {
             var cx = w * 0.5;
             var cy = h * 0.5;
 
-            if (sc === "matrix-rain") {
+            if (sc === "gauge-rotator") {
+                // SIGNATURE CYBERDECKOS COUNTER-ROTATING CIRCULAR GAUGE RING (Cyan-Left -> Emerald-Right Dual-Tone Halo!)
+                var R = Math.min(w, h) * 0.34;
+                // Subtle cosmic dust starfield matching signature sleep wallpaper
+                for (var gsi = 0; gsi < root.stars.length; gsi++) {
+                    var gst = root.stars[gsi];
+                    var gsx = (gst.x * 0.5 + 0.5) * w;
+                    var gsy = (gst.y * 0.5 + 0.5) * h;
+                    var tw = 0.20 + 0.25 * Math.sin(t * 1.4 + gsi);
+                    ctx.fillStyle = root.hexToRgba(gsi % 2 === 0 ? c1 : c2, tw);
+                    ctx.fillRect(gsx, gsy, 1.5, 1.5);
+                }
+
+                // Dual-tone left/right ambient glow gradient (Cyan left -> Emerald right)
+                var ringGrad = ctx.createLinearGradient(cx - R * 1.2, cy, cx + R * 1.2, cy);
+                ringGrad.addColorStop(0.0, c1);
+                ringGrad.addColorStop(0.5, root.hexToRgba(c1, 0.85));
+                ringGrad.addColorStop(1.0, c2);
+
+                // Soft glowing aura halo behind the gauge assembly
+                var halo = ctx.createRadialGradient(cx, cy, R * 0.55, cx, cy, R * 1.25);
+                halo.addColorStop(0.0, root.hexToRgba(c1, 0.0));
+                halo.addColorStop(0.62, root.hexToRgba(c1, 0.18));
+                halo.addColorStop(0.76, root.hexToRgba(c2, 0.14));
+                halo.addColorStop(1.0, "rgba(0,0,0,0)");
+                ctx.fillStyle = halo;
+                ctx.beginPath();
+                ctx.arc(cx, cy, R * 1.25, 0, Math.PI * 2);
+                ctx.fill();
+
+                var sp = root.animSpeed;
+
+                // RING 1 (OUTERMOST): Cardinal Crosshairs + Slow CW Double-Bevel Segmented Arcs
+                ctx.save();
+                ctx.translate(cx, cy);
+                // Fixed cardinal reticle needles (N, S, E, W)
+                ctx.strokeStyle = ringGrad;
+                ctx.lineWidth = 1.6;
+                var cardAngles = [0, Math.PI * 0.5, Math.PI, Math.PI * 1.5];
+                for (var ca = 0; ca < 4; ca++) {
+                    var angC = cardAngles[ca];
+                    ctx.beginPath();
+                    ctx.moveTo(Math.cos(angC) * (R * 1.01), Math.sin(angC) * (R * 1.01));
+                    ctx.lineTo(Math.cos(angC) * (R * 1.15), Math.sin(angC) * (R * 1.15));
+                    ctx.stroke();
+                }
+                // Counter-rotating Ring 1A (CW)
+                ctx.rotate(t * 0.22 * sp);
+                ctx.strokeStyle = ringGrad;
+                ctx.lineWidth = 2.0;
+                for (var b1 = 0; b1 < 4; b1++) {
+                    var ba1 = b1 * Math.PI * 0.5 + 0.14;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, R * 1.06, ba1, ba1 + Math.PI * 0.34);
+                    ctx.stroke();
+                }
+                ctx.setLineDash([4, 7]);
+                ctx.lineWidth = 1.1;
+                ctx.strokeStyle = root.hexToRgba(c1, 0.45);
+                ctx.beginPath();
+                ctx.arc(0, 0, R * 1.11, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.setLineDash([]);
+                ctx.restore();
+
+                // RING 2 (CCW): 72 Precision Outer Vernier Caliper Degree Ticks
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.rotate(-t * 0.38 * sp);
+                for (var tk = 0; tk < 72; tk++) {
+                    var ta = (tk / 72.0) * Math.PI * 2;
+                    var major = (tk % 6 === 0);
+                    var rIn = R * (major ? 0.93 : 0.96);
+                    var rOut = R * 1.01;
+                    ctx.strokeStyle = major ? c2 : root.hexToRgba(c1, 0.65);
+                    ctx.lineWidth = major ? 2.0 : 1.0;
+                    ctx.beginPath();
+                    ctx.moveTo(Math.cos(ta) * rIn, Math.sin(ta) * rIn);
+                    ctx.lineTo(Math.cos(ta) * rOut, Math.sin(ta) * rOut);
+                    ctx.stroke();
+                }
+                ctx.restore();
+
+                // RING 3 (CW): Signature Heavy Split Energy Ring + Twin Luminous Glow Arcs
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.rotate(t * 0.46 * sp);
+                ctx.strokeStyle = root.hexToRgba(c1, 0.22);
+                ctx.lineWidth = 10.0;
+                ctx.beginPath();
+                ctx.arc(0, 0, R * 0.88, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.strokeStyle = ringGrad;
+                ctx.lineWidth = 4.2;
+                ctx.beginPath();
+                ctx.arc(0, 0, R * 0.88, 0.12, Math.PI - 0.12);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.arc(0, 0, R * 0.88, Math.PI + 0.12, Math.PI * 2 - 0.12);
+                ctx.stroke();
+                ctx.restore();
+
+                // RING 4 (CCW): 24 Segmented Circular Gauge Meter Blocks (Pulsing Live Telemetry Pattern!)
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.rotate(-t * 0.62 * sp);
+                var segCount = 24;
+                var segSpan = (Math.PI * 2) / segCount;
+                for (var sg = 0; sg < segCount; sg++) {
+                    var a0 = sg * segSpan + 0.04;
+                    var a1 = (sg + 1) * segSpan - 0.04;
+                    var pulseV = 0.4 + 0.6 * Math.abs(Math.sin(t * 1.8 + sg * 0.45));
+                    ctx.strokeStyle = root.hexToRgba(sg % 2 === 0 ? c1 : c2, 0.25 + pulseV * 0.68);
+                    ctx.lineWidth = 5.5;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, R * 0.79, a0, a1);
+                    ctx.stroke();
+                }
+                ctx.restore();
+
+                // RING 5 (CW): Circular Precision Live Seconds & Telemetry Gauge Track
+                ctx.save();
+                ctx.translate(cx, cy);
+                var nowD = new Date();
+                var secFrac = (nowD.getSeconds() + nowD.getMilliseconds() / 1000.0) / 60.0;
+                ctx.strokeStyle = root.hexToRgba(c1, 0.22);
+                ctx.lineWidth = 2.6;
+                ctx.beginPath();
+                ctx.arc(0, 0, R * 0.71, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.strokeStyle = c2;
+                ctx.lineWidth = 3.2;
+                ctx.beginPath();
+                ctx.arc(0, 0, R * 0.71, -Math.PI * 0.5, -Math.PI * 0.5 + secFrac * Math.PI * 2);
+                ctx.stroke();
+                // Glowing tip bead on Seconds Gauge
+                var tipA = -Math.PI * 0.5 + secFrac * Math.PI * 2;
+                ctx.fillStyle = "#ffffff";
+                ctx.beginPath();
+                ctx.arc(Math.cos(tipA) * R * 0.71, Math.sin(tipA) * R * 0.71, 3.6, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+
+                // RING 6 (CCW Fast): 120 Ultra-Fine Watchmaker Gauge Micro-Ticks
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.rotate(-t * 0.85 * sp);
+                for (var mt = 0; mt < 120; mt++) {
+                    var ma = (mt / 120.0) * Math.PI * 2;
+                    var isM = (mt % 10 === 0);
+                    ctx.strokeStyle = root.hexToRgba(isM ? c2 : c1, isM ? 0.85 : 0.34);
+                    ctx.lineWidth = isM ? 1.6 : 0.8;
+                    ctx.beginPath();
+                    ctx.moveTo(Math.cos(ma) * R * (isM ? 0.61 : 0.635), Math.sin(ma) * R * (isM ? 0.61 : 0.635));
+                    ctx.lineTo(Math.cos(ma) * R * 0.67, Math.sin(ma) * R * 0.67);
+                    ctx.stroke();
+                }
+                ctx.restore();
+
+                // RING 7 (CW): Geometric HUD Chevron & Bead Pattern Ring
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.rotate(t * 0.54 * sp);
+                ctx.strokeStyle = ringGrad;
+                ctx.lineWidth = 2.0;
+                for (var chv = 0; chv < 6; chv++) {
+                    var ca0 = chv * (Math.PI / 3) + 0.1;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, R * 0.55, ca0, ca0 + 0.58);
+                    ctx.stroke();
+                    ctx.fillStyle = chv % 2 === 0 ? c1 : c2;
+                    ctx.beginPath();
+                    ctx.arc(Math.cos(ca0 - 0.06) * R * 0.55, Math.sin(ca0 - 0.06) * R * 0.55, 2.5, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.restore();
+
+                // RING 8 (CCW) + INNER CORE RETICLE (CW): Framing Center Core
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.rotate(-t * 0.42 * sp);
+                ctx.strokeStyle = root.hexToRgba(c1, 0.72);
+                ctx.lineWidth = 1.6;
+                ctx.setLineDash([12, 8, 3, 8]);
+                ctx.beginPath();
+                ctx.arc(0, 0, R * 0.47, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.setLineDash([]);
+                // Dual-opposed faint optical scanner glints
+                ctx.fillStyle = root.hexToRgba(c2, 0.08);
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.arc(0, 0, R * 0.87, 0, 0.34);
+                ctx.closePath();
+                ctx.fill();
+                ctx.fillStyle = root.hexToRgba(c1, 0.08);
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.arc(0, 0, R * 0.87, Math.PI, Math.PI + 0.34);
+                ctx.closePath();
+                ctx.fill();
+                ctx.restore();
+            } else if (sc === "matrix-rain") {
                 ctx.font = "bold 13px monospace";
                 var chars = "0123456789ABCDEF◈◎⬡";
                 for (var i = 0; i < root.drops.length; i++) {

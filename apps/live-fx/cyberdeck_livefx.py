@@ -49,6 +49,7 @@ THEME_STATE_PATH = Path.home() / ".config" / "cyberdeck-theme.conf"
 WP_PLUGIN_ID = "org.futuristicsoftwares.cyberdeck.livewallpaper"
 
 SCENES = [
+    ("gauge-rotator",   "00 Signature Counter-Rotating Gauge Ring (Default)"),
     ("orbital-earth",   "01 Orbital 3D Earth & Dual HUD Radar"),
     ("matrix-rain",     "02 Vertical Cyber Matrix Rain (White Hat)"),
     ("neon-horizon",    "03 Synthwave 3D Neon Horizon Grid"),
@@ -69,9 +70,9 @@ MATRIX_WORDS = [
 ]
 
 DEFAULT_CFG = {
-    "scene": "orbital-earth",
-    "screensaver_scene": "orbital-earth",
-    "auto_cycle": True,
+    "scene": "gauge-rotator",
+    "screensaver_scene": "gauge-rotator",
+    "auto_cycle": False,
     "speed": 1.0,
     "idle_minutes": 5,
     "sync_theme": True,
@@ -243,7 +244,7 @@ def run_qt_app(mode: str) -> int:
             super().__init__()
             self.cfg = cfg
             self.is_screensaver = is_screensaver
-            self.scene = cfg.get("screensaver_scene" if is_screensaver else "scene", "orbital-earth")
+            self.scene = cfg.get("screensaver_scene" if is_screensaver else "scene", "gauge-rotator")
             self.c1 = QColor(cfg.get("primary", "#38ecff"))
             self.c2 = QColor(cfg.get("secondary", "#6aff9c"))
             self.bg = QColor(cfg.get("bg", "#020712"))
@@ -346,7 +347,145 @@ def run_qt_app(mode: str) -> int:
             sc = self.scene
             t = self.t
 
-            if sc == "matrix-rain":
+            if sc == "gauge-rotator":
+                # SIGNATURE CYBERDECKOS COUNTER-ROTATING CIRCULAR GAUGE RING (10 Concentric Opposing Rings + Live Gauges!)
+                R = min(w, h) * 0.35
+                # Fine cosmic dust stars matching signature sleep screen
+                for gsi, gst in enumerate(self.stars):
+                    gsx = (gst[0] * 0.5 + 0.5) * w
+                    gsy = (gst[1] * 0.5 + 0.5) * h
+                    tw = int(50 + 65 * abs(math.sin(t * 1.3 + gsi)))
+                    col = c1 if gsi % 2 == 0 else c2
+                    p.fillRect(int(gsx), int(gsy), 2, 2, QColor(col.red(), col.green(), col.blue(), tw))
+
+                # Dual-tone Cyan-Left -> Emerald-Right Signature Halo Gradient
+                ring_grad = QLinearGradient(cx - R * 1.15, cy, cx + R * 1.15, cy)
+                ring_grad.setColorAt(0.0, c1)
+                ring_grad.setColorAt(0.5, QColor((c1.red() + c2.red()) // 2, (c1.green() + c2.green()) // 2, (c1.blue() + c2.blue()) // 2))
+                ring_grad.setColorAt(1.0, c2)
+
+                halo = QRadialGradient(cx, cy, R * 1.24)
+                halo.setColorAt(0.0, QColor(0, 0, 0, 0))
+                halo.setColorAt(0.56, QColor(c1.red(), c1.green(), c1.blue(), 46))
+                halo.setColorAt(0.75, QColor(c2.red(), c2.green(), c2.blue(), 34))
+                halo.setColorAt(1.0, QColor(0, 0, 0, 0))
+                p.setBrush(halo)
+                p.setPen(Qt.PenStyle.NoPen)
+                p.drawEllipse(QPointF(cx, cy), R * 1.24, R * 1.24)
+
+                # Fixed N/S/E/W Cardinal Gauge Needles
+                p.setBrush(Qt.BrushStyle.NoBrush)
+                p.setPen(QPen(ring_grad, 1.8))
+                for ca in (0, 90, 180, 270):
+                    rad = math.radians(ca)
+                    p.drawLine(
+                        QPointF(cx + math.cos(rad) * R * 1.01, cy + math.sin(rad) * R * 1.01),
+                        QPointF(cx + math.cos(rad) * R * 1.16, cy + math.sin(rad) * R * 1.16),
+                    )
+
+                # RING 1 (CW Slow): Outer Double-Bevel Segmented Brackets + Dashed Halo
+                p.save()
+                p.translate(cx, cy)
+                p.rotate(math.degrees(t * 0.22))
+                p.setPen(QPen(ring_grad, 2.2))
+                for b1 in range(4):
+                    p.drawArc(QRectF(-R * 1.06, -R * 1.06, R * 2.12, R * 2.12), (b1 * 90 + 10) * 16, 66 * 16)
+                dash_pen = QPen(QColor(c1.red(), c1.green(), c1.blue(), 115), 1.1, Qt.PenStyle.DashLine)
+                p.setPen(dash_pen)
+                p.drawEllipse(QPointF(0, 0), R * 1.11, R * 1.11)
+                p.restore()
+
+                # RING 2 (CCW Medium): 72 Precision Outer Vernier Caliper Degree Ticks
+                p.save()
+                p.translate(cx, cy)
+                p.rotate(math.degrees(-t * 0.38))
+                for tk in range(72):
+                    ta = math.radians(tk * 5.0)
+                    major = (tk % 6 == 0)
+                    r_in = R * (0.925 if major else 0.96)
+                    r_out = R * 1.01
+                    p.setPen(QPen(c2 if major else QColor(c1.red(), c1.green(), c1.blue(), 170), 2.1 if major else 1.0))
+                    p.drawLine(QPointF(math.cos(ta) * r_in, math.sin(ta) * r_in), QPointF(math.cos(ta) * r_out, math.sin(ta) * r_out))
+                p.restore()
+
+                # RING 3 (CW): Signature Heavy Glowing Split Energy Ring
+                p.save()
+                p.translate(cx, cy)
+                p.rotate(math.degrees(t * 0.46))
+                p.setPen(QPen(QColor(c1.red(), c1.green(), c1.blue(), 52), 11.0))
+                p.drawEllipse(QPointF(0, 0), R * 0.88, R * 0.88)
+                p.setPen(QPen(ring_grad, 4.4, Qt.PenStyle.SolidLine, Qt.PenCapStyle.FlatCap))
+                p.drawArc(QRectF(-R * 0.88, -R * 0.88, R * 1.76, R * 1.76), 10 * 16, 160 * 16)
+                p.drawArc(QRectF(-R * 0.88, -R * 0.88, R * 1.76, R * 1.76), 190 * 16, 160 * 16)
+                p.restore()
+
+                # RING 4 (CCW): 24 Segmented Circular Gauge Meter Blocks (Pulsing Power/Telemetry Bars)
+                p.save()
+                p.translate(cx, cy)
+                p.rotate(math.degrees(-t * 0.62))
+                for sg in range(24):
+                    pv = 0.35 + 0.65 * abs(math.sin(t * 1.8 + sg * 0.45))
+                    col = c1 if sg % 2 == 0 else c2
+                    p.setPen(QPen(QColor(col.red(), col.green(), col.blue(), int(60 + pv * 180)), 5.8, Qt.PenStyle.SolidLine, Qt.PenCapStyle.FlatCap))
+                    p.drawArc(QRectF(-R * 0.79, -R * 0.79, R * 1.58, R * 1.58), int((sg * 15 + 2.5) * 16), int(10.0 * 16))
+                p.restore()
+
+                # RING 5 (LIVE CIRCULAR SECONDS + CPU/RAM TELEMETRY GAUGE TRACK)
+                now_d = datetime.now()
+                sec_frac = (now_d.second + now_d.microsecond / 1_000_000.0) / 60.0
+                p.setPen(QPen(QColor(c1.red(), c1.green(), c1.blue(), 62), 2.8))
+                p.drawEllipse(QPointF(cx, cy), R * 0.71, R * 0.71)
+                p.setPen(QPen(c2, 3.4, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+                p.drawArc(QRectF(cx - R * 0.71, cy - R * 0.71, R * 1.42, R * 1.42), 90 * 16, -int(sec_frac * 360 * 16))
+                tip_a = math.radians(sec_frac * 360.0 - 90.0)
+                p.setBrush(QColor("#ffffff"))
+                p.setPen(Qt.PenStyle.NoPen)
+                p.drawEllipse(QPointF(cx + math.cos(tip_a) * R * 0.71, cy + math.sin(tip_a) * R * 0.71), 4.0, 4.0)
+
+                # RING 6 (CCW Fast): 120 Ultra-Fine Watchmaker Micro-Ticks
+                p.save()
+                p.translate(cx, cy)
+                p.rotate(math.degrees(-t * 0.85))
+                for mt in range(120):
+                    ma = math.radians(mt * 3.0)
+                    is_m = (mt % 10 == 0)
+                    col = c2 if is_m else c1
+                    p.setPen(QPen(QColor(col.red(), col.green(), col.blue(), 220 if is_m else 90), 1.6 if is_m else 0.8))
+                    r_a = R * (0.605 if is_m else 0.635)
+                    r_b = R * 0.67
+                    p.drawLine(QPointF(math.cos(ma) * r_a, math.sin(ma) * r_a), QPointF(math.cos(ma) * r_b, math.sin(ma) * r_b))
+                p.restore()
+
+                # RING 7 (CW): Geometric HUD Arcs & Orbiting Node Beads
+                p.save()
+                p.translate(cx, cy)
+                p.rotate(math.degrees(t * 0.54))
+                p.setBrush(Qt.BrushStyle.NoBrush)
+                p.setPen(QPen(ring_grad, 2.2))
+                for chv in range(6):
+                    p.drawArc(QRectF(-R * 0.55, -R * 0.55, R * 1.10, R * 1.10), (chv * 60 + 8) * 16, 36 * 16)
+                    ba = math.radians(chv * 60 + 2)
+                    p.setBrush(c1 if chv % 2 == 0 else c2)
+                    p.setPen(Qt.PenStyle.NoPen)
+                    p.drawEllipse(QPointF(math.cos(ba) * R * 0.55, math.sin(ba) * R * 0.55), 3.0, 3.0)
+                    p.setBrush(Qt.BrushStyle.NoBrush)
+                    p.setPen(QPen(ring_grad, 2.2))
+                p.restore()
+
+                # RING 8 (CCW): Inner Dashed Core Reticle + Dual-Opposed Optical Scanner Glints
+                p.save()
+                p.translate(cx, cy)
+                p.rotate(math.degrees(-t * 0.42))
+                p.setPen(QPen(QColor(c1.red(), c1.green(), c1.blue(), 190), 1.8, Qt.PenStyle.DashDotLine))
+                p.drawEllipse(QPointF(0, 0), R * 0.47, R * 0.47)
+                p.setPen(Qt.PenStyle.NoPen)
+                p.setBrush(QColor(c2.red(), c2.green(), c2.blue(), 22))
+                p.drawPie(QRectF(-R * 0.87, -R * 0.87, R * 1.74, R * 1.74), 0, 22 * 16)
+                p.setBrush(QColor(c1.red(), c1.green(), c1.blue(), 22))
+                p.drawPie(QRectF(-R * 0.87, -R * 0.87, R * 1.74, R * 1.74), 180 * 16, 22 * 16)
+                p.restore()
+
+            elif sc == "matrix-rain":
                 p.setFont(QFont("JetBrains Mono", 11, QFont.Weight.Bold))
                 chars = "0123456789ABCDEF"
                 for idx, d in enumerate(self.drops):
@@ -633,8 +772,8 @@ def run_qt_app(mode: str) -> int:
             self.idle_box.setCurrentIndex(iidx)
             r1.addWidget(self.idle_box)
 
-            self.auto_chk = QCheckBox("Auto-Cycle All 9 Scenes")
-            self.auto_chk.setChecked(bool(self.cfg.get("auto_cycle", True)))
+            self.auto_chk = QCheckBox("Auto-Cycle All 10 Scenes")
+            self.auto_chk.setChecked(bool(self.cfg.get("auto_cycle", False)))
             self.auto_chk.stateChanged.connect(self._on_preview_change)
             r1.addWidget(self.auto_chk)
 
