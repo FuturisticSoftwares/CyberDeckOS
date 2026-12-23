@@ -376,7 +376,7 @@ def run_gui() -> int:
             self.b1.setObjectName("btnStart")
             self.b1.clicked.connect(lambda: self._run_args(["start"]))
 
-            self.b3 = QPushButton("[3] ROTATE CIRCUIT (NEW IP)")
+            self.b3 = QPushButton("[3] CHANGE IDENTITY (NEW IP)")
             self.b3.setObjectName("btnRotate")
             self.b3.clicked.connect(lambda: self._run_args(["changeid"]))
 

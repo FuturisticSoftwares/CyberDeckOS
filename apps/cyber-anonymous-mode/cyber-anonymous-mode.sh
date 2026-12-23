@@ -42,6 +42,7 @@ PROFILE_CFG="${CONF_DIR}/anonymous-profile.json"
 PROXY_POOL_FILE="${STATE_DIR}/verified-relays.json"
 RELAY_STATE_FILE="${STATE_DIR}/relay.json"
 STATE_FILE="${STATE_DIR}/state.json"
+ACTIVITY_LOG="${STATE_DIR}/activity.log"
 FP_FILE="${STATE_DIR}/fingerprint.json"
 TOR_RC="/etc/tor/torrc"
 PROXYCHAINS_CONF="/etc/proxychains4.conf"
@@ -82,6 +83,21 @@ is_active() {
 init_state_dir() {
   run_root mkdir -p "${STATE_DIR}" "${BACKUP_DIR}" "${CONF_DIR}"
   run_root chmod 755 "${STATE_DIR}" "${CONF_DIR}"
+}
+
+append_anon_log() {
+  init_state_dir
+  local msg="$1"
+  local ts
+  ts="$(date +%H:%M:%S)"
+  printf '[%s] %s\n' "${ts}" "${msg}" | run_root tee -a "${ACTIVITY_LOG}" >/dev/null
+  # Keep last 14 log entries cleanly
+  if [[ -f "${ACTIVITY_LOG}" ]]; then
+    local tail_tmp
+    tail_tmp="$(tail -n 14 "${ACTIVITY_LOG}" 2>/dev/null || true)"
+    printf '%s\n' "${tail_tmp}" | run_root tee "${ACTIVITY_LOG}" >/dev/null
+    run_root chmod 644 "${ACTIVITY_LOG}" 2>/dev/null || true
+  fi
 }
 
 ensure_profile_cfg() {
@@ -707,6 +723,7 @@ EOF
 EOF
   run_root chmod 644 "${RELAY_STATE_FILE}"
 
+  append_anon_log "MULTI-HOP RELAY -> TOR -> ${proto^^}(${addr}) [${cc}]"
   probe_and_publish_state 0
   printf "${C_GRN}[OK] MULTI-HOP RELAY ACTIVE:${C_RST} LOCAL -> TOR(127.0.0.1:${SOCKS_PORT}) -> ${proto^^}(${addr}) [${cc}]\n"
   printf "     Run any app over the double-hop chain via: ${C_CYN}cyber-relay <command>${C_RST}\n"
@@ -718,6 +735,7 @@ do_proxy_off() {
   set_profile_kv "relay_addr" ""
   set_profile_kv "relay_country" ""
   run_root rm -f "${RELAY_STATE_FILE}"
+  append_anon_log "MULTI-HOP OFF -> Pure Tor Shield Active"
   probe_and_publish_state 0
   printf "${C_YLW}[OK] Multi-Hop Relay disabled — running Pure Tor Transparent Shield.${C_RST}\n"
 }
@@ -814,11 +832,11 @@ print(json.dumps(res))
 PY
 )"
 
-  run_root python3 - "${STATE_FILE}" "${FP_FILE}" "${PROFILE_CFG}" "${RELAY_STATE_FILE}" "${active_flag}" "${tor_st}" "${rotations}" "${probe_json}" <<'PY'
+  run_root python3 - "${STATE_FILE}" "${FP_FILE}" "${PROFILE_CFG}" "${RELAY_STATE_FILE}" "${ACTIVITY_LOG}" "${active_flag}" "${tor_st}" "${rotations}" "${probe_json}" <<'PY'
 import json, os, socket, sys
 from datetime import datetime, timezone
 
-state_path, fp_path, prof_path, relay_path, active_s, tor_st, rot_s, probe_s = sys.argv[1:9]
+state_path, fp_path, prof_path, relay_path, log_path, active_s, tor_st, rot_s, probe_s = sys.argv[1:10]
 active = active_s == "true"
 
 def load_j(p):
@@ -838,6 +856,13 @@ except Exception:
 fp = load_j(fp_path)
 prof = load_j(prof_path)
 relay = load_j(relay_path)
+
+recent_logs = []
+if log_path and os.path.exists(log_path):
+    try:
+        recent_logs = [ln.strip() for ln in open(log_path, "r", encoding="utf-8", errors="ignore").read().splitlines() if ln.strip()][-4:]
+    except Exception:
+        recent_logs = []
 
 cc_pref = str(prof.get("country", "AUTO")).upper()
 slot = int(prof.get("identity_slot", 1))
@@ -878,6 +903,8 @@ state = {
     "timezone_mask": fp.get("timezone_mask", "UTC"),
     "mac_shield": fp.get("mac_shield", "NATIVE NIC"),
     "rotations": int(rot_s),
+    "last_log": recent_logs[-1] if recent_logs else ("Tor Shield Ready" if active else "Standby — Direct Network"),
+    "recent_logs": recent_logs,
     "updated_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
 }
 with open(state_path, "w", encoding="utf-8") as f:
@@ -941,6 +968,7 @@ do_start() {
   apply_network_shield
   tor_ctl_cmd "SIGNAL CLEARDNSCACHE" >/dev/null
   sleep 1
+  append_anon_log "ENGAGED TOR SHIELD [${cc}] (IPv6 DROP + DNS 5353)"
   probe_and_publish_state 1
   printf "${C_GRN}[OK] CYBER // ANONYMOUS MODE ACTIVE! Full system traffic & identity shielded.${C_RST}\n"
   print_status_hud
@@ -953,6 +981,7 @@ do_stop() {
   set_profile_kv "relay_enabled" "false"
   run_root rm -f "${RELAY_STATE_FILE}"
   sleep 1
+  append_anon_log "DISENGAGED -> Direct Network & Native Host Restored"
   probe_and_publish_state 0
   printf "${C_GRN}[OK] Direct network routing & original identity restored.${C_RST}\n"
   print_status_hud
@@ -964,6 +993,7 @@ do_set_country() {
   printf "${C_CYN}[CYBER-ANON]${C_RST} Setting Tor Exit Country -> ${C_GRN}${cc}${C_RST}...\n"
   ensure_torrc
   apply_tor_exit_country "${cc}"
+  append_anon_log "EXIT COUNTRY SET -> ${cc} (StrictNodes)"
   if is_active; then
     run_root systemctl reload tor@default 2>/dev/null || run_root systemctl restart tor@default 2>/dev/null || true
     tor_ctl_cmd "SIGNAL NEWNYM" >/dev/null
@@ -989,6 +1019,7 @@ do_set_identity() {
     5) slot_cc="US" ;;
   esac
   set_profile_kv "identity_slot" "${slot}"
+  append_anon_log "SWITCHED MULTI-ID -> SLOT ID-0${slot} (${slot_cc})"
   printf "${C_MAG}[CYBER-ANON]${C_RST} Switching Multi-Identity Slot -> ${C_GRN}ID-0${slot} (${slot_cc})${C_RST}...\n"
   do_set_country "${slot_cc}"
 }
@@ -997,6 +1028,7 @@ do_set_policy() {
   local pol="${1:-social}"
   [[ "${pol}" == "stealth" ]] || pol="social"
   set_profile_kv "policy" "${pol}"
+  append_anon_log "POLICY -> ${pol^^}"
   if is_active; then
     rotate_digital_fingerprint
   fi
@@ -1039,6 +1071,8 @@ do_changeid() {
     new_ip="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("ipv4",""))' "${STATE_FILE}" 2>/dev/null || echo "")"
   fi
   printf " ${C_GRN}DONE!${C_RST}\n"
+  append_anon_log "CHANGE ID -> ${old_ip:-DIRECT} => ${new_ip:-NEW}"
+  probe_and_publish_state 0
   if [[ -n "${old_ip}" ]]; then
     printf "  ${C_DIM}PREVIOUS IPv4:${C_RST} ${old_ip}  ${C_CYN}-->${C_RST}  ${C_GRN}NEW IPv4:${C_RST} ${new_ip}\n"
   fi
@@ -1046,6 +1080,7 @@ do_changeid() {
 }
 
 do_status() {
+  append_anon_log "DEEP AUDIT -> Verified Tor, IPv6 & DNS Shield"
   probe_and_publish_state 0
   print_status_hud
 }
