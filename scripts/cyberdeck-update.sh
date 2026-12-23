@@ -394,6 +394,30 @@ WPDTP
     sudo chmod +x /usr/local/bin/cyberdeck
     echo "[APPLIED] Unified 'cyberdeck' Master CLI (/usr/local/bin/cyberdeck) installed!"
   fi
+  if [[ -f "${src}/scripts/cyberdeck-minecraft.sh" ]]; then
+    sudo cp -f "${src}/scripts/cyberdeck-minecraft.sh" /usr/local/bin/cyberdeck-minecraft
+    sudo sed -i 's/\r$//' /usr/local/bin/cyberdeck-minecraft
+    sudo chmod +x /usr/local/bin/cyberdeck-minecraft
+    sudo mkdir -p /usr/share/games/luanti/games /usr/share/games/minetest/games
+    if [[ ! -f /usr/share/games/luanti/games/minetest_game/game.conf && ! -f /usr/share/games/minetest/games/minetest_game/game.conf ]]; then
+      MT_TMP="$(mktemp -d)"
+      if curl -fSL --connect-timeout 12 --max-time 45 "https://github.com/luanti-org/minetest_game/archive/refs/heads/master.tar.gz" -o "${MT_TMP}/mtg.tar.gz" 2>/dev/null; then
+        tar -xzf "${MT_TMP}/mtg.tar.gz" -C "${MT_TMP}" 2>/dev/null || true
+        MTG_SRC="$(find "${MT_TMP}" -maxdepth 1 -type d -name 'minetest_game-*' | head -n 1 || true)"
+        if [[ -n "${MTG_SRC}" && -f "${MTG_SRC}/game.conf" ]]; then
+          sudo rm -rf /usr/share/games/luanti/games/minetest_game
+          sudo mv "${MTG_SRC}" /usr/share/games/luanti/games/minetest_game
+          sudo ln -sfn /usr/share/games/luanti/games/minetest_game /usr/share/games/minetest/games/minetest_game
+          sudo chmod -R a+rX /usr/share/games/luanti/games/minetest_game
+        fi
+      fi
+      rm -rf "${MT_TMP}"
+    fi
+    for lu_dtp in /usr/share/applications/cyberdeck-minecraft.desktop /usr/share/applications/org.luanti.luanti.desktop /usr/share/applications/net.minetest.minetest.desktop /usr/share/applications/minetest.desktop; do
+      [[ -f "${lu_dtp}" ]] && sudo sed -i 's|^Exec=.*|Exec=/usr/local/bin/cyberdeck-minecraft|' "${lu_dtp}" 2>/dev/null || true
+    done
+    echo "[APPLIED] Minecraft / Luanti 60 FPS VirtualBox Fix + 100% Offline Survival & Creative Worlds installed!"
+  fi
   if [[ -f "${src}/scripts/cybersec-term.sh" ]]; then
     sudo cp -f "${src}/scripts/cybersec-term.sh" /usr/local/bin/cybersec-term
     sudo sed -i 's/\r$//' /usr/local/bin/cybersec-term

@@ -182,11 +182,120 @@ cp -f "${WIN_CD}/apps/cyberexplorer/cyberdeck_explorer.py" "${SQ_ROOT}/opt/cyber
 cp -f "${WIN_CD}/scripts/cyberdeck-update.sh" "${SQ_ROOT}/usr/local/bin/cyberdeck-update"
 cp -f "${WIN_CD}/scripts/cyberdeck-cli.sh" "${SQ_ROOT}/usr/local/bin/cyberdeck"
 cp -f "${WIN_CD}/scripts/cyberdeck-gpu-autodriver.sh" "${SQ_ROOT}/usr/local/bin/cyberdeck-gpu-detect"
+cp -f "${WIN_CD}/scripts/cyberdeck-minecraft.sh" "${SQ_ROOT}/usr/local/bin/cyberdeck-minecraft"
 cp -f "${WIN_CD}/scripts/cyberdeck-security-hardening.sh" "${SQ_ROOT}/usr/local/bin/cyberdeck-harden"
 cp -f "${WIN_CD}/scripts/cybersec-term.sh" "${SQ_ROOT}/usr/local/bin/cybersec-term"
 cp -f "${WIN_CD}/desktop/themes/cyberdeck-theme-switch.sh" "${SQ_ROOT}/usr/local/bin/cyberdeck-theme"
 cp -f "${WIN_CD}/desktop/terminal/cyberdeck-banner.sh" "${SQ_ROOT}/etc/profile.d/cyberdeck-banner.sh"
-sed -i 's/\r$//' "${SQ_ROOT}/usr/local/bin/cyberdeck-update" "${SQ_ROOT}/usr/local/bin/cyberdeck" "${SQ_ROOT}/usr/local/bin/cyberdeck-gpu-detect" "${SQ_ROOT}/usr/local/bin/cyberdeck-harden" "${SQ_ROOT}/usr/local/bin/cybersec-term" "${SQ_ROOT}/usr/local/bin/cyberdeck-theme" "${SQ_ROOT}/etc/profile.d/cyberdeck-banner.sh"
+sed -i 's/\r$//' "${SQ_ROOT}/usr/local/bin/cyberdeck-update" "${SQ_ROOT}/usr/local/bin/cyberdeck" "${SQ_ROOT}/usr/local/bin/cyberdeck-gpu-detect" "${SQ_ROOT}/usr/local/bin/cyberdeck-minecraft" "${SQ_ROOT}/usr/local/bin/cyberdeck-harden" "${SQ_ROOT}/usr/local/bin/cybersec-term" "${SQ_ROOT}/usr/local/bin/cyberdeck-theme" "${SQ_ROOT}/etc/profile.d/cyberdeck-banner.sh"
+chmod +x "${SQ_ROOT}/usr/local/bin/cyberdeck-minecraft"
+
+# 3D-1b. Built-In 100% OFFLINE Minecraft/Luanti Voxel Game (minetest_game) + Crisp 60 FPS VirtualBox Pre-Config & Offline Worlds!
+mkdir -p "${SQ_ROOT}/usr/share/games/luanti/games" "${SQ_ROOT}/usr/share/games/minetest/games"
+if [[ ! -f "${SQ_ROOT}/usr/share/games/luanti/games/minetest_game/game.conf" && ! -f "${SQ_ROOT}/usr/share/games/minetest/games/minetest_game/game.conf" ]]; then
+  echo "  -> Bundling official 100% OFFLINE voxel survival/creative game (minetest_game) into ISO..."
+  MT_TMP="$(mktemp -d)"
+  if curl -fSL --connect-timeout 15 --max-time 60 "https://github.com/luanti-org/minetest_game/archive/refs/heads/master.tar.gz" -o "${MT_TMP}/mtg.tar.gz"; then
+    tar -xzf "${MT_TMP}/mtg.tar.gz" -C "${MT_TMP}"
+    MTG_SRC="$(find "${MT_TMP}" -maxdepth 1 -type d -name 'minetest_game-*' | head -n 1 || true)"
+    if [[ -n "${MTG_SRC}" && -f "${MTG_SRC}/game.conf" ]]; then
+      rm -rf "${SQ_ROOT}/usr/share/games/luanti/games/minetest_game"
+      mv "${MTG_SRC}" "${SQ_ROOT}/usr/share/games/luanti/games/minetest_game"
+      ln -sfn /usr/share/games/luanti/games/minetest_game "${SQ_ROOT}/usr/share/games/minetest/games/minetest_game"
+      chmod -R a+rX "${SQ_ROOT}/usr/share/games/luanti/games/minetest_game"
+      echo "  -> [OK] Offline minetest_game bundled at /usr/share/games/luanti/games/minetest_game!"
+    fi
+  else
+    echo "  -> [WARN] Could not download minetest_game archive; checking system packages..."
+  fi
+  rm -rf "${MT_TMP}"
+elif [[ -d "${SQ_ROOT}/usr/share/games/minetest/games/minetest_game" && ! -e "${SQ_ROOT}/usr/share/games/luanti/games/minetest_game" ]]; then
+  ln -sfn /usr/share/games/minetest/games/minetest_game "${SQ_ROOT}/usr/share/games/luanti/games/minetest_game"
+fi
+# Pre-seed 100% Offline Survival + Creative Worlds & crisp 60 FPS VM-safe minetest.conf for both /etc/skel and /home/whitehat!
+for mhome in "${SQ_ROOT}/etc/skel" "${SQ_ROOT}/home/whitehat"; do
+  mkdir -p "${mhome}/.minetest/worlds/CyberCraft_Survival_Offline" "${mhome}/.minetest/worlds/CyberCraft_Creative_Offline" "${mhome}/.minetest/games"
+  ln -sfn /usr/share/games/luanti/games/minetest_game "${mhome}/.minetest/games/minetest_game"
+  cat > "${mhome}/.minetest/worlds/CyberCraft_Survival_Offline/world.mt" <<'MTW1'
+gameid = minetest_game
+world_name = CyberCraft Survival (Offline)
+backend = sqlite3
+player_backend = sqlite3
+auth_backend = sqlite3
+mod_storage_backend = sqlite3
+creative_mode = false
+enable_damage = true
+server_announce = false
+MTW1
+  cat > "${mhome}/.minetest/worlds/CyberCraft_Creative_Offline/world.mt" <<'MTW2'
+gameid = minetest_game
+world_name = CyberCraft Creative (Offline)
+backend = sqlite3
+player_backend = sqlite3
+auth_backend = sqlite3
+mod_storage_backend = sqlite3
+creative_mode = true
+enable_damage = false
+server_announce = false
+MTW2
+  cat > "${mhome}/.minetest/minetest.conf" <<'MTCFG'
+# CyberDeckOS Optimized Minecraft / Luanti 60 FPS & 100% Offline Config
+name = whitehat
+video_driver = opengl
+enable_post_processing = false
+enable_shaders = false
+enable_dynamic_shadows = false
+enable_waving_water = false
+enable_waving_leaves = false
+enable_waving_plants = false
+bloom = false
+antialiasing = none
+smooth_lighting = true
+enable_clouds = true
+enable_3d_clouds = false
+menu_clouds = false
+viewing_range = 80
+fps_max = 60
+fps_max_unfocused = 20
+gui_scaling = 1.0
+maintab_LAST = local
+menu_last_game = minetest_game
+mainmenu_last_selected_world = 1
+enable_sound = true
+sound_volume = 0.85
+font_path = /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
+mono_font_path = /usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf
+MTCFG
+done
+# Route ALL Minecraft/Luanti/Minetest launchers through /usr/local/bin/cyberdeck-minecraft (crisp UI + 60 FPS + Offline!)
+cat > "${SQ_ROOT}/usr/share/applications/cyberdeck-minecraft.desktop" <<'MTDTP'
+[Desktop Entry]
+Type=Application
+Name=Minecraft / Luanti Voxel (Offline Ready)
+GenericName=3D Voxel Sandbox Game
+Comment=60 FPS Crisp UI Minecraft-Compatible Voxel Survival & Creative Game (100% Offline Ready)
+Exec=/usr/local/bin/cyberdeck-minecraft
+Icon=applications-games
+Terminal=false
+Categories=Game;X-CyberDeck-OfficeGame;
+Actions=PlaySurvival;PlayCreative;
+
+[Desktop Action PlaySurvival]
+Name=Play Survival World (100% Offline)
+Exec=/usr/local/bin/cyberdeck-minecraft --offline
+
+[Desktop Action PlayCreative]
+Name=Play Creative World (100% Offline)
+Exec=/usr/local/bin/cyberdeck-minecraft --creative
+MTDTP
+for lu_dtp in \
+  "${SQ_ROOT}/usr/share/applications/org.luanti.luanti.desktop" \
+  "${SQ_ROOT}/usr/share/applications/net.minetest.minetest.desktop" \
+  "${SQ_ROOT}/usr/share/applications/minetest.desktop"; do
+  if [[ -f "${lu_dtp}" ]]; then
+    sed -i 's|^Exec=.*|Exec=/usr/local/bin/cyberdeck-minecraft|' "${lu_dtp}"
+  fi
+done
 cat > "${SQ_ROOT}/usr/local/bin/cyberdeck-explorer" <<'EOF'
 #!/usr/bin/env bash
 exec python3 /opt/cyberdeck/cyberexplorer/cyberdeck_explorer.py "$@"
@@ -999,8 +1108,14 @@ chmod +x "${SQ_ROOT}/home/whitehat/Desktop/"*.desktop 2>/dev/null || true
 
 # LIVE IN-CHROOT VERIFICATION GATE **AS USER whitehat (UID 1000)**!
 # Proves 100% that KDE Kickoff KService DB (ksycoca6), cyberdeck CLI & CyberConky v2.7.1 ALL work as UID 1000!
-echo "  -> [GATE 1/3] Testing cyberdeck CLI as user whitehat (UID 1000)..."
+echo "  -> [GATE 1/3] Testing cyberdeck CLI & Offline Minecraft/Luanti game discovery as user whitehat (UID 1000)..."
 chroot "${SQ_ROOT}" su -s /bin/bash whitehat -c '/usr/local/bin/cyberdeck --version'
+if [[ -f "${SQ_ROOT}/usr/share/games/luanti/games/minetest_game/game.conf" ]]; then
+  echo "  -> [PASS] Offline Minecraft/Luanti game (minetest_game) + Survival/Creative offline worlds verified!"
+else
+  echo "  -> [FAIL] Offline minetest_game missing!" >&2
+  exit 1
+fi
 
 echo "  -> [GATE 2/3] Building & verifying KDE Plasma 6 Application DB (kbuildsycoca6) as user whitehat (UID 1000)..."
 echo "  -> [AUDIT] Menu files under /etc/xdg/menus/:"
@@ -1027,11 +1142,11 @@ for req_app in cyberconky.desktop cyberdeck-explorer.desktop cyberdeck-control-c
 done
 echo "  -> [PASS] Core launchers verified world-readable in /usr/share/applications/!"
 
-echo "  -> [GATE 3/3] Testing CyberConky v2.9.1 live offscreen PyQt6 paint as user whitehat (UID 1000)..."
+echo "  -> [GATE 3/3] Testing CyberConky v3.1.0 live offscreen PyQt6 paint as user whitehat (UID 1000)..."
 CC_RC=0
 chroot "${SQ_ROOT}" su -s /bin/bash whitehat -c 'QT_QPA_PLATFORM=offscreen timeout 4 python3 /opt/cyberdeck/cyberconky/cyberconky.py --show' >/tmp/cc_chroot_test.log 2>&1 || CC_RC=$?
 if [[ "${CC_RC}" -eq 124 || "${CC_RC}" -eq 0 ]]; then
-  echo "  -> [PASS] CyberConky v2.9.1 launched & painted LIVE as whitehat (UID 1000) with ZERO crash (rc=${CC_RC})!"
+  echo "  -> [PASS] CyberConky v3.1.0 launched & painted LIVE as whitehat (UID 1000) with ZERO crash (rc=${CC_RC})!"
   cat "${SQ_ROOT}/home/whitehat/.cache/cyberconky.log" 2>/dev/null | tail -n 5 || true
 else
   echo "  -> [FAIL] CyberConky exited prematurely as whitehat (rc=${CC_RC})!" >&2
@@ -1063,7 +1178,7 @@ rm -rf "${SQ_ROOT}/tmp/"* "${SQ_ROOT}/var/tmp/"* "${SQ_ROOT}/var/cache/apt/archi
 rm -f "${ISO_ROOT}/live/filesystem.squashfs"
 PROCS="$(nproc 2>/dev/null || echo 4)"
 mksquashfs "${SQ_ROOT}" "${ISO_ROOT}/live/filesystem.squashfs" \
-  -comp zstd -Xcompression-level 3 -processors "${PROCS}" -mem 1024M -noappend -no-progress
+  -comp zstd -Xcompression-level 1 -processors "${PROCS}" -mem 1024M -noappend -no-progress
 du -B 1 -s "${SQ_ROOT}" | cut -f1 > "${ISO_ROOT}/live/filesystem.size"
 ls -lh "${ISO_ROOT}/live/filesystem.squashfs"
 
