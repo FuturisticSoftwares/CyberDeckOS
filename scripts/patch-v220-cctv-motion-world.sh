@@ -20,7 +20,8 @@ set -euo pipefail
 
 WIN_ROOT="/mnt/c/Project-PinoyUnknown/FuturisticSoftwares.github.io"
 WIN_CD="${WIN_ROOT}/CyberDeckOS"
-SRC_ISO="${WIN_CD}/CyberDeckOS.iso"
+SRC_ISO="${WIN_CD}/CyberDeckOS.iso.new"
+[[ -f "${SRC_ISO}" ]] || SRC_ISO="${WIN_CD}/CyberDeckOS.iso"
 WORK="/tmp/cd-v220-livecam"
 ISO_ROOT="${WORK}/iso-root"
 SQ_ROOT="${WORK}/squash-root"
@@ -40,9 +41,9 @@ unsquashfs -f -d "${SQ_ROOT}" "${ISO_ROOT}/live/filesystem.squashfs" | tail -n 6
 echo "  -> [FORENSIC] Pre-patch /home/whitehat ownership check:"
 ls -ld "${SQ_ROOT}/home/whitehat" "${SQ_ROOT}/home/whitehat/.cache" "${SQ_ROOT}/home/whitehat/.config" 2>/dev/null || true
 
-echo "[2/6] Verifying GPU drivers, Tor GeoIP DB, yt-dlp, ffmpeg, Plymouth, Firejail, Thumbnailers & Ollama inside chroot..."
-if [[ -x "${SQ_ROOT}/usr/bin/plymouth" && -x "${SQ_ROOT}/usr/bin/firejail" && -x "${SQ_ROOT}/usr/bin/ffmpegthumbnailer" && -x "${SQ_ROOT}/usr/local/bin/yt-dlp" && -x "${SQ_ROOT}/usr/bin/earlyoom" && -s "${SQ_ROOT}/usr/share/tor/geoip" ]]; then
-  echo "  -> [FAST-REPACK] All GPU drivers, Tor GeoIP DB, Plymouth, Firejail, EarlyOOM, Thumbnailers & yt-dlp already baked in ISO — skipping slow apt step!"
+echo "[2/6] Verifying GPU drivers, Tor GeoIP DB, WireGuard, OpenVPN, CloudWARP (wgcf/warp-cli), cloudflared, yt-dlp, ffmpeg, Plymouth, Firejail, Thumbnailers & Ollama inside chroot..."
+if [[ -x "${SQ_ROOT}/usr/bin/plymouth" && -x "${SQ_ROOT}/usr/bin/firejail" && -x "${SQ_ROOT}/usr/bin/ffmpegthumbnailer" && -x "${SQ_ROOT}/usr/local/bin/yt-dlp" && -x "${SQ_ROOT}/usr/bin/earlyoom" && -s "${SQ_ROOT}/usr/share/tor/geoip" && ( -x "${SQ_ROOT}/usr/bin/wg" || -x "${SQ_ROOT}/usr/sbin/wg" ) && -x "${SQ_ROOT}/usr/sbin/openvpn" && -x "${SQ_ROOT}/usr/local/bin/cloudflared" && -x "${SQ_ROOT}/usr/local/bin/wgcf" && -x "${SQ_ROOT}/usr/bin/warp-cli" ]]; then
+  echo "  -> [FAST-REPACK] All GPU drivers, Tor GeoIP DB, WireGuard, OpenVPN, CloudWARP/cloudflared, Plymouth, Firejail & yt-dlp already baked in ISO — skipping slow apt step!"
 else
   mount --bind /dev "${SQ_ROOT}/dev"
   mount --bind /dev/pts "${SQ_ROOT}/dev/pts"
@@ -63,15 +64,42 @@ install_avail() {
   for p in "$@"; do apt-cache show "$p" >/dev/null 2>&1 && pkgs+=("$p"); done
   (( ${#pkgs[@]} > 0 )) && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${pkgs[@]}" || true
 }
-echo "  -> Installing Tor GeoIP DB (required for Country ExitNodes!) + GPU Firmware & Thumbnailers..."
+echo "  -> Installing Tor GeoIP DB + WireGuard + OpenVPN + Tunnel Tools + GPU Firmware & Thumbnailers..."
 install_avail \
-  tor-geoipdb \
+  tor-geoipdb wireguard-tools openvpn openresolv autossh stunnel4 gnupg \
   firmware-linux-free firmware-misc-nonfree firmware-amd-graphics firmware-intel-graphics firmware-nvidia-graphics \
   libgl1-mesa-dri mesa-vulkan-drivers mesa-va-drivers mesa-vdpau-drivers intel-media-va-driver \
   xserver-xorg-video-amdgpu xserver-xorg-video-ati xserver-xorg-video-intel xserver-xorg-video-nouveau xserver-xorg-video-vmware \
   mesa-utils vulkan-tools vainfo libgl1-mesa-dri:i386 mesa-vulkan-drivers:i386 \
   plymouth plymouth-themes firejail earlyoom preload conky-all \
   qt6-image-formats-plugins qt6-svg-plugins ffmpegthumbnailer ffmpegthumbs kdegraphics-thumbnailers
+
+# Install official Cloudflare Tunnel (cloudflared) static amd64 binary
+if [[ ! -x /usr/local/bin/cloudflared ]]; then
+  echo "  -> Bundling official Cloudflare Tunnel (cloudflared)..."
+  curl -fSL --connect-timeout 15 --max-time 60 "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64" -o /usr/local/bin/cloudflared || true
+  [[ -s /usr/local/bin/cloudflared ]] && chmod 0755 /usr/local/bin/cloudflared
+fi
+
+# Install wgcf (Native Kernel WireGuard Cloudflare WARP Engine)
+if [[ ! -x /usr/local/bin/wgcf ]]; then
+  echo "  -> Bundling wgcf (Native Kernel WireGuard CloudWARP Engine)..."
+  WGCF_URL="$(curl -fsSL --max-time 15 https://api.github.com/repos/ViRb3/wgcf/releases/latest 2>/dev/null | grep -oE "https://[^\"]+linux_amd64" | head -n 1 || true)"
+  [[ -z "${WGCF_URL}" ]] && WGCF_URL="https://github.com/ViRb3/wgcf/releases/download/v2.2.22/wgcf_2.2.22_linux_amd64"
+  curl -fSL --connect-timeout 15 --max-time 60 "${WGCF_URL}" -o /usr/local/bin/wgcf || true
+  [[ -s /usr/local/bin/wgcf ]] && chmod 0755 /usr/local/bin/wgcf
+fi
+
+# Attempt official Cloudflare WARP Client (warp-cli) from Cloudflare APT repo (falls back seamlessly to wgcf if repo unavailable)
+if ! command -v warp-cli >/dev/null 2>&1; then
+  echo "  -> Attempting official Cloudflare WARP client (warp-cli)..."
+  if curl -fsSL --connect-timeout 10 --max-time 25 https://pkg.cloudflareclient.com/pubkey.gpg | gpg --yes --dearmor --output /usr/share/keyrings/cloudflare-warp-archive-keyring.gpg 2>/dev/null; then
+    echo "deb [signed-by=/usr/share/keyrings/cloudflare-warp-archive-keyring.gpg] https://pkg.cloudflareclient.com/ bookworm main" > /etc/apt/sources.list.d/cloudflare-client.list
+    apt-get update -qq 2>/dev/null || true
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends cloudflare-warp 2>/dev/null || rm -f /etc/apt/sources.list.d/cloudflare-client.list
+  fi
+fi
+
 apt-get clean
 rm -rf /var/lib/apt/lists/*
 
@@ -90,7 +118,7 @@ if [[ ! -s /usr/local/bin/yt-dlp ]]; then
   curl -fSL --connect-timeout 15 --max-time 60 https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o /usr/local/bin/yt-dlp || true
   [[ -s /usr/local/bin/yt-dlp ]] && chmod 0755 /usr/local/bin/yt-dlp
 fi
-which ffmpeg yt-dlp ollama || true
+which wg openvpn cloudflared wgcf warp-cli ffmpeg yt-dlp ollama || true
 '
 
   umount -lf "${SQ_ROOT}/sys" "${SQ_ROOT}/proc" "${SQ_ROOT}/dev/pts" "${SQ_ROOT}/dev" 2>/dev/null || true
@@ -177,8 +205,8 @@ if [[ -f "${WIN_CD}/desktop/terminal/CyberDeckOS.colorscheme" ]]; then
   cp -f "${WIN_CD}/desktop/terminal/CyberDeckOS.colorscheme" "${WIN_CD}/desktop/terminal/CyberDeckOS.profile" "${SQ_ROOT}/home/whitehat/.local/share/konsole/"
 fi
 
-# 3D. Standalone Intl WebRadio v2.4.0, Ollama Local AI Deck v1.1.0, LiveFX Suite, CyberExplorer HUD, CyberAnonymous v3.0 & Universal Live Theme Lib
-mkdir -p "${SQ_ROOT}/opt/cyberdeck/lib" "${SQ_ROOT}/opt/cyberdeck/cyber-anonymous-mode" "${SQ_ROOT}/opt/cyberdeck/webradio-app" "${SQ_ROOT}/opt/cyberdeck/ollama-ai" "${SQ_ROOT}/opt/cyberdeck/live-fx" "${SQ_ROOT}/opt/cyberdeck/gpu-manager" "${SQ_ROOT}/opt/cyberdeck/cyberexplorer"
+# 3D. Standalone Intl WebRadio v2.4.0, Ollama Local AI Deck v1.1.0, LiveFX Suite, CyberExplorer HUD, CyberAnonymous v3.3, VPN/CloudWARP Hub & Universal Live Theme Lib
+mkdir -p "${SQ_ROOT}/opt/cyberdeck/lib" "${SQ_ROOT}/opt/cyberdeck/cyber-anonymous-mode" "${SQ_ROOT}/opt/cyberdeck/vpn-hub" "${SQ_ROOT}/opt/cyberdeck/webradio-app" "${SQ_ROOT}/opt/cyberdeck/ollama-ai" "${SQ_ROOT}/opt/cyberdeck/live-fx" "${SQ_ROOT}/opt/cyberdeck/gpu-manager" "${SQ_ROOT}/opt/cyberdeck/cyberexplorer"
 cp -f "${WIN_CD}/apps/lib/cyberdeck_theme_live.py" "${SQ_ROOT}/opt/cyberdeck/lib/cyberdeck_theme_live.py"
 cp -f "${WIN_CD}/apps/cyber-anonymous-mode/cyber-anonymous-mode.sh" "${SQ_ROOT}/opt/cyberdeck/cyber-anonymous-mode/cyber-anonymous-mode.sh"
 cp -f "${WIN_CD}/apps/cyber-anonymous-mode/cyber_anonymous_gui.py" "${SQ_ROOT}/opt/cyberdeck/cyber-anonymous-mode/cyber_anonymous_gui.py"
@@ -191,6 +219,35 @@ cat > "${SQ_ROOT}/usr/local/bin/cyber-anonymous-gui" <<'EOF'
 exec python3 /opt/cyberdeck/cyber-anonymous-mode/cyber_anonymous_gui.py "$@"
 EOF
 chmod +x "${SQ_ROOT}/usr/local/bin/cyber-anonymous-gui"
+
+# 3D-VPN: CyberDeck VPN, WireGuard, CloudWARP & Tunnel Hub v1.0
+cp -f "${WIN_CD}/apps/cyberdeck-vpn/cyberdeck-vpn.sh" "${SQ_ROOT}/opt/cyberdeck/vpn-hub/cyberdeck-vpn.sh"
+cp -f "${WIN_CD}/apps/cyberdeck-vpn/cyberdeck_vpn_gui.py" "${SQ_ROOT}/opt/cyberdeck/vpn-hub/cyberdeck_vpn_gui.py"
+sed -i 's/\r$//' "${SQ_ROOT}/opt/cyberdeck/vpn-hub/cyberdeck-vpn.sh"
+chmod +x "${SQ_ROOT}/opt/cyberdeck/vpn-hub/cyberdeck-vpn.sh" "${SQ_ROOT}/opt/cyberdeck/vpn-hub/cyberdeck_vpn_gui.py"
+ln -sf /opt/cyberdeck/vpn-hub/cyberdeck-vpn.sh "${SQ_ROOT}/usr/local/bin/cyberdeck-vpn"
+ln -sf /opt/cyberdeck/vpn-hub/cyberdeck-vpn.sh "${SQ_ROOT}/usr/local/bin/cloudwarp"
+cat > "${SQ_ROOT}/usr/local/bin/cyberdeck-vpn-gui" <<'EOF'
+#!/usr/bin/env bash
+exec python3 /opt/cyberdeck/vpn-hub/cyberdeck_vpn_gui.py "$@"
+EOF
+chmod +x "${SQ_ROOT}/usr/local/bin/cyberdeck-vpn-gui"
+cat > "${SQ_ROOT}/usr/share/applications/cyberdeck-vpn.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=23 VPN, WireGuard & CloudWARP
+GenericName=CyberDeck VPN & Tunnel Hub
+Comment=Run WireGuard VPN, Cloudflare WARP (1.1.1.1), Cloudflare Tunnel, OpenVPN & SSH/SOCKS5 Tunnels with live CyberConky telemetry
+Exec=/usr/local/bin/cyberdeck-vpn-gui
+Icon=network-vpn
+Terminal=false
+StartupWMClass=cyberdeck-vpn-hub
+Categories=Network;Security;System;X-CyberDeck-NetSec;X-CyberDeck-HUD;
+EOF
+mkdir -p "${SQ_ROOT}/etc/skel/Desktop" "${SQ_ROOT}/home/whitehat/Desktop"
+cp -f "${SQ_ROOT}/usr/share/applications/cyberdeck-vpn.desktop" "${SQ_ROOT}/etc/skel/Desktop/23-cyberdeck-vpn.desktop"
+cp -f "${SQ_ROOT}/usr/share/applications/cyberdeck-vpn.desktop" "${SQ_ROOT}/home/whitehat/Desktop/23-cyberdeck-vpn.desktop"
+chmod +x "${SQ_ROOT}/etc/skel/Desktop/23-cyberdeck-vpn.desktop" "${SQ_ROOT}/home/whitehat/Desktop/23-cyberdeck-vpn.desktop"
 cp -f "${WIN_CD}/apps/webradio-app/cyberdeck_webradio.py" "${SQ_ROOT}/opt/cyberdeck/webradio-app/cyberdeck_webradio.py"
 cp -f "${WIN_CD}/apps/ollama-ai/cyberdeck_ollama_ai.py" "${SQ_ROOT}/opt/cyberdeck/ollama-ai/cyberdeck_ollama_ai.py"
 cp -f "${WIN_CD}/apps/live-fx/cyberdeck_livefx.py" "${SQ_ROOT}/opt/cyberdeck/live-fx/cyberdeck_livefx.py"
@@ -1098,6 +1155,7 @@ chroot "${SQ_ROOT}" /usr/local/bin/cyberdeck-harden --apply || true
 chroot "${SQ_ROOT}" python3 -m py_compile \
   /opt/cyberdeck/lib/cyberdeck_theme_live.py \
   /opt/cyberdeck/cyber-anonymous-mode/cyber_anonymous_gui.py \
+  /opt/cyberdeck/vpn-hub/cyberdeck_vpn_gui.py \
   /opt/cyberdeck/public-cctv/cyberdeck_cctv.py \
   /opt/cyberdeck/cyberbrowser/cyberbrowser.py \
   /opt/cyberdeck/webradio-app/cyberdeck_webradio.py \
@@ -1139,6 +1197,14 @@ else
   echo "  -> [FAIL] /usr/share/tor/geoip missing — Country ExitNodes would stall Tor!" >&2
   exit 1
 fi
+if chroot "${SQ_ROOT}" bash -c 'command -v wg >/dev/null && command -v openvpn >/dev/null && command -v cloudflared >/dev/null && command -v wgcf >/dev/null && command -v cyberdeck-vpn >/dev/null'; then
+  WARP_TAG="$(chroot "${SQ_ROOT}" bash -c 'command -v warp-cli >/dev/null && echo "warp-cli + wgcf" || echo "wgcf native"')"
+  echo "  -> [PASS] VPN & Tunnel Stack verified inside chroot: WireGuard (wg) + OpenVPN + Cloudflare Tunnel (cloudflared) + CloudWARP (${WARP_TAG}) + CyberDeck VPN Hub!"
+else
+  echo "  -> [FAIL] Missing VPN/Tunnel binary inside chroot:" >&2
+  chroot "${SQ_ROOT}" bash -c 'for b in wg openvpn cloudflared wgcf warp-cli cyberdeck-vpn; do echo "    $b -> $(command -v $b || echo MISSING)"; done' >&2
+  exit 1
+fi
 
 echo "  -> [GATE 2/3] Building & verifying KDE Plasma 6 Application DB (kbuildsycoca6) as user whitehat (UID 1000)..."
 echo "  -> [AUDIT] Menu files under /etc/xdg/menus/:"
@@ -1157,7 +1223,7 @@ if [[ "${KSY_SIZE}" -lt 50000 || "${KSY_UID}" -ne 1000 ]]; then
   exit 1
 fi
 # Verify key apps exist in /usr/share/applications/ and are world-readable
-for req_app in cyberconky.desktop cyberdeck-explorer.desktop cyberdeck-control-center.desktop 11-update-cyberdeck.desktop org.kde.konsole.desktop; do
+for req_app in cyberconky.desktop cyberdeck-vpn.desktop cyberdeck-explorer.desktop cyberdeck-control-center.desktop 11-update-cyberdeck.desktop org.kde.konsole.desktop; do
   if [[ ! -r "${SQ_ROOT}/usr/share/applications/${req_app}" ]]; then
     echo "  -> [FAIL] Required launcher missing or unreadable: /usr/share/applications/${req_app}" >&2
     exit 1
@@ -1165,11 +1231,11 @@ for req_app in cyberconky.desktop cyberdeck-explorer.desktop cyberdeck-control-c
 done
 echo "  -> [PASS] Core launchers verified world-readable in /usr/share/applications/!"
 
-echo "  -> [GATE 3/3] Testing CyberConky v3.1.0 live offscreen PyQt6 paint as user whitehat (UID 1000)..."
+echo "  -> [GATE 3/3] Testing CyberConky v3.3.0 & CyberDeck VPN Hub live offscreen PyQt6 paint as user whitehat (UID 1000)..."
 CC_RC=0
 chroot "${SQ_ROOT}" su -s /bin/bash whitehat -c 'QT_QPA_PLATFORM=offscreen timeout 4 python3 /opt/cyberdeck/cyberconky/cyberconky.py --show' >/tmp/cc_chroot_test.log 2>&1 || CC_RC=$?
 if [[ "${CC_RC}" -eq 124 || "${CC_RC}" -eq 0 ]]; then
-  echo "  -> [PASS] CyberConky v3.1.0 launched & painted LIVE as whitehat (UID 1000) with ZERO crash (rc=${CC_RC})!"
+  echo "  -> [PASS] CyberConky v3.3.0 launched & painted LIVE as whitehat (UID 1000) with ZERO crash (rc=${CC_RC})!"
   cat "${SQ_ROOT}/home/whitehat/.cache/cyberconky.log" 2>/dev/null | tail -n 5 || true
 else
   echo "  -> [FAIL] CyberConky exited prematurely as whitehat (rc=${CC_RC})!" >&2
@@ -1177,6 +1243,16 @@ else
   cat "${SQ_ROOT}/home/whitehat/.cache/cyberconky.log" >&2 || true
   exit 1
 fi
+VPN_RC=0
+chroot "${SQ_ROOT}" su -s /bin/bash whitehat -c 'QT_QPA_PLATFORM=offscreen timeout 3 python3 /opt/cyberdeck/vpn-hub/cyberdeck_vpn_gui.py' >/tmp/vpn_chroot_test.log 2>&1 || VPN_RC=$?
+if [[ "${VPN_RC}" -eq 124 || "${VPN_RC}" -eq 0 ]]; then
+  echo "  -> [PASS] CyberDeck VPN & CloudWARP Hub GUI painted LIVE as whitehat (UID 1000) with ZERO crash (rc=${VPN_RC})!"
+else
+  echo "  -> [FAIL] CyberDeck VPN Hub GUI exited prematurely (rc=${VPN_RC})!" >&2
+  cat /tmp/vpn_chroot_test.log >&2 || true
+  exit 1
+fi
+rm -f /tmp/vpn_chroot_test.log
 rm -f /tmp/cc_chroot_test.log "${SQ_ROOT}/home/whitehat/.cache/cyberconky.log" "${SQ_ROOT}/home/whitehat/.cache/cyberconky.pid" "${SQ_ROOT}/home/whitehat/.config/cyberconky/config.json"
 
 # HARD SECURITY & OWNERSHIP ASSERTION: ZERO root-owned files allowed under /home/whitehat!

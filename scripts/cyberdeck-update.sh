@@ -232,7 +232,46 @@ CAGUIBIN
         sudo chmod 0644 /usr/share/tor/geoip /usr/share/tor/geoip6 2>/dev/null || true
       fi
     fi
-    echo "[APPLIED] CYBER // ANONYMOUS MODE v3.2 (Fail-Closed Zero-Real-ISP + Tor GeoIP DB + Auto-Recovery Watchdog)!"
+    echo "[APPLIED] CYBER // ANONYMOUS MODE v3.3 (Fail-Closed Zero-Real-ISP + YOUR IP Log Mask + Full ID-Switch Logs)!"
+  fi
+  if [[ -d "${src}/apps/cyberdeck-vpn" ]]; then
+    sudo mkdir -p /opt/cyberdeck/vpn-hub
+    sudo cp -rf "${src}/apps/cyberdeck-vpn/." /opt/cyberdeck/vpn-hub/
+    sudo sed -i 's/\r$//' /opt/cyberdeck/vpn-hub/cyberdeck-vpn.sh
+    sudo chmod +x /opt/cyberdeck/vpn-hub/cyberdeck-vpn.sh /opt/cyberdeck/vpn-hub/cyberdeck_vpn_gui.py
+    sudo ln -sf /opt/cyberdeck/vpn-hub/cyberdeck-vpn.sh /usr/local/bin/cyberdeck-vpn
+    sudo ln -sf /opt/cyberdeck/vpn-hub/cyberdeck-vpn.sh /usr/local/bin/cloudwarp
+    sudo tee /usr/local/bin/cyberdeck-vpn-gui >/dev/null <<'VPNGUIBIN'
+#!/usr/bin/env bash
+exec python3 /opt/cyberdeck/vpn-hub/cyberdeck_vpn_gui.py "$@"
+VPNGUIBIN
+    sudo chmod +x /usr/local/bin/cyberdeck-vpn-gui
+    sudo tee /usr/share/applications/cyberdeck-vpn.desktop >/dev/null <<'VPNDTP'
+[Desktop Entry]
+Type=Application
+Name=23 VPN, WireGuard & CloudWARP
+GenericName=CyberDeck VPN & Tunnel Hub
+Comment=Run WireGuard VPN, Cloudflare WARP (1.1.1.1), Cloudflare Tunnel, OpenVPN & SSH/SOCKS5 Tunnels with live CyberConky telemetry
+Exec=/usr/local/bin/cyberdeck-vpn-gui
+Icon=network-vpn
+Terminal=false
+StartupWMClass=cyberdeck-vpn-hub
+Categories=Network;Security;System;X-CyberDeck-NetSec;X-CyberDeck-HUD;
+VPNDTP
+    mkdir -p "${HOME}/Desktop"
+    cp -f /usr/share/applications/cyberdeck-vpn.desktop "${HOME}/Desktop/23-cyberdeck-vpn.desktop"
+    chmod +x "${HOME}/Desktop/23-cyberdeck-vpn.desktop"
+    # Guarantee WireGuard, OpenVPN, cloudflared & wgcf binaries exist on live VM updates!
+    if ! command -v wg >/dev/null 2>&1 || ! command -v openvpn >/dev/null 2>&1; then
+      sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends wireguard-tools openvpn openresolv >/dev/null 2>&1 || true
+    fi
+    if ! command -v cloudflared >/dev/null 2>&1; then
+      sudo curl -fSL --connect-timeout 10 --max-time 40 "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64" -o /usr/local/bin/cloudflared 2>/dev/null && sudo chmod 0755 /usr/local/bin/cloudflared || true
+    fi
+    if ! command -v wgcf >/dev/null 2>&1; then
+      sudo curl -fSL --connect-timeout 10 --max-time 40 "https://github.com/ViRb3/wgcf/releases/download/v2.2.22/wgcf_2.2.22_linux_amd64" -o /usr/local/bin/wgcf 2>/dev/null && sudo chmod 0755 /usr/local/bin/wgcf || true
+    fi
+    echo "[APPLIED] 23 CyberDeck VPN, WireGuard, CloudWARP & Tunnel Hub v1.0 installed!"
   fi
   if [[ -d "${src}/apps/webradio-app" ]]; then
     sudo mkdir -p /opt/cyberdeck/webradio-app

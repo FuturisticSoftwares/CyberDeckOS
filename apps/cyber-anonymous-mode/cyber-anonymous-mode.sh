@@ -40,7 +40,7 @@
 set -euo pipefail
 
 APP_TITLE="CYBER // ANONYMOUS MODE"
-APP_VERSION="3.2.0"
+APP_VERSION="3.3.0"
 STATE_DIR="/run/cyber-anonymous"
 BACKUP_DIR="${STATE_DIR}/backup"
 CONF_DIR="/etc/cyberdeck"
@@ -93,14 +93,43 @@ init_state_dir() {
 
 append_anon_log() {
   init_state_dir
-  local msg="$1"
-  local ts
+  local raw_msg="$1"
+  local ts safe_msg
   ts="$(date +%H:%M:%S)"
-  printf '[%s] %s\n' "${ts}" "${msg}" | run_root tee -a "${ACTIVITY_LOG}" >/dev/null
-  # Keep last 14 log entries cleanly
+  # STRICT PRIVACY MASK: Never expose any public/real IPv4 or IPv6 in TERMINAL LOGS (LIVE) — ALWAYS replace with "YOUR IP"!
+  safe_msg="$(python3 - "${raw_msg}" <<'PY' 2>/dev/null || printf '%s' "${raw_msg}"
+import ipaddress, re, sys
+msg = sys.argv[1]
+def _mask_v4(m):
+    s = m.group(0)
+    try:
+        ip = ipaddress.ip_address(s)
+        if ip.is_loopback or ip.is_private or ip.is_link_local or ip.is_unspecified:
+            return s
+        return "YOUR IP"
+    except Exception:
+        return s
+def _mask_v6(m):
+    s = m.group(0)
+    if s.count(":") < 2:
+        return s
+    try:
+        ip = ipaddress.ip_address(s)
+        if ip.is_loopback or ip.is_private or ip.is_link_local or ip.is_unspecified:
+            return s
+        return "YOUR IP"
+    except Exception:
+        return s
+msg = re.sub(r"\b(?:\d{1,3}\.){3}\d{1,3}\b", _mask_v4, msg)
+msg = re.sub(r"\b[0-9a-fA-F:]{6,39}\b", _mask_v6, msg)
+print(msg)
+PY
+)"
+  printf '[%s] %s\n' "${ts}" "${safe_msg}" | run_root tee -a "${ACTIVITY_LOG}" >/dev/null
+  # Keep last 24 detailed identity-switch & shield events cleanly
   if [[ -f "${ACTIVITY_LOG}" ]]; then
     local tail_tmp
-    tail_tmp="$(tail -n 14 "${ACTIVITY_LOG}" 2>/dev/null || true)"
+    tail_tmp="$(tail -n 24 "${ACTIVITY_LOG}" 2>/dev/null || true)"
     printf '%s\n' "${tail_tmp}" | run_root tee "${ACTIVITY_LOG}" >/dev/null
     run_root chmod 644 "${ACTIVITY_LOG}" 2>/dev/null || true
   fi
@@ -479,6 +508,7 @@ PYHOSTS
 }
 EOF
   run_root chmod 644 "${FP_FILE}"
+  append_anon_log "ID PERSONA -> ${persona} @ ${new_host} | FP:${fp_hash:0:8} | TZ:${tz_pick}"
 }
 
 restore_digital_fingerprint() {
@@ -1016,7 +1046,7 @@ relay = load_j(relay_path)
 recent_logs = []
 if log_path and os.path.exists(log_path):
     try:
-        recent_logs = [ln.strip() for ln in open(log_path, "r", encoding="utf-8", errors="ignore").read().splitlines() if ln.strip()][-6:]
+        recent_logs = [ln.strip() for ln in open(log_path, "r", encoding="utf-8", errors="ignore").read().splitlines() if ln.strip()][-10:]
     except Exception:
         recent_logs = []
 
@@ -1033,7 +1063,7 @@ mode_label = (
 
 state = {
     "name": "CYBER // ANONYMOUS MODE",
-    "version": "3.1.0",
+    "version": "3.3.0",
     "active": active,
     "mode": mode_label,
     "tor_service": tor_st,
@@ -1124,28 +1154,35 @@ do_start() {
   local cc
   cc="$(get_profile_val country AUTO)"
   printf "${C_CYN}[CYBER-ANON]${C_RST} Engaging ${C_MAG}${APP_TITLE} v${APP_VERSION}${C_RST} (Exit Country: ${C_GRN}${cc}${C_RST} + IPv6 Zero-Leak + Tor DNS)...\n"
+  append_anon_log "ENGAGE -> Starting Tor Shield [${cc}] (Masking YOUR IP)"
   ensure_torrc
   run_root systemctl enable tor@default 2>/dev/null || true
   run_root systemctl restart tor@default 2>/dev/null || run_root systemctl restart tor 2>/dev/null || true
   wait_for_tor_bootstrap
   rotate_digital_fingerprint
   apply_network_shield
+  append_anon_log "KERNEL LOCK -> Fail-Closed iptables + IPv6 DROP + DNS 127.0.0.1 (+i)"
   tor_ctl_cmd "SIGNAL CLEARDNSCACHE" >/dev/null
   verify_tor_circuit_or_recover
-  append_anon_log "ENGAGED FAIL-CLOSED TOR SHIELD [${cc}] (0 REAL-ISP LEAK + DNS +i)"
   probe_and_publish_state 1
+  local cur_geo cur_isp
+  cur_geo="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("country","MASKED"))' "${STATE_FILE}" 2>/dev/null || echo "MASKED")"
+  cur_isp="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("isp","TOR EXIT"))' "${STATE_FILE}" 2>/dev/null || echo "TOR EXIT")"
+  append_anon_log "SHIELD LIVE -> YOUR IP MASKED | EXIT: ${cur_geo} (${cur_isp})"
+  probe_and_publish_state 0
   printf "${C_GRN}[OK] CYBER // ANONYMOUS MODE ACTIVE! Full system traffic & identity shielded.${C_RST}\n"
   print_status_hud
 }
 
 do_stop() {
   printf "${C_YLW}[CYBER-ANON]${C_RST} Disengaging ${APP_TITLE} & restoring direct network + native identity...\n"
+  append_anon_log "DISENGAGE -> Lifting Fail-Closed Kill-Switch & Restoring DNS"
   remove_network_shield
   restore_digital_fingerprint
   set_profile_kv "relay_enabled" "false"
   run_root rm -f "${RELAY_STATE_FILE}"
   sleep 1
-  append_anon_log "DISENGAGED -> Direct Network & Native Host Restored"
+  append_anon_log "DIRECT RESTORED -> YOUR IP (Direct Mode | Native Host Active)"
   probe_and_publish_state 0
   printf "${C_GRN}[OK] Direct network routing & original identity restored.${C_RST}\n"
   print_status_hud
@@ -1157,8 +1194,9 @@ do_set_country() {
   printf "${C_CYN}[CYBER-ANON]${C_RST} Setting Tor Exit Country -> ${C_GRN}${cc}${C_RST}...\n"
   ensure_torrc
   apply_tor_exit_country "${cc}"
-  append_anon_log "EXIT COUNTRY SET -> ${cc} (Tor ExitNodes)"
+  append_anon_log "EXIT COUNTRY -> Lock Tor ExitNodes {${cc}} (GeoIP Verified)"
   if is_active; then
+    append_anon_log "CIRCUIT SYNC -> Reloading Tor + SIGNAL NEWNYM + DNS Flush"
     run_root systemctl reload tor@default 2>/dev/null || run_root systemctl restart tor@default 2>/dev/null || true
     tor_ctl_cmd "SIGNAL NEWNYM" >/dev/null
     tor_ctl_cmd "SIGNAL CLEARDNSCACHE" >/dev/null
@@ -1166,10 +1204,10 @@ do_set_country() {
     sleep 3
     verify_tor_circuit_or_recover
     probe_and_publish_state 1
-    local cur_ip cur_geo
-    cur_ip="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("ipv4",""))' "${STATE_FILE}" 2>/dev/null || echo "")"
+    local cur_geo cur_isp
     cur_geo="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("country",""))' "${STATE_FILE}" 2>/dev/null || echo "")"
-    [[ -n "${cur_ip}" ]] && append_anon_log "VERIFIED EXIT -> ${cur_ip} (${cur_geo})"
+    cur_isp="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("isp",""))' "${STATE_FILE}" 2>/dev/null || echo "")"
+    append_anon_log "IDENTITY VERIFIED -> YOUR IP -> EXIT ${cur_geo:-${cc}} (${cur_isp:-TOR})"
     probe_and_publish_state 0
   else
     probe_and_publish_state 0
@@ -1197,7 +1235,7 @@ do_set_identity() {
     5) slot_cc="US" ;;
   esac
   set_profile_kv "identity_slot" "${slot}"
-  append_anon_log "SWITCHED MULTI-ID -> SLOT ID-0${slot} (${slot_cc})"
+  append_anon_log "ID SLOT SWITCH -> SLOT ID-0${slot} (${slot_cc}) | Masking YOUR IP"
   printf "${C_MAG}[CYBER-ANON]${C_RST} Switching Multi-Identity Slot -> ${C_GRN}ID-0${slot} (${slot_cc})${C_RST}...\n"
   do_set_country "${slot_cc}"
 }
@@ -1206,7 +1244,7 @@ do_set_policy() {
   local pol="${1:-social}"
   [[ "${pol}" == "stealth" ]] || pol="social"
   set_profile_kv "policy" "${pol}"
-  append_anon_log "POLICY -> ${pol^^}"
+  append_anon_log "POLICY SWITCH -> ${pol^^} (Refreshing Persona & Cookies Mode)"
   if is_active; then
     rotate_digital_fingerprint
   fi
@@ -1222,15 +1260,18 @@ do_changeid() {
     return 0
   fi
 
-  local old_ip
+  local old_ip cc_now
   old_ip="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("ipv4",""))' "${STATE_FILE}" 2>/dev/null || echo "")"
+  cc_now="$(get_profile_val country AUTO)"
 
-  printf "${C_MAG}[CYBER-ANON]${C_RST} Rotating Tor Exit Circuit (Country Lock: $(get_profile_val country AUTO)) + DNS Cache...\n"
+  printf "${C_MAG}[CYBER-ANON]${C_RST} Rotating Tor Exit Circuit (Country Lock: ${cc_now}) + DNS Cache...\n"
+  append_anon_log "CHANGE ID START -> Rotating Circuit [${cc_now}] + Flushing DNS (YOUR IP)"
   rotate_digital_fingerprint
 
   local ctl_resp
   ctl_resp="$(tor_ctl_cmd "SIGNAL NEWNYM")"
   tor_ctl_cmd "SIGNAL CLEARDNSCACHE" >/dev/null
+  append_anon_log "CIRCUIT SIGNAL -> SIGNAL NEWNYM + CLEARDNSCACHE Sent to Tor"
   if ! echo "${ctl_resp}" | grep -q "250"; then
     run_root systemctl reload tor@default 2>/dev/null || run_root systemctl reload tor 2>/dev/null || true
   fi
@@ -1238,27 +1279,34 @@ do_changeid() {
   sleep 3
   probe_and_publish_state 1
 
-  local new_ip
+  local new_ip new_geo new_rot
   new_ip="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("ipv4",""))' "${STATE_FILE}" 2>/dev/null || echo "")"
   if [[ -n "${old_ip}" && "${new_ip}" == "${old_ip}" ]]; then
     printf " (forcing new exit relay)..."
+    append_anon_log "CIRCUIT RETRY -> Forcing Fresh Exit Relay Node (NEWNYM #2)"
     sleep 7
     tor_ctl_cmd "SIGNAL NEWNYM" >/dev/null
     sleep 3
     probe_and_publish_state 0
     new_ip="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("ipv4",""))' "${STATE_FILE}" 2>/dev/null || echo "")"
   fi
+  new_geo="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("country","MASKED"))' "${STATE_FILE}" 2>/dev/null || echo "MASKED")"
+  new_rot="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("rotations",0))' "${STATE_FILE}" 2>/dev/null || echo "1")"
   printf " ${C_GRN}DONE!${C_RST}\n"
-  append_anon_log "CHANGE ID -> ${old_ip:-DIRECT} => ${new_ip:-NEW}"
+  append_anon_log "CHANGE ID OK -> YOUR IP -> NEW EXIT [${new_geo} | ROT:#${new_rot}]"
   probe_and_publish_state 0
   if [[ -n "${old_ip}" ]]; then
-    printf "  ${C_DIM}PREVIOUS IPv4:${C_RST} ${old_ip}  ${C_CYN}-->${C_RST}  ${C_GRN}NEW IPv4:${C_RST} ${new_ip}\n"
+    printf "  ${C_DIM}PREVIOUS EXIT:${C_RST} YOUR IP  ${C_CYN}-->${C_RST}  ${C_GRN}NEW TOR EXIT:${C_RST} ${new_ip} (${new_geo})\n"
   fi
   print_status_hud
 }
 
 do_status() {
-  append_anon_log "DEEP AUDIT -> Verified Tor, IPv6 & DNS Shield"
+  probe_and_publish_state 0
+  local ks leaks
+  ks="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("killswitch","STANDBY"))' "${STATE_FILE}" 2>/dev/null || echo "STANDBY")"
+  leaks="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("direct_leak_sockets",0))' "${STATE_FILE}" 2>/dev/null || echo "0")"
+  append_anon_log "DEEP AUDIT -> ${ks} | Leaks:${leaks} | YOUR IP Shield Checked"
   probe_and_publish_state 0
   print_status_hud
 }

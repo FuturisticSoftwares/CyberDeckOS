@@ -114,8 +114,9 @@ cmd_version() {
   printf "    Active Theme   : ${C_GRN}%s${C_RST}\n" "$(get_active_theme)"
 
   printf "\n${C_YLW}  [BUILT-IN CYBERDECKOS APPLICATIONS]${C_RST}\n"
-  printf "    %-26s : ${C_CYN}%-10s${C_RST} %s\n" "CyberBrowser"             "$(get_py_version_var /opt/cyberdeck/cyberbrowser/cyberbrowser.py v2.5.0)"  "Privacy & Local Agentic AI Browser"
-  printf "    %-26s : ${C_CYN}%-10s${C_RST} %s\n" "CyberConky HUD"           "$(get_py_version_var /opt/cyberdeck/cyberconky/cyberconky.py v2.7.0)"     "Right-Docked Telemetry & SmartWatch HUD"
+  printf "    %-26s : ${C_CYN}%-10s${C_RST} %s\n" "CyberBrowser"             "$(get_py_version_var /opt/cyberdeck/cyberbrowser/cyberbrowser.py v2.6.0)"  "Zero-Leak Privacy & Local Agentic AI Browser"
+  printf "    %-26s : ${C_CYN}%-10s${C_RST} %s\n" "CyberConky HUD"           "$(get_py_version_var /opt/cyberdeck/cyberconky/cyberconky.py v3.3.0)"     "Multi-Col BTOP/HTOP, VPN/WARP & Telemetry HUD"
+  printf "    %-26s : ${C_CYN}%-10s${C_RST} %s\n" "CyberDeck VPN/WARP Hub"   "$(get_py_version_var /opt/cyberdeck/vpn-hub/cyberdeck_vpn_gui.py v1.0.0)" "WireGuard, CloudWARP, CF-Tunnel, OVPN & SSH"
   printf "    %-26s : ${C_CYN}%-10s${C_RST} %s\n" "CyberExplorer HUD"        "$(get_py_version_var /opt/cyberdeck/cyberexplorer/cyberdeck_explorer.py v1.2.0)" "Live Image/SVG/Video Thumbnail File Explorer"
   printf "    %-26s : ${C_CYN}%-10s${C_RST} %s\n" "CyberDeck Control Center" "$(get_py_version_var /opt/cyberdeck/control-center/cyberdeck_control_center.py v1.1.0)" "Gaming, Security, FS-Proton & Kernel Deck"
   printf "    %-26s : ${C_CYN}%-10s${C_RST} %s\n" "CyberDeck-PUBLIC-CCTV"    "$(get_py_version_var /opt/cyberdeck/public-cctv/cyberdeck_cctv.py v2.2.0)" "Zero-Freeze Global 13x13 Live IP CCTV"
@@ -225,7 +226,8 @@ cmd_apps() {
   app_row "22" "CyberDeck Control Center"   "cyberdeck-control-center"   "cyberdeck-control-center" "Gaming, Security, Firewall, Proton & Kernel HUD"
 
   printf "\n${C_YLW}  [SECURITY, ANONYMITY, SANDBOXES & SYSTEM ENGINES]${C_RST}\n"
-  app_row "13" "CYBER // ANONYMOUS MODE"    "cyber-anonymous"            "cyber-anonymous"         "Tor IPv4 routing + IPv6 block + ID rotation"
+  app_row "13" "CYBER // ANONYMOUS MODE"    "cyber-anonymous"            "cyber-anonymous"         "Fail-closed Tor + IPv6 block + YOUR IP log mask"
+  app_row "23" "VPN, WireGuard & CloudWARP" "cyberdeck-vpn gui"          "cyberdeck-vpn"           "WireGuard, CloudWARP 1.1.1.1, CF-Tunnel & OVPN"
   app_row "FW" "Adaptive Firewall Engine"   "cyberdeck-firewall-auto"    "cyberdeck-firewall-auto" "4 modes: Standard/Public-WiFi/VPN-Only/Lockdown"
   app_row "SB" "Firejail Browser Sandbox"   "cyberdeck-sandbox-browser"  "cyberdeck-sandbox-browser" "Isolated browser blocking ~/.ssh & ~/.gnupg"
   app_row "AG" "Air-Gapped Analysis Shell"  "cyberdeck-sandbox-analysis" "cyberdeck-sandbox-analysis" "Offline --net=none malware/DFIR sandbox"
@@ -283,8 +285,13 @@ cmd_usage() {
     cyberdeck-control-center                   # Open 22 CyberDeck Control Center (Gaming/Security/Kernel)
 
   ${C_YLW}[3. PRIVACY, ADAPTIVE FIREWALL, SANDBOXES & HARDENING]${C_RST}
-    cyber-anonymous start|stop|changeid|status # Engage/rotate Tor IPv4 + IPv6 block + fingerprint shield
+    cyber-anonymous start|stop|changeid|status # Engage/rotate Tor IPv4 + IPv6 block + YOUR IP masked logs
     cyber-anonymous-gui                        # Open Holographic CYBER // ANONYMOUS MODE Control GUI
+    cyberdeck-vpn gui                          # Open 23 CyberDeck VPN, WireGuard, CloudWARP & Tunnel Hub
+    cyberdeck-vpn warp-on | warp-off           # Connect / disconnect Cloudflare WARP (1.1.1.1 / WG-WARP)
+    cyberdeck-vpn wg-import <file.conf>        # Import WireGuard .conf & run: cyberdeck-vpn wg-up <name>
+    cyberdeck-vpn cf-quick <port|url>          # Launch Cloudflare Quick Tunnel (trycloudflare.com)
+    cyberdeck-vpn ovpn-up <name> | ssh-socks   # Run OpenVPN client or encrypted SSH SOCKS5 tunnel
     sudo cyberdeck-firewall-auto set <mode>    # Set mode: Standard | Public-WiFi | VPN-Only | Lockdown
     cyberdeck-firewall-auto status             # Inspect active Adaptive Firewall rules & state
     cyberdeck-sandbox-browser [url]            # Launch Firejail-isolated browser (blocks ~/.ssh & ~/.gnupg)
@@ -332,6 +339,18 @@ EOF
       printf "  cyberdeck-explorer /usr/share/backgrounds/cyberdeckos   # Browse all 16 4K wallpapers\n"
       printf "  files /opt/cyberdeck                         # Quick alias to open any folder in CyberExplorer\n"
       printf "  Features: S/M/L thumbnail zoom, Hover Live-Preview, Video 3-frame scrubber, Split-Pane, SHA-256\n"
+      ;;
+    vpn|wireguard|warp|cloudwarp|tunnel|cloudflared|openvpn)
+      print_header "USAGE: CYBERDECK VPN, WIREGUARD, CLOUDWARP & TUNNEL HUB"
+      printf "  cyberdeck-vpn gui                            # Open Holographic VPN & Tunnel Control Hub\n"
+      printf "  cyberdeck-vpn status [--json]                # Live WireGuard, CloudWARP, CF-Tunnel & OVPN status\n"
+      printf "  sudo cyberdeck-vpn warp-on [warp|warp+doh]   # Connect Cloudflare WARP (warp-cli or kernel WG-WARP)\n"
+      printf "  sudo cyberdeck-vpn warp-off                  # Disconnect Cloudflare WARP\n"
+      printf "  sudo cyberdeck-vpn wg-import <file.conf>     # Import WireGuard profile (chmod 600)\n"
+      printf "  sudo cyberdeck-vpn wg-up <profile> | wg-down # Connect / disconnect WireGuard VPN\n"
+      printf "  cyberdeck-vpn cf-quick 8765 | cf-stop        # Start / stop Cloudflare Quick Tunnel\n"
+      printf "  sudo cyberdeck-vpn ovpn-import <file.ovpn>   # Import & run OpenVPN client\n"
+      printf "  cyberdeck-vpn ssh-socks user@host 1080       # Open encrypted SSH SOCKS5 dynamic tunnel\n"
       ;;
     firewall|fw|ufw)
       print_header "USAGE: ADAPTIVE FIREWALL AUTO-RULES ENGINE"
@@ -534,6 +553,15 @@ case "${SUB,,}" in
     ;;
   anon|--anon|anonymous|--anonymous)
     exec /usr/local/bin/cyber-anonymous "${@:-status}"
+    ;;
+  vpn|--vpn|wireguard|--wireguard|warp|--warp|cloudwarp|--cloudwarp|tunnel|--tunnel)
+    if [[ $# -eq 0 ]]; then
+      exec /usr/local/bin/cyberdeck-vpn status
+    elif [[ "$1" == "gui" ]]; then
+      exec /usr/local/bin/cyberdeck-vpn-gui
+    else
+      exec /usr/local/bin/cyberdeck-vpn "$@"
+    fi
     ;;
   gaming|--gaming)
     if [[ "${1:-status}" == "on" || "${1:-status}" == "off" ]]; then
