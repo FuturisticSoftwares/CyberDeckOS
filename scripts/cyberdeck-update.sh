@@ -205,12 +205,24 @@ UPD11
       exec /usr/local/bin/cyberdeck-update "${ORIG_ARGS[@]}" --reexec
     fi
   fi
+  if [[ -d "${src}/apps/lib" ]]; then
+    sudo mkdir -p /opt/cyberdeck/lib
+    sudo cp -rf "${src}/apps/lib/." /opt/cyberdeck/lib/
+    sudo chmod 0644 /opt/cyberdeck/lib/*.py 2>/dev/null || true
+  fi
   if [[ -d "${src}/apps/cyber-anonymous-mode" ]]; then
     sudo mkdir -p /opt/cyberdeck/cyber-anonymous-mode
     sudo cp -rf "${src}/apps/cyber-anonymous-mode/." /opt/cyberdeck/cyber-anonymous-mode/
+    sudo sed -i 's/\r$//' /opt/cyberdeck/cyber-anonymous-mode/cyber-anonymous-mode.sh
     sudo chmod +x /opt/cyberdeck/cyber-anonymous-mode/cyber-anonymous-mode.sh /opt/cyberdeck/cyber-anonymous-mode/cyber_anonymous_gui.py
     sudo ln -sf /opt/cyberdeck/cyber-anonymous-mode/cyber-anonymous-mode.sh /usr/local/bin/cyber-anonymous
     sudo ln -sf /opt/cyberdeck/cyber-anonymous-mode/cyber-anonymous-mode.sh /usr/local/bin/anonsurf
+    sudo tee /usr/local/bin/cyber-anonymous-gui >/dev/null <<'CAGUIBIN'
+#!/usr/bin/env bash
+exec python3 /opt/cyberdeck/cyber-anonymous-mode/cyber_anonymous_gui.py "$@"
+CAGUIBIN
+    sudo chmod +x /usr/local/bin/cyber-anonymous-gui
+    echo "[APPLIED] CYBER // ANONYMOUS MODE v3.0 (Country Exit, 5 Multi-ID Slots & Tor-First Relay)!"
   fi
   if [[ -d "${src}/apps/webradio-app" ]]; then
     sudo mkdir -p /opt/cyberdeck/webradio-app

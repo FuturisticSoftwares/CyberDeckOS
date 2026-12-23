@@ -38,20 +38,34 @@ THEME_STATE_PATH = Path.home() / ".config" / "cyberdeck-theme.conf"
 _PREV_CPU = [0, 0]
 
 
-def read_theme_palette() -> tuple[str, str, str]:
-    c1, c2, name = "#38ecff", "#6aff9c", "cryo-cyan"
+def read_theme_full() -> dict:
+    pal = {
+        "primary": "#38ecff", "secondary": "#6aff9c", "theme": "cryo-cyan",
+        "bg": "#030914", "bg2": "#051020", "font": "#dff6ff", "title_bg": "#051224",
+    }
     try:
         if THEME_STATE_PATH.exists():
             for ln in THEME_STATE_PATH.read_text(encoding="utf-8", errors="ignore").splitlines():
-                if ln.startswith("PRIMARY_HEX="):
-                    c1 = ln.split("=", 1)[1].strip() or c1
-                elif ln.startswith("SECONDARY_HEX="):
-                    c2 = ln.split("=", 1)[1].strip() or c2
-                elif ln.startswith("CYBERDECK_THEME="):
-                    name = ln.split("=", 1)[1].strip() or name
+                if "=" in ln:
+                    k, v = ln.split("=", 1)
+                    k, v = k.strip(), v.strip()
+                    if not v:
+                        continue
+                    if k == "PRIMARY_HEX": pal["primary"] = v
+                    elif k == "SECONDARY_HEX": pal["secondary"] = v
+                    elif k == "CYBERDECK_THEME": pal["theme"] = v
+                    elif k == "BG_HEX": pal["bg"] = v
+                    elif k == "BG2_HEX": pal["bg2"] = v
+                    elif k == "FONT_HEX": pal["font"] = v
+                    elif k == "TITLE_BG_HEX": pal["title_bg"] = v
     except Exception:
         pass
-    return c1, c2, name
+    return pal
+
+
+def read_theme_palette() -> tuple[str, str, str]:
+    p = read_theme_full()
+    return p["primary"], p["secondary"], p["theme"]
 
 
 def sample_cpu_ram() -> tuple[float, float]:
@@ -585,23 +599,34 @@ def run_gui() -> int:
         def _tick_telemetry(self):
             c, m = sample_cpu_ram()
             self.spark.push(c, m)
+            try:
+                if THEME_STATE_PATH.exists():
+                    mt = THEME_STATE_PATH.stat().st_mtime
+                    if getattr(self, "_theme_mt", 0.0) != mt:
+                        self._theme_mt = mt
+                        self._apply_style()
+            except Exception:
+                pass
 
         def _apply_style(self):
-            c1, c2 = self.c1, self.c2
+            pal = read_theme_full()
+            c1, c2 = pal["primary"], pal["secondary"]
+            bg, bg2, fg, tbg = pal["bg"], pal["bg2"], pal["font"], pal["title_bg"]
+            self.c1, self.c2 = c1, c2
             self.setStyleSheet(f"""
                 QMainWindow, QWidget {{
-                    background: #030914;
-                    color: #dff6ff;
+                    background: {bg};
+                    color: {fg};
                     font-family: 'JetBrains Mono', 'Fira Code', monospace;
                     font-size: 10.5px;
                 }}
                 QFrame#topHdr {{
-                    background: #051224;
+                    background: {tbg};
                     border-bottom: 1.5px solid {c1};
                 }}
                 QFrame#hudCard {{
-                    background: #051020;
-                    border: 1px solid rgba(56, 236, 255, 0.35);
+                    background: {bg2};
+                    border: 1px solid {c1};
                     border-left: 3px solid {c2};
                     border-radius: 6px;
                 }}
@@ -612,8 +637,8 @@ def run_gui() -> int:
                     letter-spacing: 0.6px;
                 }}
                 QListWidget {{
-                    background: #040d1a;
-                    border: 1px solid rgba(56, 236, 255, 0.35);
+                    background: {bg2};
+                    border: 1px solid {c1};
                     border-radius: 6px;
                     padding: 4px;
                     outline: 0;
@@ -624,34 +649,34 @@ def run_gui() -> int:
                     margin: 2px 0;
                 }}
                 QListWidget::item:selected {{
-                    background: rgba(56, 236, 255, 0.22);
-                    color: #ffffff;
+                    background: {tbg};
+                    color: {c2};
                     border: 1px solid {c2};
                     font-weight: 800;
                 }}
                 QPushButton {{
-                    background: #07192d;
-                    color: #dff6ff;
+                    background: {bg2};
+                    color: {fg};
                     border: 1px solid {c1};
                     border-radius: 4px;
                     padding: 7px 10px;
                     font-weight: 700;
                 }}
                 QPushButton:hover {{
-                    background: #0f2f4f;
+                    background: {tbg};
                     border-color: {c2};
                     color: #ffffff;
                 }}
                 QCheckBox {{
                     spacing: 8px;
                     font-weight: 700;
-                    color: #e6fbff;
+                    color: {fg};
                     padding: 4px;
                 }}
                 QPlainTextEdit {{
-                    background: #02060e;
+                    background: {bg};
                     color: {c2};
-                    border: 1px solid rgba(56, 236, 255, 0.3);
+                    border: 1px solid {c1};
                     border-radius: 5px;
                     font-size: 10px;
                 }}

@@ -725,14 +725,34 @@ def run_qt_app(mode: str) -> int:
             self._ss_win = None
 
             root = QWidget()
-            root.setStyleSheet("""
-                QWidget { background:#030914; color:#dff6ff; font-family:'JetBrains Mono',monospace; font-size:11px; }
-                QFrame#panel { background:#061326; border:1px solid #164e63; border-radius:8px; }
-                QComboBox, QPushButton { background:#082238; color:#67e8f9; border:1px solid #0891b2; border-radius:5px; padding:6px 10px; font-weight:800; }
-                QPushButton:hover { background:#0e3a5c; color:#ffffff; border-color:#34d399; }
-                QPushButton#primary { background:#065f46; color:#ecfdf5; border-color:#10b981; }
-                QPushButton#primary:hover { background:#059669; }
-            """)
+            self._theme_mt = -1.0
+            def _apply_livefx_theme():
+                p1, p2, bg, bg2, fg, tbg = "#38ecff", "#6aff9c", "#030914", "#061326", "#dff6ff", "#061326"
+                tjson = Path.home() / ".config" / "cyberdeck-theme.json"
+                if tjson.exists():
+                    try:
+                        mt = tjson.stat().st_mtime
+                        if mt == self._theme_mt:
+                            return
+                        self._theme_mt = mt
+                        d = json.loads(tjson.read_text(encoding="utf-8", errors="ignore"))
+                        p1 = str(d.get("primary") or p1); p2 = str(d.get("secondary") or p2)
+                        bg = str(d.get("bg") or bg); bg2 = str(d.get("bg2") or bg2)
+                        fg = str(d.get("font") or fg); tbg = str(d.get("title_bg") or tbg)
+                    except Exception:
+                        pass
+                root.setStyleSheet(f"""
+                    QWidget {{ background:{bg}; color:{fg}; font-family:'JetBrains Mono',monospace; font-size:11px; }}
+                    QFrame#panel {{ background:{bg2}; border:1px solid {p1}; border-radius:8px; }}
+                    QComboBox, QPushButton {{ background:{bg2}; color:{p1}; border:1px solid {p1}; border-radius:5px; padding:6px 10px; font-weight:800; }}
+                    QPushButton:hover {{ background:{tbg}; color:#ffffff; border-color:{p2}; }}
+                    QPushButton#primary {{ background:{tbg}; color:{p2}; border-color:{p2}; }}
+                    QPushButton#primary:hover {{ background:{bg2}; }}
+                """)
+            _apply_livefx_theme()
+            self._t_theme = QTimer(self)
+            self._t_theme.timeout.connect(_apply_livefx_theme)
+            self._t_theme.start(2500)
             vl = QVBoxLayout(root)
             vl.setContentsMargins(10, 10, 10, 10)
             vl.setSpacing(8)

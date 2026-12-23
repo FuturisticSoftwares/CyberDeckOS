@@ -146,8 +146,20 @@ if [[ -f "${WIN_CD}/desktop/terminal/CyberDeckOS.colorscheme" ]]; then
   cp -f "${WIN_CD}/desktop/terminal/CyberDeckOS.colorscheme" "${WIN_CD}/desktop/terminal/CyberDeckOS.profile" "${SQ_ROOT}/home/whitehat/.local/share/konsole/"
 fi
 
-# 3D. Standalone Intl WebRadio v2.4.0, Ollama Local AI Deck v1.1.0, LiveFX Suite, CyberExplorer HUD & Direct Tool Launchers
-mkdir -p "${SQ_ROOT}/opt/cyberdeck/webradio-app" "${SQ_ROOT}/opt/cyberdeck/ollama-ai" "${SQ_ROOT}/opt/cyberdeck/live-fx" "${SQ_ROOT}/opt/cyberdeck/gpu-manager" "${SQ_ROOT}/opt/cyberdeck/cyberexplorer"
+# 3D. Standalone Intl WebRadio v2.4.0, Ollama Local AI Deck v1.1.0, LiveFX Suite, CyberExplorer HUD, CyberAnonymous v3.0 & Universal Live Theme Lib
+mkdir -p "${SQ_ROOT}/opt/cyberdeck/lib" "${SQ_ROOT}/opt/cyberdeck/cyber-anonymous-mode" "${SQ_ROOT}/opt/cyberdeck/webradio-app" "${SQ_ROOT}/opt/cyberdeck/ollama-ai" "${SQ_ROOT}/opt/cyberdeck/live-fx" "${SQ_ROOT}/opt/cyberdeck/gpu-manager" "${SQ_ROOT}/opt/cyberdeck/cyberexplorer"
+cp -f "${WIN_CD}/apps/lib/cyberdeck_theme_live.py" "${SQ_ROOT}/opt/cyberdeck/lib/cyberdeck_theme_live.py"
+cp -f "${WIN_CD}/apps/cyber-anonymous-mode/cyber-anonymous-mode.sh" "${SQ_ROOT}/opt/cyberdeck/cyber-anonymous-mode/cyber-anonymous-mode.sh"
+cp -f "${WIN_CD}/apps/cyber-anonymous-mode/cyber_anonymous_gui.py" "${SQ_ROOT}/opt/cyberdeck/cyber-anonymous-mode/cyber_anonymous_gui.py"
+sed -i 's/\r$//' "${SQ_ROOT}/opt/cyberdeck/cyber-anonymous-mode/cyber-anonymous-mode.sh"
+chmod +x "${SQ_ROOT}/opt/cyberdeck/cyber-anonymous-mode/cyber-anonymous-mode.sh" "${SQ_ROOT}/opt/cyberdeck/cyber-anonymous-mode/cyber_anonymous_gui.py"
+ln -sf /opt/cyberdeck/cyber-anonymous-mode/cyber-anonymous-mode.sh "${SQ_ROOT}/usr/local/bin/cyber-anonymous"
+ln -sf /opt/cyberdeck/cyber-anonymous-mode/cyber-anonymous-mode.sh "${SQ_ROOT}/usr/local/bin/anonsurf"
+cat > "${SQ_ROOT}/usr/local/bin/cyber-anonymous-gui" <<'EOF'
+#!/usr/bin/env bash
+exec python3 /opt/cyberdeck/cyber-anonymous-mode/cyber_anonymous_gui.py "$@"
+EOF
+chmod +x "${SQ_ROOT}/usr/local/bin/cyber-anonymous-gui"
 cp -f "${WIN_CD}/apps/webradio-app/cyberdeck_webradio.py" "${SQ_ROOT}/opt/cyberdeck/webradio-app/cyberdeck_webradio.py"
 cp -f "${WIN_CD}/apps/ollama-ai/cyberdeck_ollama_ai.py" "${SQ_ROOT}/opt/cyberdeck/ollama-ai/cyberdeck_ollama_ai.py"
 cp -f "${WIN_CD}/apps/live-fx/cyberdeck_livefx.py" "${SQ_ROOT}/opt/cyberdeck/live-fx/cyberdeck_livefx.py"

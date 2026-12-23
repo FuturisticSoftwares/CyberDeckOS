@@ -78,20 +78,36 @@ ZOOM_PRESETS = {
 }
 
 
-def read_theme_palette() -> tuple[str, str, str]:
-    c1, c2, name = "#38ecff", "#6aff9c", "cryo-cyan"
+def read_theme_full() -> dict:
+    pal = {
+        "primary": "#38ecff", "secondary": "#6aff9c", "theme": "cryo-cyan",
+        "bg": "#030914", "bg2": "#051122", "font": "#dff6ff", "muted": "#7eb6d4",
+        "title_bg": "#051224",
+    }
     try:
         if THEME_STATE_PATH.exists():
             for ln in THEME_STATE_PATH.read_text(encoding="utf-8", errors="ignore").splitlines():
-                if ln.startswith("PRIMARY_HEX="):
-                    c1 = ln.split("=", 1)[1].strip() or c1
-                elif ln.startswith("SECONDARY_HEX="):
-                    c2 = ln.split("=", 1)[1].strip() or c2
-                elif ln.startswith("CYBERDECK_THEME="):
-                    name = ln.split("=", 1)[1].strip() or name
+                if "=" in ln:
+                    k, v = ln.split("=", 1)
+                    k, v = k.strip(), v.strip()
+                    if not v:
+                        continue
+                    if k == "PRIMARY_HEX": pal["primary"] = v
+                    elif k == "SECONDARY_HEX": pal["secondary"] = v
+                    elif k == "CYBERDECK_THEME": pal["theme"] = v
+                    elif k == "BG_HEX": pal["bg"] = v
+                    elif k == "BG2_HEX": pal["bg2"] = v
+                    elif k == "FONT_HEX": pal["font"] = v
+                    elif k == "MUTED_HEX": pal["muted"] = v
+                    elif k == "TITLE_BG_HEX": pal["title_bg"] = v
     except Exception:
         pass
-    return c1, c2, name
+    return pal
+
+
+def read_theme_palette() -> tuple[str, str, str]:
+    p = read_theme_full()
+    return p["primary"], p["secondary"], p["theme"]
 
 
 def human_size(num_bytes: int) -> str:
@@ -1957,21 +1973,24 @@ def run_gui(start_dir: str | None = None) -> int:
                 pass
 
         def _apply_style(self):
-            c1, c2 = self.c1, self.c2
+            pal = read_theme_full()
+            c1, c2 = pal["primary"], pal["secondary"]
+            bg, bg2, fg, muted, tbg = pal["bg"], pal["bg2"], pal["font"], pal["muted"], pal["title_bg"]
+            self.c1, self.c2 = c1, c2
             self.setStyleSheet(f"""
                 QMainWindow, QWidget {{
-                    background: #030914;
-                    color: #dff6ff;
+                    background: {bg};
+                    color: {fg};
                     font-family: 'JetBrains Mono', 'Fira Code', monospace;
                     font-size: 10.5px;
                 }}
                 QFrame#actionBar {{
-                    background: #051122;
+                    background: {tbg};
                     border-bottom: 1px solid {c1};
                 }}
                 QFrame#sidePanel, QFrame#inspectorPanel, QFrame#explorerPane {{
-                    background: #040d1a;
-                    border: 1px solid rgba(56, 236, 255, 0.25);
+                    background: {bg2};
+                    border: 1px solid {c1};
                 }}
                 QLabel#secHdr {{
                     color: {c2};
@@ -1979,24 +1998,24 @@ def run_gui(start_dir: str | None = None) -> int:
                     font-size: 10px;
                     letter-spacing: 0.8px;
                     padding: 2px 0;
-                    border-bottom: 1px solid rgba(106, 255, 156, 0.28);
+                    border-bottom: 1px solid {c2};
                 }}
                 QLabel#previewBox {{
-                    background: #02060e;
-                    border: 1px solid rgba(56, 236, 255, 0.35);
+                    background: {bg};
+                    border: 1px solid {c1};
                     border-radius: 5px;
-                    color: #7eb6d4;
+                    color: {muted};
                     padding: 6px;
                 }}
                 QLabel#statusBar {{
-                    background: #040e1c;
+                    background: {tbg};
                     color: {c1};
                     border-top: 1px solid {c1};
                     font-size: 10px;
                 }}
                 QPushButton {{
-                    background: #07192d;
-                    color: #dff6ff;
+                    background: {bg2};
+                    color: {fg};
                     border: 1px solid {c1};
                     border-radius: 4px;
                     padding: 4px 8px;
@@ -2004,36 +2023,36 @@ def run_gui(start_dir: str | None = None) -> int:
                     font-size: 10px;
                 }}
                 QPushButton:hover {{
-                    background: #0e2c4a;
+                    background: {tbg};
                     border-color: {c2};
                     color: #ffffff;
                 }}
                 QPushButton:checked {{
-                    background: rgba(56, 236, 255, 0.22);
+                    background: {tbg};
                     border-color: {c2};
                     color: {c2};
                 }}
                 QPushButton#crumbBtn {{
-                    background: rgba(8, 24, 42, 0.85);
-                    border: 1px solid rgba(56, 236, 255, 0.35);
+                    background: {bg2};
+                    border: 1px solid {c1};
                     padding: 1px 7px;
                     font-size: 9.5px;
                     color: {c1};
                 }}
                 QLineEdit, QPlainTextEdit {{
-                    background: #020711;
-                    color: #e6fbff;
-                    border: 1px solid rgba(56, 236, 255, 0.45);
+                    background: {bg};
+                    color: {fg};
+                    border: 1px solid {c1};
                     border-radius: 4px;
                     padding: 4px 7px;
                     selection-background-color: {c1};
-                    selection-color: #020711;
+                    selection-color: {bg};
                 }}
                 QTableWidget, QListWidget {{
-                    background: #020711;
-                    alternate-background-color: #040f1e;
-                    color: #dff6ff;
-                    border: 1px solid rgba(56, 236, 255, 0.22);
+                    background: {bg};
+                    alternate-background-color: {bg2};
+                    color: {fg};
+                    border: 1px solid {c1};
                     border-radius: 4px;
                     outline: 0;
                 }}
@@ -2042,16 +2061,16 @@ def run_gui(start_dir: str | None = None) -> int:
                     border-radius: 6px;
                 }}
                 QListWidget::item:hover {{
-                    background: rgba(56, 236, 255, 0.14);
-                    border: 1px solid rgba(56, 236, 255, 0.45);
+                    background: {bg2};
+                    border: 1px solid {c1};
                 }}
                 QTableWidget::item:selected, QListWidget::item:selected {{
-                    background: rgba(56, 236, 255, 0.24);
-                    color: #ffffff;
+                    background: {tbg};
+                    color: {c2};
                     border: 1px solid {c2};
                 }}
                 QHeaderView::section {{
-                    background: #061629;
+                    background: {tbg};
                     color: {c1};
                     padding: 4px 6px;
                     border: none;
@@ -2060,11 +2079,11 @@ def run_gui(start_dir: str | None = None) -> int:
                     font-size: 9.5px;
                 }}
                 QProgressBar {{
-                    background: #061628;
+                    background: {bg2};
                     border: 1px solid {c1};
                     border-radius: 3px;
                     text-align: center;
-                    color: #ffffff;
+                    color: {fg};
                     height: 14px;
                     font-size: 9px;
                 }}
@@ -2072,13 +2091,13 @@ def run_gui(start_dir: str | None = None) -> int:
                     background: {c2};
                 }}
                 QMenu {{
-                    background: #051224;
-                    color: #dff6ff;
+                    background: {tbg};
+                    color: {fg};
                     border: 1px solid {c1};
                 }}
                 QMenu::item:selected {{
-                    background: rgba(56, 236, 255, 0.25);
-                    color: #ffffff;
+                    background: {bg2};
+                    color: {c2};
                 }}
             """)
 

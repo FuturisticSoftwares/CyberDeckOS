@@ -459,20 +459,21 @@ def run_app() -> int:
             outer = QVBoxLayout(self)
             outer.setContentsMargins(5, 5, 5, 5)
 
-            frame = QFrame()
+            self.frame = QFrame()
+            frame = self.frame
             frame.setObjectName("holoRadio")
-            frame.setStyleSheet("""
+            self._base_radio_qss = """
                 QFrame#holoRadio {
                     background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
                         stop:0 rgba(2, 10, 22, 246),
                         stop:0.5 rgba(6, 22, 42, 244),
                         stop:1 rgba(2, 10, 22, 246));
-                    border: 1.5px solid rgba(56, 236, 255, 225);
+                    border: 1.5px solid #38ecff;
                     border-left: 4px solid #6aff9c;
                     border-radius: 10px;
                 }
                 QLabel { color: #38ecff; font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 800; background: transparent; }
-                QLabel#ltTitle { color: #ffffff; font-size: 12.5px; font-weight: 900; }
+                QLabel#ltTitle { color: #e8fbff; font-size: 12.5px; font-weight: 900; }
                 QLabel#ltSub { color: #94c8df; font-size: 9.5px; font-weight: 600; }
                 QLabel#ltPill {
                     color: #fde047; border: 1px solid #facc15; background: rgba(250, 204, 21, 36);
@@ -480,21 +481,44 @@ def run_app() -> int:
                 }
                 QLabel#ltEq { color: #6aff9c; font-size: 11px; font-weight: 900; letter-spacing: 1px; }
                 QPushButton {
-                    background: rgba(8, 26, 46, 215);
-                    color: #8ceeff;
-                    border: 1px solid rgba(56, 236, 255, 165);
+                    background: #08172a;
+                    color: #e8fbff;
+                    border: 1px solid #38ecff;
                     border-radius: 4px;
                     font-family: 'JetBrains Mono', monospace;
                     font-size: 9.5px;
                     font-weight: 700;
                     padding: 3px 8px;
                 }
-                QPushButton:hover { color: #ffffff; border-color: #6aff9c; background: rgba(14, 48, 76, 240); }
-                QPushButton:checked { color: #6aff9c; border-color: #2ef2a4; background: rgba(6, 46, 36, 230); }
-                QSlider::groove:horizontal { height: 5px; background: #0c2238; border-radius: 2px; border: 1px solid #195370; }
+                QPushButton:hover { color: #ffffff; border-color: #6aff9c; background: #0c2238; }
+                QPushButton:checked { color: #6aff9c; border-color: #6aff9c; background: #040b16; }
+                QSlider::groove:horizontal { height: 5px; background: #040b16; border-radius: 2px; border: 1px solid #174a66; }
                 QSlider::handle:horizontal { width: 12px; margin: -4px 0; border-radius: 6px; background: #38ecff; border: 1px solid #ffffff; }
                 QSlider::sub-page:horizontal { background: #6aff9c; border-radius: 2px; }
-            """)
+            """
+            self._theme_mt = -1.0
+            def _sync_radio_theme():
+                tjson = Path.home() / ".config" / "cyberdeck-theme.json"
+                if not tjson.exists():
+                    frame.setStyleSheet(self._base_radio_qss)
+                    return
+                try:
+                    mt = tjson.stat().st_mtime
+                    if mt == self._theme_mt:
+                        return
+                    self._theme_mt = mt
+                    d = json.loads(tjson.read_text(encoding="utf-8", errors="ignore"))
+                    q = self._base_radio_qss
+                    for old, key in [("#38ecff", "primary"), ("#6aff9c", "secondary"), ("#e8fbff", "font"), ("#94c8df", "muted"), ("#08172a", "bg2"), ("#040b16", "bg"), ("#174a66", "dim"), ("#0c2238", "title_bg")]:
+                        if d.get(key):
+                            q = q.replace(old, str(d[key]))
+                    frame.setStyleSheet(q)
+                except Exception:
+                    frame.setStyleSheet(self._base_radio_qss)
+            _sync_radio_theme()
+            self._t_theme = QTimer(self)
+            self._t_theme.timeout.connect(_sync_radio_theme)
+            self._t_theme.start(2500)
             vl = QVBoxLayout(frame)
             vl.setContentsMargins(10, 6, 10, 8)
             vl.setSpacing(6)
