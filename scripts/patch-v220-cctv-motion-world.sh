@@ -100,20 +100,46 @@ cp -f "${WIN_ROOT}/CyberBrowser/startpage/styles.css" "${SQ_ROOT}/opt/cyberdeck/
 cp -f "${WIN_ROOT}/CyberBrowser/startpage/app.js" "${SQ_ROOT}/opt/cyberdeck/cyberbrowser/startpage/app.js"
 chmod +x "${SQ_ROOT}/opt/cyberdeck/cyberbrowser/cyberbrowser.py"
 
-# 3C. VirtualDisplay v2.2.0 (All 13 Apps + Built-In Local AI + Global CCTV + Loopback HTTP launcher)
-mkdir -p "${SQ_ROOT}/opt/cyberdeck/virtual-display/src"
+# 3C. VirtualDisplay v2.2.0 (All 13 Apps + Auto-Fit WHITEHATDEV CyberShell + Built-In Local AI + Global CCTV)
+mkdir -p "${SQ_ROOT}/opt/cyberdeck/virtual-display/src" "${SQ_ROOT}/opt/cyberdeck/terminaldeck-webui" "${SQ_ROOT}/opt/cyberdeck/cyberkeyboard"
 cp -f "${WIN_ROOT}/VirtualDisplay/index.html" "${SQ_ROOT}/opt/cyberdeck/virtual-display/index.html"
 cp -f "${WIN_ROOT}/VirtualDisplay/src/virtual-display.js" "${SQ_ROOT}/opt/cyberdeck/virtual-display/src/virtual-display.js"
 cp -f "${WIN_ROOT}/VirtualDisplay/src/virtual-display.css" "${SQ_ROOT}/opt/cyberdeck/virtual-display/src/virtual-display.css"
+[[ -d "${WIN_ROOT}/TerminalDeck-WebUI" ]] && cp -rf "${WIN_ROOT}/TerminalDeck-WebUI/." "${SQ_ROOT}/opt/cyberdeck/terminaldeck-webui/"
+[[ -d "${WIN_ROOT}/CyberKeyboard-FloatingUI" ]] && cp -rf "${WIN_ROOT}/CyberKeyboard-FloatingUI/." "${SQ_ROOT}/opt/cyberdeck/cyberkeyboard/"
 cat > "${SQ_ROOT}/usr/local/bin/cyberdeck-vdisplay" <<'EOF'
 #!/usr/bin/env bash
-export QT_QPA_PLATFORM=xcb
 export OLLAMA_HOST="http://127.0.0.1:11434"
 export OLLAMA_MODELS="/var/lib/ollama/models"
 [[ -x /usr/local/bin/cyberdeck-world ]] && /usr/local/bin/cyberdeck-world --server-only >/dev/null 2>&1 || true
 exec python3 /opt/cyberdeck/cyberbrowser/cyberbrowser.py --vdisplay "$@"
 EOF
 chmod +x "${SQ_ROOT}/usr/local/bin/cyberdeck-vdisplay"
+
+# 3C-2. All 16 Wallpapers, 10 CyberDeck-HUD* Icon Packs, Cursor, PlasmaStyle, ColorSchemes & SplashScreen
+mkdir -p "${SQ_ROOT}/usr/share/backgrounds/cyberdeckos" "${SQ_ROOT}/usr/share/color-schemes" \
+         "${SQ_ROOT}/usr/share/plasma/desktoptheme/CyberDeckOS-PlasmaStyle" \
+         "${SQ_ROOT}/usr/share/plasma/look-and-feel/org.futuristicsoftwares.cyberdeckos.splash"
+cp -f "${WIN_CD}/desktop/wallpapers/"*.jpg "${SQ_ROOT}/usr/share/backgrounds/cyberdeckos/" 2>/dev/null || true
+for pack in "${WIN_CD}/desktop/icons"/CyberDeck-HUD*; do
+  [[ -d "${pack}" ]] || continue
+  pname="$(basename "${pack}")"
+  mkdir -p "${SQ_ROOT}/usr/share/icons/${pname}"
+  cp -rf "${pack}/." "${SQ_ROOT}/usr/share/icons/${pname}/"
+done
+if [[ -d "${WIN_CD}/desktop/cursors/CyberDeck-Cursor" ]]; then
+  mkdir -p "${SQ_ROOT}/usr/share/icons/CyberDeck-Cursor"
+  cp -rf "${WIN_CD}/desktop/cursors/CyberDeck-Cursor/." "${SQ_ROOT}/usr/share/icons/CyberDeck-Cursor/"
+fi
+[[ -d "${WIN_ROOT}/CyberDeckOS-PlasmaStyle/widgets" ]] && cp -rf "${WIN_ROOT}/CyberDeckOS-PlasmaStyle/." "${SQ_ROOT}/usr/share/plasma/desktoptheme/CyberDeckOS-PlasmaStyle/"
+[[ -d "${WIN_ROOT}/CyberDeckOS-ColorScheme/schemes" ]] && cp -f "${WIN_ROOT}/CyberDeckOS-ColorScheme/schemes/"*.colors "${SQ_ROOT}/usr/share/color-schemes/" 2>/dev/null || true
+[[ -d "${WIN_ROOT}/CyberDeckOS-SplashScreen/contents" ]] && cp -rf "${WIN_ROOT}/CyberDeckOS-SplashScreen/." "${SQ_ROOT}/usr/share/plasma/look-and-feel/org.futuristicsoftwares.cyberdeckos.splash/"
+if [[ -f "${WIN_CD}/desktop/terminal/CyberDeckOS.colorscheme" ]]; then
+  mkdir -p "${SQ_ROOT}/usr/share/konsole" "${SQ_ROOT}/etc/skel/.local/share/konsole" "${SQ_ROOT}/home/whitehat/.local/share/konsole"
+  cp -f "${WIN_CD}/desktop/terminal/CyberDeckOS.colorscheme" "${WIN_CD}/desktop/terminal/CyberDeckOS.profile" "${SQ_ROOT}/usr/share/konsole/"
+  cp -f "${WIN_CD}/desktop/terminal/CyberDeckOS.colorscheme" "${WIN_CD}/desktop/terminal/CyberDeckOS.profile" "${SQ_ROOT}/etc/skel/.local/share/konsole/"
+  cp -f "${WIN_CD}/desktop/terminal/CyberDeckOS.colorscheme" "${WIN_CD}/desktop/terminal/CyberDeckOS.profile" "${SQ_ROOT}/home/whitehat/.local/share/konsole/"
+fi
 
 # 3D. Standalone Intl WebRadio v2.4.0, Ollama Local AI Deck v1.1.0, LiveFX Suite, CyberExplorer HUD & Direct Tool Launchers
 mkdir -p "${SQ_ROOT}/opt/cyberdeck/webradio-app" "${SQ_ROOT}/opt/cyberdeck/ollama-ai" "${SQ_ROOT}/opt/cyberdeck/live-fx" "${SQ_ROOT}/opt/cyberdeck/gpu-manager" "${SQ_ROOT}/opt/cyberdeck/cyberexplorer"
@@ -168,6 +194,104 @@ cat > "${SQ_ROOT}/etc/skel/.config/dolphinrc" <<'EOF'
 Plugins=imagethumbnail,jpegthumbnail,svgthumbnail,ffmpegthumbs,videothumbnail,directorythumbnail
 EOF
 cp -f "${SQ_ROOT}/etc/skel/.config/dolphinrc" "${SQ_ROOT}/home/whitehat/.config/dolphinrc"
+
+# LiveFX Studio (20 Live Wallpaper & Screensaver) + GPU Manager + 4K Wallpapers Gallery + Direct Scanner Launchers
+cat > "${SQ_ROOT}/usr/local/bin/cyberdeck-livefx" <<'EOF'
+#!/usr/bin/env bash
+exec python3 /opt/cyberdeck/live-fx/cyberdeck_livefx.py "$@"
+EOF
+cat > "${SQ_ROOT}/usr/local/bin/cyberdeck-screensaver" <<'EOF'
+#!/usr/bin/env bash
+exec python3 /opt/cyberdeck/live-fx/cyberdeck_livefx.py --screensaver "$@"
+EOF
+cat > "${SQ_ROOT}/usr/local/bin/cyberdeck-gpu-gui" <<'EOF'
+#!/usr/bin/env bash
+exec python3 /opt/cyberdeck/gpu-manager/cyberdeck_gpu_gui.py "$@"
+EOF
+chmod +x "${SQ_ROOT}/usr/local/bin/cyberdeck-livefx" "${SQ_ROOT}/usr/local/bin/cyberdeck-screensaver" "${SQ_ROOT}/usr/local/bin/cyberdeck-gpu-gui"
+cat > "${SQ_ROOT}/usr/share/applications/cyberdeck-livefx.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=20 Live Wallpaper & Screensaver
+Comment=CyberDeckOS Holographic Live Wallpaper & Interactive Screensaver Studio (9 Animations)
+Exec=/usr/local/bin/cyberdeck-livefx
+Icon=preferences-desktop-wallpaper
+Terminal=false
+Categories=Settings;System;Utility;X-CyberDeck-HUD;
+EOF
+cp -f "${SQ_ROOT}/usr/share/applications/cyberdeck-livefx.desktop" "${SQ_ROOT}/etc/skel/Desktop/20-live-wallpaper.desktop"
+cp -f "${SQ_ROOT}/usr/share/applications/cyberdeck-livefx.desktop" "${SQ_ROOT}/home/whitehat/Desktop/20-live-wallpaper.desktop"
+chmod +x "${SQ_ROOT}/etc/skel/Desktop/20-live-wallpaper.desktop" "${SQ_ROOT}/home/whitehat/Desktop/20-live-wallpaper.desktop"
+cat > "${SQ_ROOT}/usr/share/applications/cyberdeck-wallpapers.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=4K Wallpapers & Screensaver Folder
+Comment=Browse all CyberDeckOS 4K Wallpapers in CyberExplorer & 1-Click Apply
+Exec=/usr/local/bin/cyberdeck-explorer /usr/share/backgrounds/cyberdeckos
+Icon=preferences-desktop-wallpaper
+Terminal=false
+Categories=System;Settings;DesktopSettings;X-CyberDeck-Settings;X-CyberDeck-HUD;
+EOF
+cat > "${SQ_ROOT}/usr/share/applications/cyberdeck-gpu-manager.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=CyberDeck GPU & Graphics Driver Auto-Detector
+Comment=Auto-detect Intel, AMD, NVIDIA & VM GPUs and install optimal Vulkan/OpenGL/VA-API drivers
+Exec=/usr/local/bin/cyberdeck-gpu-gui
+Icon=video-display
+Terminal=false
+Categories=Settings;HardwareSettings;System;X-CyberDeck-Settings;
+EOF
+cat > "${SQ_ROOT}/etc/xdg/autostart/cyberdeck-screensaver-daemon.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=CyberDeckOS Interactive Holographic Screensaver Daemon
+Exec=/usr/local/bin/cyberdeck-livefx --idle-daemon
+Icon=preferences-desktop-wallpaper
+Terminal=false
+X-KDE-autostart-after=panel
+X-GNOME-Autostart-enabled=true
+NoDisplay=true
+EOF
+mkdir -p "${SQ_ROOT}/etc/skel/.config/autostart" "${SQ_ROOT}/home/whitehat/.config/autostart"
+cp -f "${SQ_ROOT}/etc/xdg/autostart/cyberdeck-screensaver-daemon.desktop" "${SQ_ROOT}/etc/skel/.config/autostart/cyberdeck-screensaver-daemon.desktop"
+cp -f "${SQ_ROOT}/etc/xdg/autostart/cyberdeck-screensaver-daemon.desktop" "${SQ_ROOT}/home/whitehat/.config/autostart/cyberdeck-screensaver-daemon.desktop"
+
+# Direct CyberSec Scanner Launchers with Built-In Usage Cheat Sheets
+write_iso_tool() {
+  local fname="$1" name="$2" comment="$3" key="$4" icon="$5" cats="$6"
+  cat > "${SQ_ROOT}/usr/share/applications/${fname}.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=${name}
+Comment=${comment}
+Exec=/usr/local/bin/cybersec-term ${key}
+Icon=${icon}
+Terminal=false
+Categories=${cats}
+EOF
+  chmod +x "${SQ_ROOT}/usr/share/applications/${fname}.desktop"
+}
+write_iso_tool "cybersec-nmap"        "Nmap Network & Port Scanner"    "Direct launch + usage: Nmap port, service & OS scanner"     "nmap"        "network-wired"        "Network;System;X-CyberDeck-OSINT;"
+write_iso_tool "cybersec-masscan"     "Masscan High-Speed Scanner"     "Direct launch + usage: High-speed async TCP port scanner"   "masscan"     "network-wired"        "Network;System;X-CyberDeck-OSINT;"
+write_iso_tool "cybersec-netdiscover" "NetDiscover & ARP-Scan"         "Direct launch + usage: Active/passive LAN & MAC scanner"    "netdiscover" "network-wired"        "Network;System;X-CyberDeck-NetSec;X-CyberDeck-OSINT;"
+write_iso_tool "cybersec-tshark"      "TShark Live Packet Sniffer"     "Direct launch + usage: Live packet capture & dissection"    "tshark"      "wireshark"            "Network;System;X-CyberDeck-NetSec;"
+write_iso_tool "cybersec-nikto"       "Nikto Web Server Scanner"       "Direct launch + usage: Web server headers & CVE audit"      "nikto"       "security-high"        "Network;System;X-CyberDeck-WebSec;"
+write_iso_tool "cybersec-sqlmap"      "SQLMap Injection Auditor"       "Direct launch + usage: Automated SQLi auditor"              "sqlmap"      "security-high"        "Network;System;X-CyberDeck-WebSec;"
+write_iso_tool "cybersec-gobuster"    "Gobuster & FFUF Web Fuzzers"    "Direct launch + usage: Directory, vhost & DNS fuzzers"      "gobuster"    "security-high"        "Network;System;X-CyberDeck-WebSec;"
+write_iso_tool "cybersec-whatweb"     "WhatWeb & WAFW00F Recon"        "Direct launch + usage: Web stack, CMS & WAF fingerprinter"  "whatweb"     "internet-web-browser" "Network;System;X-CyberDeck-OSINT;X-CyberDeck-WebSec;"
+write_iso_tool "cybersec-sslscan"     "SSLScan TLS/Cipher Auditor"     "Direct launch + usage: TLS cipher & certificate audit"      "sslscan"     "security-high"        "Network;System;X-CyberDeck-WebSec;"
+write_iso_tool "cybersec-wapiti"      "Wapiti Web Vuln Scanner"        "Direct launch + usage: Black-box XSS/SQLi/LFI web scanner"  "wapiti"      "security-high"        "Network;System;X-CyberDeck-WebSec;"
+write_iso_tool "cybersec-mitmproxy"   "MitmProxy HTTP/HTTPS Inspector" "Direct launch + usage: Interactive HTTP/HTTPS replay proxy" "mitmproxy"   "network-workgroup"    "Network;System;X-CyberDeck-NetSec;X-CyberDeck-WebSec;"
+write_iso_tool "cybersec-aircrack"    "Aircrack-ng Wi-Fi Scanner Suite" "Direct launch + usage: 802.11 monitor, AP & WPA scanner"   "aircrack"    "network-wireless"     "Network;System;X-CyberDeck-Wireless;"
+write_iso_tool "cybersec-wavemon"     "Wavemon Live Wi-Fi RF Monitor"  "Direct launch + usage: Real-time Wi-Fi signal/SNR scanner"  "wavemon"     "network-wireless"     "Network;System;X-CyberDeck-Wireless;"
+write_iso_tool "cybersec-dnsrecon"    "DNSRecon & Whois OSINT"         "Direct launch + usage: DNS/SRV/MX/SPF & RDAP OSINT"         "dnsrecon"    "internet-services"    "Network;System;X-CyberDeck-OSINT;"
+write_iso_tool "cybersec-exiftool"    "ExifTool Metadata Forensics"    "Direct launch + usage: Image/PDF/GPS metadata forensics"    "exiftool"    "camera-photo"         "Utility;System;X-CyberDeck-OSINT;X-CyberDeck-DFIR;"
+write_iso_tool "cybersec-binwalk"     "Binwalk Firmware Analyzer"      "Direct launch + usage: Firmware extraction & entropy audit" "binwalk"     "drive-harddisk"       "System;Utility;X-CyberDeck-DFIR;"
+write_iso_tool "cybersec-sleuthkit"   "SleuthKit & Foremost DFIR"      "Direct launch + usage: Disk partition & deleted-file DFIR"  "sleuthkit"   "drive-harddisk"       "System;Utility;X-CyberDeck-DFIR;"
+write_iso_tool "cybersec-yara"        "YARA & Radare2 Analysis"        "Direct launch + usage: Malware rules & binary disassembly"  "yara"        "security-high"        "Development;System;X-CyberDeck-DFIR;"
+write_iso_tool "cybersec-john"        "John, Hashcat & Hydra Crypto"   "Direct launch + usage: Offline hash & auth strength audit"  "john"        "dialog-password"      "System;Utility;X-CyberDeck-Crypto;"
+write_iso_tool "cybersec-lynis"       "Lynis System Security Audit"    "Direct launch + usage: CIS hardening & rootkit audit"       "lynis"       "security-high"        "System;Utility;X-CyberDeck-DFIR;X-CyberDeck-Settings;"
 
 # 3D-2. CyberDeckOS Gaming Mode, Security Mode, FS-Proton, Kernel Profiles, D-Bus Backend & FS-ControlCenter
 mkdir -p "${SQ_ROOT}/usr/lib/cyberdeckos" "${SQ_ROOT}/opt/cyberdeck/control-center" "${SQ_ROOT}/opt/cyberdeck/kernel-patches" "${SQ_ROOT}/opt/cyberdeck/repo-engine" "${SQ_ROOT}/etc/cyberdeck" "${SQ_ROOT}/var/log/cyberdeck"
@@ -253,6 +377,48 @@ cat > "${SQ_ROOT}/usr/local/bin/cyberdeck-steam-telemetry" <<'EOF'
 exec python3 /usr/lib/cyberdeckos/cyberdeck-steam-telemetry.py "$@"
 EOF
 chmod +x "${SQ_ROOT}/usr/local/bin/cyberdeck-steam-telemetry"
+# Route 17 Steam Gaming desktop & menu icons through cyberdeck-steam (fixes VirtualBox blank white Steam window!)
+for sdtp in \
+  "${SQ_ROOT}/usr/share/applications/cyberdeck-steam.desktop" \
+  "${SQ_ROOT}/etc/skel/Desktop/17-steam.desktop" \
+  "${SQ_ROOT}/home/whitehat/Desktop/17-steam.desktop"; do
+  if [[ -f "${sdtp}" ]]; then
+    sed -i 's|^Exec=.*|Exec=/usr/local/bin/cyberdeck-steam|' "${sdtp}"
+  fi
+done
+# Wire Steam 30-feed telemetry timer & repair timer into systemd
+cat > "${SQ_ROOT}/etc/systemd/system/cyberdeck-steam-telemetry.service" <<'EOF'
+[Unit]
+Description=CyberDeckOS Unified Steam & AI Holographic Telemetry Updater (30 JSON Feeds)
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/cyberdeck-steam-telemetry --all --quiet
+EOF
+cat > "${SQ_ROOT}/etc/systemd/system/cyberdeck-steam-telemetry.timer" <<'EOF'
+[Unit]
+Description=Refresh CyberDeckOS Steam & AI JSON Telemetry Every 5 Seconds
+
+[Timer]
+OnBootSec=12s
+OnUnitActiveSec=5s
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target
+EOF
+ln -sf /etc/systemd/system/cyberdeck-steam-telemetry.timer "${SQ_ROOT}/etc/systemd/system/timers.target.wants/cyberdeck-steam-telemetry.timer"
+# Enable low-latency earlyoom + LZ4 ZRAM + fast SSD/VM I/O scheduler rules
+mkdir -p "${SQ_ROOT}/etc/udev/rules.d"
+cat > "${SQ_ROOT}/etc/udev/rules.d/60-cyberdeck-io-scheduler.rules" <<'EOF'
+ACTION=="add|change", KERNEL=="nvme[0-9]n[0-9]", ATTR{queue/scheduler}="none"
+ACTION=="add|change", KERNEL=="sd[a-z]|vd[a-z]", ATTR{queue/rotational}=="0", ATTR{queue/scheduler}="mq-deadline"
+EOF
+if [[ -f "${SQ_ROOT}/etc/default/zramswap" ]]; then
+  sed -i 's/^#*ALGO=.*/ALGO=lz4/; s/^#*PERCENT=.*/PERCENT=50/' "${SQ_ROOT}/etc/default/zramswap" || true
+fi
+chroot "${SQ_ROOT}" systemctl enable earlyoom.service zramswap.service 2>/dev/null || true
 chroot "${SQ_ROOT}" /usr/local/bin/cyberdeck-steam-prep --skip-apt --user=whitehat || true
 chroot "${SQ_ROOT}" /usr/local/bin/cyberdeck-steam-telemetry --all --quiet || true
 
@@ -351,6 +517,14 @@ EOF
 fi
 mkdir -p "${SQ_ROOT}/usr/share/plasma/wallpapers/org.futuristicsoftwares.cyberdeck.livewallpaper" "${SQ_ROOT}/etc/systemd/system/multi-user.target.wants"
 cp -rf "${WIN_CD}/desktop/live-wallpaper/org.futuristicsoftwares.cyberdeck.livewallpaper/." "${SQ_ROOT}/usr/share/plasma/wallpapers/org.futuristicsoftwares.cyberdeck.livewallpaper/"
+cat > "${SQ_ROOT}/etc/skel/.config/kscreenlockerrc" <<'EOF'
+[Greeter]
+WallpaperPlugin=org.futuristicsoftwares.cyberdeck.livewallpaper
+
+[Greeter][Wallpaper][org.futuristicsoftwares.cyberdeck.livewallpaper][General]
+Scene=gauge-rotator
+EOF
+cp -f "${SQ_ROOT}/etc/skel/.config/kscreenlockerrc" "${SQ_ROOT}/home/whitehat/.config/kscreenlockerrc"
 cat > "${SQ_ROOT}/etc/systemd/system/cyberdeck-gpu-autodriver.service" <<'EOF'
 [Unit]
 Description=CyberDeckOS Universal GPU Hardware Auto-Detector & Profile Configurator
@@ -637,6 +811,18 @@ Categories=System;Monitor;Utility;X-CyberDeck-HUD;X-CyberDeck-Core;
 EOF
 chmod +x "${SQ_ROOT}/etc/skel/Desktop/19-cyberconky.desktop"
 cp -f "${SQ_ROOT}/etc/skel/Desktop/19-cyberconky.desktop" "${SQ_ROOT}/home/whitehat/Desktop/19-cyberconky.desktop"
+# Guarantee ZERO Lost & Found menu items across ALL CyberDeckOS desktop files!
+for df in "${SQ_ROOT}/usr/share/applications/"*cyber*.desktop "${SQ_ROOT}/usr/share/applications/"[0-9][0-9]-*.desktop; do
+  [[ -f "${df}" ]] || continue
+  grep -q '^NoDisplay=true' "${df}" && continue
+  if ! grep -q '^Categories=' "${df}"; then
+    echo "Categories=System;Utility;X-CyberDeck-HUD;" >> "${df}"
+  elif ! grep -Eq '^Categories=.*(System|Utility|Network|Development|Office|Game|Graphics|AudioVideo|Education|Science|DesktopSettings|HardwareSettings);' "${df}"; then
+    sed -i 's|^Categories=|Categories=System;Utility;|' "${df}"
+  fi
+done
+rm -rf "${SQ_ROOT}/home/whitehat/.cache"/ksycoca6_* 2>/dev/null || true
+chroot "${SQ_ROOT}" update-desktop-database /usr/share/applications 2>/dev/null || true
 chown -R 1000:1000 "${SQ_ROOT}/home/whitehat/.config" "${SQ_ROOT}/home/whitehat/.local" "${SQ_ROOT}/home/whitehat/Desktop" 2>/dev/null || true
 
 # Verify Python syntax of ALL updated Python apps inside chroot squashfs
@@ -668,22 +854,25 @@ for bootcfg in "${ISO_ROOT}/boot/grub/grub.cfg" "${ISO_ROOT}/isolinux/live.cfg" 
   fi
 done
 
-echo "[5/6] Repacking Fast zstd SquashFS..."
+echo "[5/6] Cleaning temporary caches & repacking Fast zstd SquashFS..."
+rm -rf "${SQ_ROOT}/tmp/"* "${SQ_ROOT}/var/tmp/"* "${SQ_ROOT}/var/cache/apt/archives/"*.deb "${SQ_ROOT}/var/lib/apt/lists/"* 2>/dev/null || true
 rm -f "${ISO_ROOT}/live/filesystem.squashfs"
+PROCS="$(nproc 2>/dev/null || echo 4)"
 mksquashfs "${SQ_ROOT}" "${ISO_ROOT}/live/filesystem.squashfs" \
-  -comp zstd -Xcompression-level 2 -processors 2 -mem 256M -noappend -no-progress
+  -comp zstd -Xcompression-level 3 -processors "${PROCS}" -mem 1024M -noappend -no-progress
 du -B 1 -s "${SQ_ROOT}" | cut -f1 > "${ISO_ROOT}/live/filesystem.size"
 ls -lh "${ISO_ROOT}/live/filesystem.squashfs"
 
-echo "[6/6] Building Hybrid BIOS+UEFI CyberDeckOS-v2.2.0.iso & SHA-256..."
+echo "[6/6] Building Hybrid BIOS+UEFI CyberDeckOS-v2.3.0.iso & SHA-256..."
 (cd "${ISO_ROOT}" && find . -type f ! -name 'md5sum.txt' ! -path './isolinux/*' -print0 | xargs -0 md5sum > md5sum.txt)
 
 ISOHDPFX="/usr/lib/ISOLINUX/isohdpfx.bin"
+[[ -f "${ISOHDPFX}" ]] || ISOHDPFX="${SQ_ROOT}/usr/lib/ISOLINUX/isohdpfx.bin"
 xorriso -as mkisofs \
   -R -r -J -joliet-long -l \
   -iso-level 3 \
-  -V "CYBERDECKOS_V2_2_0" \
-  -A "CyberDeckOS PROFESSIONAL v2.2.0" \
+  -V "CYBERDECKOS_V2_3_0" \
+  -A "CyberDeckOS PROFESSIONAL v2.3.0" \
   -publisher "FuturisticSoftwares (Team White Hat)" \
   -isohybrid-mbr "${ISOHDPFX}" \
   -partition_offset 16 \
