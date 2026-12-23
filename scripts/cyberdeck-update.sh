@@ -802,7 +802,7 @@ exec /usr/local/bin/cyberconky --autostart >> "${LOG_FILE}" 2>&1
 CCAUTO
     sudo chmod +x /usr/local/bin/cyberconky /usr/local/bin/cyberconky-autostart
 
-    # Clean KWin rule (NO below=true / NO off-screen position=1588)
+    # KWin rule: Pin CyberConky flush to the far-right monitor edge (1920-326-4=1590, y=6) on Wayland & X11!
     mkdir -p "${HOME}/.config/systemd/user/plasma-workspace.target.wants" "${HOME}/.config/autostart" "${HOME}/Desktop" "${HOME}/.local/share/applications" "${HOME}/.cache"
     sudo mkdir -p /etc/skel/.config/autostart /etc/xdg/autostart /usr/share/applications /etc/xdg/menus/plasma-applications-merged
     cat > "${HOME}/.config/kwinrulesrc" <<'KWINRULE'
@@ -812,6 +812,8 @@ desktops=\0
 desktopsrule=2
 noborder=true
 noborderrule=2
+position=1590,6
+positionrule=2
 skippager=true
 skippagerrule=2
 skipswitcher=true
@@ -827,6 +829,7 @@ count=1
 rules=1
 KWINRULE
     sudo cp -f "${HOME}/.config/kwinrulesrc" /etc/skel/.config/kwinrulesrc
+    command -v qdbus6 >/dev/null 2>&1 && qdbus6 org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
 
     cat > "${HOME}/.config/systemd/user/cyberconky.service" <<'CCUNIT'
 [Unit]
