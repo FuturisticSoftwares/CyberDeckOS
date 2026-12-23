@@ -11,14 +11,15 @@
     "versionedName": "CyberDeckOS-v2.3.0.iso",
     "architecture": "amd64",
     "bootModes": ["Legacy BIOS (ISOLINUX)", "UEFI (GRUB2 EFI)"],
-    "filesystem": "SquashFS 4.0 (zstd, 181,163 files)",
+    "filesystem": "SquashFS 4.0 (zstd, 181,165 files)",
     "sectors": 1747952,
     "sizeBytes": 3579805696,
     "sizeGiB": 3.33,
-    "sha256": "c3fd23c77529d70b0c5c483104e49dfa09d897a5ad1aed0b65dbb1446288d329"
+    "sha256": "c0c185170cf64d1c2fe6198bbb4ac114f259bff69de9b58e80f20332a3d66715"
   },
   "highlights": [
-    "CyberConky v2.7.0 Bulletproof Plasma 6 Auto-Boot + 4-Theme Pack & Zero Lost & Found: User-owned ~/.cache/cyberconky.log (immune to kernel fs.protected_regular=2), native Wayland/X11 detection, zero stale v2.5.x Lost & Found entries, plasma-applications-merged XDG menu mirror",
+    "CyberConky v2.7.1 Bulletproof Plasma 6 Auto-Boot + 4-Theme Pack & Zero Lost & Found: Fixed PyQt6 QFont(float 8.5) SIGABRT paint crash + LiveFX screensaver QFont(9.5) fix, verified via live in-chroot QT_QPA_PLATFORM=offscreen render test, user-owned ~/.cache/cyberconky.log, native Wayland/X11 detection & plasma-applications-merged XDG menu mirror",
+    "Unified 'cyberdeck' Master CLI (/usr/local/bin/cyberdeck): cyberdeck, help, --version, info, apps, usage [topic], tools, doctor, --update, --upgrade, --conky [neon|holo|sphere|stealth], --firewall, --anon, --gaming, --security, --audit, --gpu, --sandbox, --steam, --explorer & --ai",
     "CyberExplorer v1.2.0 Holographic File & Media Explorer: Automatic live thumbnails for all Images, SVGs, Videos (ffmpeg/ffmpegthumbnailer frame + duration pill), and Audio without clicking, background 60 FPS thread + disk cache, hover live-preview & multi-frame video scrubber, S/M/L thumbnail zoom, plus system-wide KDE/Dolphin thumbnailer plugins",
     "Unified Holographic Boot -> Login -> Desktop: Plymouth animated neon-ring boot splash, KDE Plasma 6 SDDM QML holographic login theme + LightDM Web-Greeter drop-in, 20 Live Wallpaper & Counter-Rotating Gauge Lockscreen",
     "Adaptive Firewall Auto-Rules Engine (Standard / Public-WiFi / VPN-Only / Lockdown), Safe Boot MAC Privacy, Hardened Firejail Browser & Air-Gapped Analysis Sandboxes, KSPP Kernel Hardening + SHA-256 Anti-Tamper Integrity Seal (195 files)",

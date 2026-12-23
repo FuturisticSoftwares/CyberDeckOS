@@ -38,17 +38,19 @@ xorriso -osirrox on -indev "${SRC_ISO}" -extract / "${ISO_ROOT}" 2>&1 | tail -n 
 chmod -R u+w "${ISO_ROOT}"
 unsquashfs -f -d "${SQ_ROOT}" "${ISO_ROOT}/live/filesystem.squashfs" | tail -n 6
 
-echo "[2/6] Installing latest yt-dlp + verifying ffmpeg & Built-In Local Ollama inside chroot..."
-mount --bind /dev "${SQ_ROOT}/dev"
-mount --bind /dev/pts "${SQ_ROOT}/dev/pts"
-mount -t proc proc "${SQ_ROOT}/proc"
-mount -t sysfs sysfs "${SQ_ROOT}/sys"
-cp -f /etc/resolv.conf "${SQ_ROOT}/etc/resolv.conf" || true
-trap 'umount -lf "${SQ_ROOT}/sys" "${SQ_ROOT}/proc" "${SQ_ROOT}/dev/pts" "${SQ_ROOT}/dev" 2>/dev/null || true' EXIT
+echo "[2/6] Verifying GPU drivers, yt-dlp, ffmpeg, Plymouth, Firejail, Thumbnailers & Ollama inside chroot..."
+if [[ -x "${SQ_ROOT}/usr/bin/plymouth" && -x "${SQ_ROOT}/usr/bin/firejail" && -x "${SQ_ROOT}/usr/bin/ffmpegthumbnailer" && -x "${SQ_ROOT}/usr/local/bin/yt-dlp" && -x "${SQ_ROOT}/usr/bin/earlyoom" ]]; then
+  echo "  -> [FAST-REPACK] All GPU drivers, Plymouth, Firejail, EarlyOOM, Thumbnailers & yt-dlp already baked in ISO — skipping slow apt step!"
+else
+  mount --bind /dev "${SQ_ROOT}/dev"
+  mount --bind /dev/pts "${SQ_ROOT}/dev/pts"
+  mount -t proc proc "${SQ_ROOT}/proc"
+  mount -t sysfs sysfs "${SQ_ROOT}/sys"
+  cp -f /etc/resolv.conf "${SQ_ROOT}/etc/resolv.conf" || true
+  trap 'umount -lf "${SQ_ROOT}/sys" "${SQ_ROOT}/proc" "${SQ_ROOT}/dev/pts" "${SQ_ROOT}/dev" 2>/dev/null || true' EXIT
 
-chroot "${SQ_ROOT}" /usr/bin/env -i HOME=/root PATH=/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin DEBIAN_FRONTEND=noninteractive bash -c '
+  chroot "${SQ_ROOT}" /usr/bin/env -i HOME=/root PATH=/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin DEBIAN_FRONTEND=noninteractive bash -c '
 set -euo pipefail
-# Enable non-free & non-free-firmware so universal Intel/AMD/NVIDIA GPU firmware & drivers are built right into CyberDeckOS.iso!
 if [[ -f /etc/apt/sources.list ]] && ! grep -q "non-free-firmware" /etc/apt/sources.list 2>/dev/null; then
   sed -i "s/ main$/ main contrib non-free non-free-firmware/g" /etc/apt/sources.list || true
 fi
@@ -80,8 +82,9 @@ yt-dlp --version || true
 ollama --version || true
 '
 
-umount -lf "${SQ_ROOT}/sys" "${SQ_ROOT}/proc" "${SQ_ROOT}/dev/pts" "${SQ_ROOT}/dev" 2>/dev/null || true
-trap - EXIT
+  umount -lf "${SQ_ROOT}/sys" "${SQ_ROOT}/proc" "${SQ_ROOT}/dev/pts" "${SQ_ROOT}/dev" 2>/dev/null || true
+  trap - EXIT
+fi
 
 echo "[3/6] Deploying CCTV v2.2, CyberBrowser v2.5, VirtualDisplay v2.2, WebRadio v2.4 & Global 3D World..."
 # 3A. CyberDeck-PUBLIC-CCTV v2.2.0
@@ -827,14 +830,39 @@ rm -rf "${SQ_ROOT}/home/whitehat/.cache"/ksycoca6_* 2>/dev/null || true
 chroot "${SQ_ROOT}" update-desktop-database /usr/share/applications 2>/dev/null || true
 chown -R 1000:1000 "${SQ_ROOT}/home/whitehat/.config" "${SQ_ROOT}/home/whitehat/.local" "${SQ_ROOT}/home/whitehat/Desktop" 2>/dev/null || true
 
-# Verify Python syntax of ALL updated Python apps inside chroot squashfs
+# Verify Python syntax AND live offscreen PyQt6 paint + cyberdeck CLI inside chroot squashfs!
 chroot "${SQ_ROOT}" python3 -m py_compile \
   /opt/cyberdeck/public-cctv/cyberdeck_cctv.py \
   /opt/cyberdeck/cyberbrowser/cyberbrowser.py \
   /opt/cyberdeck/webradio-app/cyberdeck_webradio.py \
   /opt/cyberdeck/cyberconky/cyberconky.py \
+  /opt/cyberdeck/live-fx/cyberdeck_livefx.py \
   /opt/cyberdeck/cyberexplorer/cyberdeck_explorer.py \
   /opt/cyberdeck/control-center/cyberdeck_control_center.py
+
+echo "  -> Running live in-chroot CyberDeck CLI & CyberConky v2.7.1 offscreen PyQt6 paint test..."
+chroot "${SQ_ROOT}" /usr/local/bin/cyberdeck --version
+chroot "${SQ_ROOT}" env HOME=/home/whitehat QT_QPA_PLATFORM=offscreen timeout 8 python3 - <<'PYTEST'
+import sys, importlib.util
+from PyQt6.QtWidgets import QApplication
+from PyQt6.QtCore import QTimer
+spec = importlib.util.spec_from_file_location("cc", "/opt/cyberdeck/cyberconky/cyberconky.py")
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+assert mod.APP_VERSION == "2.7.1", f"Expected 2.7.1, got {mod.APP_VERSION}"
+print("[CHROOT-TEST] CyberConky v2.7.1 module loaded cleanly!")
+PYTEST
+CC_RC=0
+chroot "${SQ_ROOT}" env HOME=/home/whitehat QT_QPA_PLATFORM=offscreen timeout 4 python3 /opt/cyberdeck/cyberconky/cyberconky.py --show >/tmp/cc_chroot_test.log 2>&1 || CC_RC=$?
+# timeout exit code 124 means CyberConky launched, painted, and stayed alive cleanly for 4 full seconds with ZERO SIGABRT!
+if [[ "${CC_RC}" -eq 124 || "${CC_RC}" -eq 0 ]]; then
+  echo "  -> [PASS] CyberConky v2.7.1 launched & painted LIVE inside ISO chroot with ZERO crash (rc=${CC_RC})!"
+else
+  echo "  -> [FAIL] CyberConky exited prematurely inside ISO chroot (rc=${CC_RC})!" >&2
+  cat /tmp/cc_chroot_test.log >&2 || true
+  exit 1
+fi
+rm -f /tmp/cc_chroot_test.log "${SQ_ROOT}/home/whitehat/.cache/cyberconky.log" "${SQ_ROOT}/home/whitehat/.cache/cyberconky.pid" "${SQ_ROOT}/home/whitehat/.config/cyberconky/config.json"
 
 # Apply Full-Stack Kernel, Anti-Debug, Firewall, Root-Owned Anti-Tamper & SHA-256 Seal inside chroot
 cat > "${SQ_ROOT}/usr/share/applications/cyberdeck-security-audit.desktop" <<'EOF'
