@@ -1,8 +1,8 @@
 {
   "product": "CyberDeckOS PROFESSIONAL",
   "version": "v2.3.0",
-  "codename": "HoloNova Apex — Unified Holographic Boot, CyberExplorer v1.2, CyberConky v2.7 & SecOps Gaming Edition",
-  "releasedAtUtc": "2026-12-23T14:18:00Z",
+  "codename": "HoloNova Apex — Fail-Closed Zero-Real-ISP Shield v3.2, Resizable Multi-Column CyberConky v3.2, CyberBrowser v2.6 & Offline 60 FPS Minecraft",
+  "releasedAtUtc": "2026-12-23T18:10:00Z",
   "owner": "Cabin Castle (PinoyUnknown)",
   "developer": "Team White Hat / FuturisticSoftwares",
   "repository": "https://github.com/FuturisticSoftwares/CyberDeckOS",
@@ -11,19 +11,18 @@
     "versionedName": "CyberDeckOS-v2.3.0.iso",
     "architecture": "amd64",
     "bootModes": ["Legacy BIOS (ISOLINUX)", "UEFI (GRUB2 EFI)"],
-    "filesystem": "SquashFS 4.0 (zstd, 181,169 files)",
-    "sectors": 1747952,
-    "sizeBytes": 3579805696,
-    "sizeGiB": 3.33,
-    "sha256": "95261f9f2f420f054385950e1e1a2cae004c4d1836c17f882c6bd07b5244e363"
+    "filesystem": "SquashFS 4.0 (zstd, 182,621 files)",
+    "sectors": 1821464,
+    "sizeBytes": 3730358272,
+    "sizeGiB": 3.47,
+    "sha256": "23bf0fa2dcb53dab4e7625ef2f9fd36d614ba84c9043907a0adbcf37a2d8bdc7"
   },
   "highlights": [
-    "KDE Plasma 6 Application Launcher & CyberConky v2.7.1 Live UID-1000 Verified: Fixed root-owned ~/.cache regression, restored all 198 world-readable desktop launchers, pre-verified 510 KB ksycoca6 Application DB + live offscreen CyberConky v2.7.1 PyQt6 render + 0 root-owned files in /home/whitehat",
-    "Unified 'cyberdeck' Master CLI (/usr/local/bin/cyberdeck): cyberdeck, help, --version, info, apps, usage [topic], tools, doctor, --update, --upgrade, --conky [neon|holo|sphere|stealth], --firewall, --anon, --gaming, --security, --audit, --gpu, --sandbox, --steam, --explorer & --ai",
-    "CyberExplorer v1.2.0 Holographic File & Media Explorer: Automatic live thumbnails for all Images, SVGs, Videos (ffmpeg/ffmpegthumbnailer frame + duration pill), and Audio without clicking, background 60 FPS thread + disk cache, hover live-preview & multi-frame video scrubber, S/M/L thumbnail zoom, plus system-wide KDE/Dolphin thumbnailer plugins",
-    "Unified Holographic Boot -> Login -> Desktop: Plymouth animated neon-ring boot splash, KDE Plasma 6 SDDM QML holographic login theme + LightDM Web-Greeter drop-in, 20 Live Wallpaper & Counter-Rotating Gauge Lockscreen",
-    "Adaptive Firewall Auto-Rules Engine (Standard / Public-WiFi / VPN-Only / Lockdown), Safe Boot MAC Privacy, Hardened Firejail Browser & Air-Gapped Analysis Sandboxes, KSPP Kernel Hardening + SHA-256 Anti-Tamper Integrity Seal (195 files)",
-    "22 CyberDeck Control Center + Gaming/Security/Handheld Modes + Built-In Steam (VirtualBox CEF blank-white-window fix + 30-feed JSON telemetry + FS-Proton + LZ4 ZRAM + EarlyOOM + Preload + SSD I/O scheduler)",
-    "1-Click Self-Bootstrapping Zero-Bloat Updater (11 Update CyberDeck), Universal GPU Auto-Detector, Direct CyberSec Scanner Launchers with Usage Sheets, Built-In Local Ollama AI (qwen2.5:0.5b), Zero-Freeze Public CCTV v2.2, CyberBrowser v2.5, VirtualDisplay v2.2 (centered auto-fit WHITEHATDEV CyberShell) & CyberWorld 3D"
+    "CYBER // ANONYMOUS MODE v3.2.0 Fail-Closed Zero-Real-ISP Shield: Tails-grade Fail-Closed Kernel Kill-Switch + DNAT conntrack routing, immutable Tor DNS lock (127.0.0.1 +i), bundled tor-geoipdb (/usr/share/tor/geoip) + Tor Circuit Auto-Recovery Watchdog, 23 selectable Tor Exit Countries, 5 Multi-Identity Slots, Social-Safe ToS-compliant policy & Tor-First Verified Multi-Hop Relays",
+    "CyberBrowser v2.6.0 & Built-In Chromium Zero-Leak Policies: Enforces --force-webrtc-ip-handling-policy=disable_non_proxied_udp, --disable-quic, --disable-features=AsyncDns, automatic Geolocation hard-deny, Tor-Exit timezone sync, managed Chromium enterprise privacy policy, and Social-Safe first-party compliance",
+    "CyberConky v3.2.0 Resizable Left-Expanding Multi-Column HUD (UID-1000 Live PyQt6 Verified): Freely resizable edges/corners (Wayland & X11) + column switcher auto-reflowing 7 separated cards into 1C/2C/3C left panes — Live FPS, Real GPU VRAM/DRAM, WLAN/Wi-Fi, Bluetooth, per-core HTOP/BTOP monitor, Real-Time 15s multi-provider Tor-proof Crypto (Binance/Kraken/Coinbase/CoinGecko) + 60s 14-Currency Forex (ER-API/jsDelivr/ECB), Live Terminal/System Logs, Live Directory Tree (~), and minimal 8-20px Settings (Hide BG/Borders)",
+    "Minecraft / Luanti 60 FPS VirtualBox & 100% Offline Edition (/usr/local/bin/cyberdeck-minecraft): Multi-threaded LLVMpipe OpenGL 3.3 + disabled VM shader/post-processing bugs (crisp buttons/menus at 60 FPS), bundled official 100% offline minetest_game & pre-created Offline Survival and Creative worlds",
+    "Unified Full-System 16-Theme Engine v4.0 + KDE Plasma 6 UID-1000 Verified: Live theme-synced KDE [WM] window titlebars, HUD icon packs, PlasmaStyle SVGs, Konsole & 8 built-in HUD apps; 511 KB ksycoca6 Application DB & 0 root-owned files in /home/whitehat",
+    "Unified 'cyberdeck' Master CLI, CyberExplorer v1.2.0 live media thumbnails, Holographic Plymouth & SDDM login themes, Adaptive Firewall & Firejail Sandboxes, KSPP Kernel Hardening + SHA-256 Anti-Tamper Seal, 22 Control Center, Built-In Steam (VirtualBox CEF fix + 30-feed telemetry), Local Ollama AI (qwen2.5:0.5b), Public CCTV v2.2, VirtualDisplay v2.2 & CyberWorld 3D"
   ]
 }
