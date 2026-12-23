@@ -149,12 +149,13 @@ cp -f "${WIN_CD}/apps/live-fx/cyberdeck_livefx.py" "${SQ_ROOT}/opt/cyberdeck/liv
 cp -f "${WIN_CD}/apps/gpu-manager/cyberdeck_gpu_gui.py" "${SQ_ROOT}/opt/cyberdeck/gpu-manager/cyberdeck_gpu_gui.py"
 cp -f "${WIN_CD}/apps/cyberexplorer/cyberdeck_explorer.py" "${SQ_ROOT}/opt/cyberdeck/cyberexplorer/cyberdeck_explorer.py"
 cp -f "${WIN_CD}/scripts/cyberdeck-update.sh" "${SQ_ROOT}/usr/local/bin/cyberdeck-update"
+cp -f "${WIN_CD}/scripts/cyberdeck-cli.sh" "${SQ_ROOT}/usr/local/bin/cyberdeck"
 cp -f "${WIN_CD}/scripts/cyberdeck-gpu-autodriver.sh" "${SQ_ROOT}/usr/local/bin/cyberdeck-gpu-detect"
 cp -f "${WIN_CD}/scripts/cyberdeck-security-hardening.sh" "${SQ_ROOT}/usr/local/bin/cyberdeck-harden"
 cp -f "${WIN_CD}/scripts/cybersec-term.sh" "${SQ_ROOT}/usr/local/bin/cybersec-term"
 cp -f "${WIN_CD}/desktop/themes/cyberdeck-theme-switch.sh" "${SQ_ROOT}/usr/local/bin/cyberdeck-theme"
 cp -f "${WIN_CD}/desktop/terminal/cyberdeck-banner.sh" "${SQ_ROOT}/etc/profile.d/cyberdeck-banner.sh"
-sed -i 's/\r$//' "${SQ_ROOT}/usr/local/bin/cyberdeck-update" "${SQ_ROOT}/usr/local/bin/cyberdeck-gpu-detect" "${SQ_ROOT}/usr/local/bin/cyberdeck-harden" "${SQ_ROOT}/usr/local/bin/cybersec-term" "${SQ_ROOT}/usr/local/bin/cyberdeck-theme" "${SQ_ROOT}/etc/profile.d/cyberdeck-banner.sh"
+sed -i 's/\r$//' "${SQ_ROOT}/usr/local/bin/cyberdeck-update" "${SQ_ROOT}/usr/local/bin/cyberdeck" "${SQ_ROOT}/usr/local/bin/cyberdeck-gpu-detect" "${SQ_ROOT}/usr/local/bin/cyberdeck-harden" "${SQ_ROOT}/usr/local/bin/cybersec-term" "${SQ_ROOT}/usr/local/bin/cyberdeck-theme" "${SQ_ROOT}/etc/profile.d/cyberdeck-banner.sh"
 cat > "${SQ_ROOT}/usr/local/bin/cyberdeck-explorer" <<'EOF'
 #!/usr/bin/env bash
 exec python3 /opt/cyberdeck/cyberexplorer/cyberdeck_explorer.py "$@"
@@ -167,6 +168,7 @@ chmod +x "${SQ_ROOT}/opt/cyberdeck/webradio-app/cyberdeck_webradio.py" \
          "${SQ_ROOT}/opt/cyberdeck/cyberexplorer/cyberdeck_explorer.py" \
          "${SQ_ROOT}/usr/local/bin/cyberdeck-explorer" \
          "${SQ_ROOT}/usr/local/bin/cyberdeck-update" \
+         "${SQ_ROOT}/usr/local/bin/cyberdeck" \
          "${SQ_ROOT}/usr/local/bin/cyberdeck-gpu-detect" \
          "${SQ_ROOT}/usr/local/bin/cyberdeck-harden" \
          "${SQ_ROOT}/usr/local/bin/cybersec-term" \

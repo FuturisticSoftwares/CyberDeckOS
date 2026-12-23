@@ -376,6 +376,12 @@ WPDTP
     fi
     echo "[APPLIED] 21 CyberExplorer HUD v1.2.0 (Live Image/Video/Audio Thumbnails + Hover Preview) & System Thumbnailers installed!"
   fi
+  if [[ -f "${src}/scripts/cyberdeck-cli.sh" ]]; then
+    sudo cp -f "${src}/scripts/cyberdeck-cli.sh" /usr/local/bin/cyberdeck
+    sudo sed -i 's/\r$//' /usr/local/bin/cyberdeck
+    sudo chmod +x /usr/local/bin/cyberdeck
+    echo "[APPLIED] Unified 'cyberdeck' Master CLI (/usr/local/bin/cyberdeck) installed!"
+  fi
   if [[ -f "${src}/scripts/cybersec-term.sh" ]]; then
     sudo cp -f "${src}/scripts/cybersec-term.sh" /usr/local/bin/cybersec-term
     sudo sed -i 's/\r$//' /usr/local/bin/cybersec-term
