@@ -209,12 +209,12 @@ txt = re.sub(
 )
 
 if cc != "auto" and len(cc) == 2:
-    # For regions with sparse Tor exits (e.g., PH), include nearby APAC fallback so Tor always connects reliably
+    # Strongly prefer chosen Exit Country; StrictNodes 0 allows clean fallback instead of hanging forever if a country has sparse exits
     exit_spec = "{ph},{sg},{jp}" if cc == "ph" else f"{{{cc}}}"
     block = (
         "\n# === CYBER_ANONYMOUS_EXIT_POLICY ===\n"
         f"ExitNodes {exit_spec}\n"
-        "StrictNodes 1\n"
+        "StrictNodes 0\n"
         "# === END CYBER_ANONYMOUS_EXIT_POLICY ===\n"
     )
     txt = txt.rstrip() + "\n" + block
@@ -371,6 +371,18 @@ rotate_digital_fingerprint() {
   fi
 
   run_root hostname "${new_host}" 2>/dev/null || true
+  # Sync /etc/hosts immediately so sudo NEVER stalls with "unable to resolve host"!
+  if [[ ! -f "${BACKUP_DIR}/hosts.orig" && -f /etc/hosts ]]; then
+    run_root cp -f /etc/hosts "${BACKUP_DIR}/hosts.orig" 2>/dev/null || true
+  fi
+  run_root python3 - "${new_host}" <<'PYHOSTS' 2>/dev/null || true
+import re, sys
+nh = sys.argv[1]
+txt = open("/etc/hosts", "r", encoding="utf-8", errors="ignore").read()
+txt = re.sub(r"\n?# CYBER_ANON_HOST_START[\s\S]*?# CYBER_ANON_HOST_END\n?", "\n", txt)
+txt = txt.rstrip() + f"\n# CYBER_ANON_HOST_START\n127.0.1.1 {nh} cyberdeckos\n# CYBER_ANON_HOST_END\n"
+open("/etc/hosts", "w", encoding="utf-8").write(txt)
+PYHOSTS
 
   local mac_status="VIRTUALBOX-NAT SAFE SHIELD"
   local virt_env
@@ -415,6 +427,9 @@ restore_digital_fingerprint() {
     local orig_host
     orig_host="$(cat "${BACKUP_DIR}/hostname.orig" 2>/dev/null || echo cyberdeckos)"
     [[ -n "${orig_host}" ]] && run_root hostname "${orig_host}" 2>/dev/null || true
+  fi
+  if [[ -f "${BACKUP_DIR}/hosts.orig" ]]; then
+    run_root cp -f "${BACKUP_DIR}/hosts.orig" /etc/hosts 2>/dev/null || true
   fi
   run_root rm -f "${FP_FILE}"
 }
@@ -764,8 +779,8 @@ import json, subprocess, sys
 active = sys.argv[1] == "true"
 socks = sys.argv[2]
 
-def curl_json(url, use_socks=False, timeout=10):
-    cmd = ["curl", "-fsSL", "--max-time", str(timeout)]
+def curl_json(url, use_socks=False, timeout=8):
+    cmd = ["curl", "-fsSL", "--connect-timeout", "5", "--max-time", str(timeout)]
     if use_socks:
         cmd += ["--socks5-hostname", f"127.0.0.1:{socks}"]
     cmd.append(url)
@@ -775,8 +790,8 @@ def curl_json(url, use_socks=False, timeout=10):
     except Exception:
         return None
 
-def curl_text(url, use_socks=False, timeout=8, ipv6=False):
-    cmd = ["curl", "-fsSL", "--max-time", str(timeout)]
+def curl_text(url, use_socks=False, timeout=6, ipv6=False):
+    cmd = ["curl", "-fsSL", "--connect-timeout", "4", "--max-time", str(timeout)]
     cmd.append("-6" if ipv6 else "-4")
     if use_socks:
         cmd += ["--socks5-hostname", f"127.0.0.1:{socks}"]
@@ -860,7 +875,7 @@ relay = load_j(relay_path)
 recent_logs = []
 if log_path and os.path.exists(log_path):
     try:
-        recent_logs = [ln.strip() for ln in open(log_path, "r", encoding="utf-8", errors="ignore").read().splitlines() if ln.strip()][-4:]
+        recent_logs = [ln.strip() for ln in open(log_path, "r", encoding="utf-8", errors="ignore").read().splitlines() if ln.strip()][-6:]
     except Exception:
         recent_logs = []
 
@@ -993,14 +1008,19 @@ do_set_country() {
   printf "${C_CYN}[CYBER-ANON]${C_RST} Setting Tor Exit Country -> ${C_GRN}${cc}${C_RST}...\n"
   ensure_torrc
   apply_tor_exit_country "${cc}"
-  append_anon_log "EXIT COUNTRY SET -> ${cc} (StrictNodes)"
+  append_anon_log "EXIT COUNTRY SET -> ${cc} (Tor ExitNodes)"
   if is_active; then
     run_root systemctl reload tor@default 2>/dev/null || run_root systemctl restart tor@default 2>/dev/null || true
     tor_ctl_cmd "SIGNAL NEWNYM" >/dev/null
     tor_ctl_cmd "SIGNAL CLEARDNSCACHE" >/dev/null
     rotate_digital_fingerprint
-    sleep 4
+    sleep 5
     probe_and_publish_state 1
+    local cur_ip cur_geo
+    cur_ip="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("ipv4",""))' "${STATE_FILE}" 2>/dev/null || echo "")"
+    cur_geo="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("country",""))' "${STATE_FILE}" 2>/dev/null || echo "")"
+    [[ -n "${cur_ip}" ]] && append_anon_log "VERIFIED EXIT -> ${cur_ip} (${cur_geo})"
+    probe_and_publish_state 0
   else
     probe_and_publish_state 0
   fi
@@ -1008,8 +1028,16 @@ do_set_country() {
 }
 
 do_set_identity() {
-  local slot="${1:-1}"
+  local raw_slot="${1:-1}"
+  # Support single slot (1-5) OR comma-separated multi-slot decoy list (e.g. 1,2,3,4,5)
+  local slot="${raw_slot%%,*}"
+  slot="${slot//[^1-5]/}"
+  slot="${slot:0:1}"
   [[ "${slot}" =~ ^[1-5]$ ]] || slot="1"
+  if [[ "${raw_slot}" == *,* ]]; then
+    set_profile_kv "decoy_slots" "${raw_slot}"
+    append_anon_log "MULTI-ID DECOY POOL -> [${raw_slot}] (Active: ID-0${slot})"
+  fi
   local slot_cc="CH"
   case "${slot}" in
     1) slot_cc="CH" ;;

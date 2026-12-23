@@ -765,8 +765,8 @@ desktops=\0
 desktopsrule=2
 noborder=true
 noborderrule=2
-position=1590,6
-positionrule=2
+position=1572,6
+positionrule=3
 skippager=true
 skippagerrule=2
 skipswitcher=true
@@ -1011,11 +1011,11 @@ for req_app in cyberconky.desktop cyberdeck-explorer.desktop cyberdeck-control-c
 done
 echo "  -> [PASS] Core launchers verified world-readable in /usr/share/applications/!"
 
-echo "  -> [GATE 3/3] Testing CyberConky v2.7.2 live offscreen PyQt6 paint as user whitehat (UID 1000)..."
+echo "  -> [GATE 3/3] Testing CyberConky v2.9.1 live offscreen PyQt6 paint as user whitehat (UID 1000)..."
 CC_RC=0
 chroot "${SQ_ROOT}" su -s /bin/bash whitehat -c 'QT_QPA_PLATFORM=offscreen timeout 4 python3 /opt/cyberdeck/cyberconky/cyberconky.py --show' >/tmp/cc_chroot_test.log 2>&1 || CC_RC=$?
 if [[ "${CC_RC}" -eq 124 || "${CC_RC}" -eq 0 ]]; then
-  echo "  -> [PASS] CyberConky v2.7.2 launched & painted LIVE as whitehat (UID 1000) with ZERO crash (rc=${CC_RC})!"
+  echo "  -> [PASS] CyberConky v2.9.1 launched & painted LIVE as whitehat (UID 1000) with ZERO crash (rc=${CC_RC})!"
   cat "${SQ_ROOT}/home/whitehat/.cache/cyberconky.log" 2>/dev/null | tail -n 5 || true
 else
   echo "  -> [FAIL] CyberConky exited prematurely as whitehat (rc=${CC_RC})!" >&2
