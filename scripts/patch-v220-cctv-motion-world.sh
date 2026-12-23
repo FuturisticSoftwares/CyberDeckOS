@@ -37,6 +37,8 @@ mkdir -p "${ISO_ROOT}" "${SQ_ROOT}"
 xorriso -osirrox on -indev "${SRC_ISO}" -extract / "${ISO_ROOT}" 2>&1 | tail -n 6
 chmod -R u+w "${ISO_ROOT}"
 unsquashfs -f -d "${SQ_ROOT}" "${ISO_ROOT}/live/filesystem.squashfs" | tail -n 6
+echo "  -> [FORENSIC] Pre-patch /home/whitehat ownership check:"
+ls -ld "${SQ_ROOT}/home/whitehat" "${SQ_ROOT}/home/whitehat/.cache" "${SQ_ROOT}/home/whitehat/.config" 2>/dev/null || true
 
 echo "[2/6] Verifying GPU drivers, yt-dlp, ffmpeg, Plymouth, Firejail, Thumbnailers & Ollama inside chroot..."
 if [[ -x "${SQ_ROOT}/usr/bin/plymouth" && -x "${SQ_ROOT}/usr/bin/firejail" && -x "${SQ_ROOT}/usr/bin/ffmpegthumbnailer" && -x "${SQ_ROOT}/usr/local/bin/yt-dlp" && -x "${SQ_ROOT}/usr/bin/earlyoom" ]]; then
@@ -568,7 +570,7 @@ cp -f "${WIN_ROOT}/assets/data/live-cyber-snapshot.json" "${SQ_ROOT}/opt/cyberde
 cp -f "${WIN_ROOT}/backend/server.mjs" "${SQ_ROOT}/opt/cyberdeck/world-3d/backend/server.mjs"
 chown -R 1000:1000 "${SQ_ROOT}/opt/cyberdeck/world-3d" 2>/dev/null || true
 
-echo "[4/6] Installing CyberConky v2.6.2 Bulletproof Plasma 6 Auto-Display & Proper Launcher Category..."
+echo "[4/6] Installing CyberConky v2.7.1 Bulletproof Plasma 6 Auto-Display, Restoring All Launchers & Verifying as UID 1000..."
 mkdir -p "${SQ_ROOT}/opt/cyberdeck/cyberconky"
 cp -f "${WIN_ROOT}/CyberConky/cyberconky.py" "${SQ_ROOT}/opt/cyberdeck/cyberconky/cyberconky.py"
 chmod +x "${SQ_ROOT}/opt/cyberdeck/cyberconky/cyberconky.py"
@@ -586,7 +588,21 @@ for arg in "$@"; do
   [[ "$arg" == "--autostart" ]] && IS_AUTOSTART="true"
 done
 
-if [[ -z "${DISPLAY:-}" || -z "${XAUTHORITY:-}" || -z "${WAYLAND_DISPLAY:-}" || -z "${DBUS_SESSION_BUS_ADDRESS:-}" ]]; then
+# 1) Inherit live session display env from systemd --user (works even under KSPP yama.ptrace_scope=2!)
+if command -v systemctl >/dev/null 2>&1; then
+  while IFS= read -r kv; do
+    case "$kv" in
+      DISPLAY=*) [[ -z "${DISPLAY:-}" ]] && export "$kv" ;;
+      WAYLAND_DISPLAY=*) [[ -z "${WAYLAND_DISPLAY:-}" ]] && export "$kv" ;;
+      XAUTHORITY=*) [[ -z "${XAUTHORITY:-}" ]] && export "$kv" ;;
+      DBUS_SESSION_BUS_ADDRESS=*) [[ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ]] && export "$kv" ;;
+      XDG_SESSION_TYPE=*) [[ -z "${XDG_SESSION_TYPE:-}" ]] && export "$kv" ;;
+    esac
+  done < <(systemctl --user show-environment 2>/dev/null || true)
+fi
+
+# 2) Fallback: read plasmashell environ if accessible
+if [[ -z "${DISPLAY:-}" || -z "${WAYLAND_DISPLAY:-}" || -z "${XDG_SESSION_TYPE:-}" ]]; then
   PPID_PLASMA="$(pgrep -u "${UID_NUM}" -x plasmashell | head -n 1 || true)"
   if [[ -n "${PPID_PLASMA}" && -r "/proc/${PPID_PLASMA}/environ" ]]; then
     while IFS= read -r -d '' kv; do
@@ -597,8 +613,20 @@ if [[ -z "${DISPLAY:-}" || -z "${XAUTHORITY:-}" || -z "${WAYLAND_DISPLAY:-}" || 
         DBUS_SESSION_BUS_ADDRESS=*) [[ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ]] && export "$kv" ;;
         XDG_SESSION_TYPE=*) [[ -z "${XDG_SESSION_TYPE:-}" ]] && export "$kv" ;;
       esac
-    done < "/proc/${PPID_PLASMA}/environ"
+    done < "/proc/${PPID_PLASMA}/environ" 2>/dev/null || true
   fi
+fi
+
+# 3) Fallback: probe live Wayland / X11 sockets directly
+if [[ -z "${WAYLAND_DISPLAY:-}" && -d "${XDG_RUNTIME_DIR}" ]]; then
+  for ws in "${XDG_RUNTIME_DIR}"/wayland-*; do
+    [[ -S "$ws" ]] && export WAYLAND_DISPLAY="$(basename "$ws")" && break
+  done
+fi
+if [[ -z "${DISPLAY:-}" ]]; then
+  for xs in /tmp/.X11-unix/X*; do
+    [[ -S "$xs" ]] && export DISPLAY=":${xs##*X}" && break
+  done
 fi
 
 if [[ "${IS_AUTOSTART}" != "true" ]]; then
@@ -608,13 +636,13 @@ if [[ "${IS_AUTOSTART}" != "true" ]]; then
 fi
 
 if [[ -z "${QT_QPA_PLATFORM:-}" ]]; then
-  if [[ "${XDG_SESSION_TYPE:-}" == "wayland" && -n "${WAYLAND_DISPLAY:-}" ]]; then
+  if [[ "${XDG_SESSION_TYPE:-}" == "wayland" && -n "${WAYLAND_DISPLAY:-}" && -S "${XDG_RUNTIME_DIR}/${WAYLAND_DISPLAY}" ]]; then
     export QT_QPA_PLATFORM=wayland
   elif [[ -n "${DISPLAY:-}" ]]; then
     SNUM="${DISPLAY#:}"; SNUM="${SNUM%%.*}"
     [[ -S "/tmp/.X11-unix/X${SNUM}" ]] && export QT_QPA_PLATFORM=xcb
   fi
-  if [[ -z "${QT_QPA_PLATFORM:-}" && -n "${WAYLAND_DISPLAY:-}" ]]; then
+  if [[ -z "${QT_QPA_PLATFORM:-}" && -n "${WAYLAND_DISPLAY:-}" && -S "${XDG_RUNTIME_DIR}/${WAYLAND_DISPLAY}" ]]; then
     export QT_QPA_PLATFORM=wayland
   fi
   if [[ -z "${QT_QPA_PLATFORM:-}" ]]; then
@@ -634,7 +662,7 @@ EXTRA_ARGS=("$@")
 python3 /opt/cyberdeck/cyberconky/cyberconky.py "${EXTRA_ARGS[@]}" >> "${LOG_FILE}" 2>&1
 RC=$?
 if [[ "${RC}" -ne 0 ]]; then
-  if [[ "${QT_QPA_PLATFORM:-}" == "xcb" && -n "${WAYLAND_DISPLAY:-}" ]]; then
+  if [[ "${QT_QPA_PLATFORM:-}" == "xcb" && -n "${WAYLAND_DISPLAY:-}" && -S "${XDG_RUNTIME_DIR}/${WAYLAND_DISPLAY}" ]]; then
     echo "[WARN] CyberConky xcb exited (${RC}), retrying on wayland..." >> "${LOG_FILE}"
     export QT_QPA_PLATFORM=wayland
     exec python3 /opt/cyberdeck/cyberconky/cyberconky.py "${EXTRA_ARGS[@]}" >> "${LOG_FILE}" 2>&1
@@ -656,20 +684,17 @@ chmod +x "${SQ_ROOT}/usr/local/bin/cyberconky"
 # IMPORTANT: Foreground `exec` so KDE Plasma 6 systemd-xdg-autostart-generator NEVER cgroup-kills CyberConky!
 cat > "${SQ_ROOT}/usr/local/bin/cyberconky-autostart" <<'EOF'
 #!/usr/bin/env bash
-# Bulletproof CyberConky v2.7.0 Foreground Plasma 6 Launcher (NEVER killed by systemd cgroup!)
+# Bulletproof CyberConky v2.7.1 Foreground Plasma 6 Launcher (NEVER killed by systemd cgroup!)
 UID_NUM="$(id -u)"
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/${UID_NUM}}"
 export HOME="${HOME:-/home/whitehat}"
 LOG_FILE="${HOME}/.cache/cyberconky.log"
 mkdir -p "${HOME}/.cache" 2>/dev/null || true
 
-# Wait up to 45s for plasmashell AND a live Wayland/X11 display socket
+# Wait up to 45s for plasmashell AND a live Wayland or X11 display socket
 for _ in $(seq 1 45); do
   if pgrep -u "${UID_NUM}" -x plasmashell >/dev/null 2>&1; then
-    if [[ -n "${WAYLAND_DISPLAY:-}" && -S "${XDG_RUNTIME_DIR}/${WAYLAND_DISPLAY}" ]]; then
-      break
-    fi
-    if ls /tmp/.X11-unix/X* >/dev/null 2>&1; then
+    if ls "${XDG_RUNTIME_DIR}"/wayland-* >/dev/null 2>&1 || ls /tmp/.X11-unix/X* >/dev/null 2>&1; then
       break
     fi
   fi
@@ -677,16 +702,15 @@ for _ in $(seq 1 45); do
 done
 sleep 2
 
-# Inherit live DISPLAY / WAYLAND_DISPLAY / XAUTHORITY / DBUS from plasmashell
-PPID_PLASMA="$(pgrep -u "${UID_NUM}" -x plasmashell | head -n 1 || true)"
-if [[ -n "${PPID_PLASMA}" && -r "/proc/${PPID_PLASMA}/environ" ]]; then
-  while IFS= read -r -d '' kv; do
+# Inherit live session display env from systemd --user (Yama-safe)
+if command -v systemctl >/dev/null 2>&1; then
+  while IFS= read -r kv; do
     case "$kv" in
       DISPLAY=*|WAYLAND_DISPLAY=*|XAUTHORITY=*|DBUS_SESSION_BUS_ADDRESS=*|XDG_SESSION_TYPE=*)
         export "$kv"
         ;;
     esac
-  done < "/proc/${PPID_PLASMA}/environ"
+  done < <(systemctl --user show-environment 2>/dev/null || true)
 fi
 
 # Prevent duplicates
@@ -701,11 +725,10 @@ chmod +x "${SQ_ROOT}/usr/local/bin/cyberconky-autostart"
 
 # Native KDE Plasma 6 systemd --user service (auto-starts right after plasma-workspace.target + restarts if needed!)
 mkdir -p "${SQ_ROOT}/etc/systemd/user/plasma-workspace.target.wants" \
-         "${SQ_ROOT}/etc/systemd/user/default.target.wants" \
-         "${SQ_ROOT}/etc/xdg/menus/plasma-applications-merged"
+         "${SQ_ROOT}/etc/systemd/user/default.target.wants"
 cat > "${SQ_ROOT}/etc/systemd/user/cyberconky.service" <<'EOF'
 [Unit]
-Description=CyberConky v2.7.0 Transparent Right-Panel Tactical HUD
+Description=CyberConky v2.7.1 Transparent Right-Panel Tactical HUD
 After=plasma-workspace.target plasma-plasmashell.service
 PartOf=graphical-session.target
 
@@ -747,16 +770,40 @@ mkdir -p "${SQ_ROOT}/home/whitehat/.config/autostart" "${SQ_ROOT}/home/whitehat/
 cp -f "${SQ_ROOT}/etc/skel/.config/kwinrulesrc" "${SQ_ROOT}/home/whitehat/.config/kwinrulesrc"
 rm -f "${SQ_ROOT}/home/whitehat/.config/cyberconky/config.json"
 
-# ZERO "Lost & Found" cleanup: remove ALL legacy CyberConky desktop files by name & content, and mirror XDG menu to plasma-applications-merged
+# Restore ALL Desktop launchers (01..22 except 19-cyberconky) into /usr/share/applications/ so zero system launchers are missing!
+for dsk in "${SQ_ROOT}/etc/skel/Desktop/"*.desktop; do
+  [[ -f "${dsk}" ]] || continue
+  bname="$(basename "${dsk}")"
+  [[ "${bname}" == "19-cyberconky.desktop" ]] && continue
+  if [[ ! -f "${SQ_ROOT}/usr/share/applications/${bname}" ]]; then
+    cp -f "${dsk}" "${SQ_ROOT}/usr/share/applications/${bname}"
+  fi
+done
+if [[ -f "${SQ_ROOT}/etc/skel/Desktop/01-cyberbrowser.desktop" && ! -f "${SQ_ROOT}/usr/share/applications/cyberbrowser.desktop" ]]; then
+  cp -f "${SQ_ROOT}/etc/skel/Desktop/01-cyberbrowser.desktop" "${SQ_ROOT}/usr/share/applications/cyberbrowser.desktop"
+fi
+if [[ -f "${SQ_ROOT}/etc/skel/Desktop/03-cyberworld.desktop" && ! -f "${SQ_ROOT}/usr/share/applications/cyberdeck-world.desktop" ]]; then
+  cp -f "${SQ_ROOT}/etc/skel/Desktop/03-cyberworld.desktop" "${SQ_ROOT}/usr/share/applications/cyberdeck-world.desktop"
+fi
+
+# ZERO "Lost & Found" cleanup: SURGICALLY remove ONLY legacy CyberConky .desktop files (match ^Name= or ^Exec=, NEVER Comment=!)
 rm -f \
   "${SQ_ROOT}/usr/share/applications/cyberdeck-settings-conky.desktop" \
   "${SQ_ROOT}/usr/share/applications/cyberdeck-conky.desktop" \
   "${SQ_ROOT}/usr/share/applications/19-cyberconky.desktop" 2>/dev/null || true
-for old_cc in $(grep -lriE 'CyberConky|cyberconky' "${SQ_ROOT}/usr/share/applications/" 2>/dev/null || true); do
-  [[ "${old_cc}" == "${SQ_ROOT}/usr/share/applications/cyberconky.desktop" ]] && continue
-  rm -f "${old_cc}" 2>/dev/null || true
+for df in "${SQ_ROOT}/usr/share/applications/"*.desktop; do
+  [[ -f "${df}" ]] || continue
+  [[ "$(basename "${df}")" == "cyberconky.desktop" ]] && continue
+  if grep -qE '^(Name=.*CyberConky|Exec=.*cyberconky)' "${df}" 2>/dev/null; then
+    rm -f "${df}" 2>/dev/null || true
+  fi
 done
-if [[ -f "${SQ_ROOT}/etc/xdg/menus/applications-merged/cyberdeckos-tools.menu" ]]; then
+
+# Inspect plasma-applications.menu before touching merge dirs (avoid duplicate menu merge conflicts!)
+if [[ -f "${SQ_ROOT}/etc/xdg/menus/plasma-applications.menu" ]] && grep -q "applications-merged" "${SQ_ROOT}/etc/xdg/menus/plasma-applications.menu" 2>/dev/null; then
+  rm -f "${SQ_ROOT}/etc/xdg/menus/plasma-applications-merged/cyberdeckos-tools.menu" 2>/dev/null || true
+elif [[ -f "${SQ_ROOT}/etc/xdg/menus/applications-merged/cyberdeckos-tools.menu" ]]; then
+  mkdir -p "${SQ_ROOT}/etc/xdg/menus/plasma-applications-merged"
   cp -f "${SQ_ROOT}/etc/xdg/menus/applications-merged/cyberdeckos-tools.menu" "${SQ_ROOT}/etc/xdg/menus/plasma-applications-merged/cyberdeckos-tools.menu"
 fi
 if [[ -f "${SQ_ROOT}/usr/share/applications/conky.desktop" ]]; then
@@ -816,6 +863,7 @@ Categories=System;Monitor;Utility;X-CyberDeck-HUD;X-CyberDeck-Core;
 EOF
 chmod +x "${SQ_ROOT}/etc/skel/Desktop/19-cyberconky.desktop"
 cp -f "${SQ_ROOT}/etc/skel/Desktop/19-cyberconky.desktop" "${SQ_ROOT}/home/whitehat/Desktop/19-cyberconky.desktop"
+
 # Guarantee ZERO Lost & Found menu items across ALL CyberDeckOS desktop files!
 for df in "${SQ_ROOT}/usr/share/applications/"*cyber*.desktop "${SQ_ROOT}/usr/share/applications/"[0-9][0-9]-*.desktop; do
   [[ -f "${df}" ]] || continue
@@ -826,11 +874,72 @@ for df in "${SQ_ROOT}/usr/share/applications/"*cyber*.desktop "${SQ_ROOT}/usr/sh
     sed -i 's|^Categories=|Categories=System;Utility;|' "${df}"
   fi
 done
-rm -rf "${SQ_ROOT}/home/whitehat/.cache"/ksycoca6_* 2>/dev/null || true
-chroot "${SQ_ROOT}" update-desktop-database /usr/share/applications 2>/dev/null || true
-chown -R 1000:1000 "${SQ_ROOT}/home/whitehat/.config" "${SQ_ROOT}/home/whitehat/.local" "${SQ_ROOT}/home/whitehat/Desktop" 2>/dev/null || true
 
-# Verify Python syntax AND live offscreen PyQt6 paint + cyberdeck CLI inside chroot squashfs!
+# Auto-audit & repair bottom panel pinned launchers so ZERO blank white document icons appear!
+python3 - "${SQ_ROOT}" <<'PYPANEL'
+import re, sys
+from pathlib import Path
+
+sq = Path(sys.argv[1])
+apps_dir = sq / "usr" / "share" / "applications"
+existing = {p.name for p in apps_dir.glob("*.desktop")}
+print(f"  -> [AUDIT] Total .desktop files in /usr/share/applications/: {len(existing)}")
+
+for rc in [
+    sq / "etc/skel/.config/plasma-org.kde.plasma.desktop-appletsrc",
+    sq / "home/whitehat/.config/plasma-org.kde.plasma.desktop-appletsrc",
+]:
+    if not rc.exists():
+        continue
+    txt = rc.read_text(encoding="utf-8", errors="ignore")
+    for lm in re.finditer(r"^launchers=(.+)$", txt, flags=re.MULTILINE):
+        print(f"  -> [AUDIT] {rc.name} launchers BEFORE: {lm.group(1)}")
+    def fix_launchers(m):
+        items = [x.strip() for x in m.group(1).split(",") if x.strip()]
+        fixed = []
+        for item in items:
+            if item.startswith("applications:"):
+                fname = item.split(":", 1)[1]
+                if fname not in existing:
+                    cand = None
+                    if "dolphin" in fname and "cyberdeck-explorer.desktop" in existing:
+                        cand = "cyberdeck-explorer.desktop"
+                    elif "cyberbrowser" in fname and "01-cyberbrowser.desktop" in existing:
+                        cand = "01-cyberbrowser.desktop"
+                    elif "konsole" in fname and "org.kde.konsole.desktop" in existing:
+                        cand = "org.kde.konsole.desktop"
+                    elif "systemsettings" in fname and "systemsettings.desktop" in existing:
+                        cand = "systemsettings.desktop"
+                    if cand:
+                        print(f"  -> [PANEL-FIX] Remapped missing launcher {fname} -> {cand}")
+                        item = f"applications:{cand}"
+                    else:
+                        print(f"  -> [PANEL-FIX] Dropping broken/missing pinned launcher: {fname}")
+                        continue
+            if item not in fixed:
+                fixed.append(item)
+        return "launchers=" + ",".join(fixed)
+    new_txt = re.sub(r"^launchers=(.+)$", fix_launchers, txt, flags=re.MULTILINE)
+    if new_txt != txt:
+        rc.write_text(new_txt, encoding="utf-8")
+        for lm in re.finditer(r"^launchers=(.+)$", new_txt, flags=re.MULTILINE):
+            print(f"  -> [AUDIT] {rc.name} launchers AFTER : {lm.group(1)}")
+PYPANEL
+
+# Apply Full-Stack Kernel, Anti-Debug, Firewall, Root-Owned Anti-Tamper & SHA-256 Seal BEFORE final user perms & whitehat tests!
+cat > "${SQ_ROOT}/usr/share/applications/cyberdeck-security-audit.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=CyberDeck Security & Kernel Audit
+Comment=Verify KSPP Kernel Hardening, Firewall, AppArmor, Loopback Lock & SHA-256 Anti-Tamper Seal
+Exec=konsole --hold -e bash -c "sudo /usr/local/bin/cyberdeck-harden --audit"
+Icon=security-high
+Terminal=false
+Categories=System;Utility;X-CyberDeck-Settings;X-CyberDeck-HUD;
+EOF
+chroot "${SQ_ROOT}" /usr/local/bin/cyberdeck-harden --apply || true
+
+# Verify Python syntax across all CyberDeckOS apps (runs as root on /opt/cyberdeck, touches zero /home/whitehat files!)
 chroot "${SQ_ROOT}" python3 -m py_compile \
   /opt/cyberdeck/public-cctv/cyberdeck_cctv.py \
   /opt/cyberdeck/cyberbrowser/cyberbrowser.py \
@@ -840,42 +949,76 @@ chroot "${SQ_ROOT}" python3 -m py_compile \
   /opt/cyberdeck/cyberexplorer/cyberdeck_explorer.py \
   /opt/cyberdeck/control-center/cyberdeck_control_center.py
 
-echo "  -> Running live in-chroot CyberDeck CLI & CyberConky v2.7.1 offscreen PyQt6 paint test..."
-chroot "${SQ_ROOT}" /usr/local/bin/cyberdeck --version
-chroot "${SQ_ROOT}" env HOME=/home/whitehat QT_QPA_PLATFORM=offscreen timeout 8 python3 - <<'PYTEST'
-import sys, importlib.util
-from PyQt6.QtWidgets import QApplication
-from PyQt6.QtCore import QTimer
-spec = importlib.util.spec_from_file_location("cc", "/opt/cyberdeck/cyberconky/cyberconky.py")
-mod = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(mod)
-assert mod.APP_VERSION == "2.7.1", f"Expected 2.7.1, got {mod.APP_VERSION}"
-print("[CHROOT-TEST] CyberConky v2.7.1 module loaded cleanly!")
-PYTEST
+# ENFORCE WORLD-READABLE XDG/ICON PERMISSIONS & 100% WHITEHAT (1000:1000) OWNERSHIP ON /home/whitehat!
+chmod 0755 "${SQ_ROOT}/usr/share/applications" "${SQ_ROOT}/etc/xdg/menus" "${SQ_ROOT}/usr/share/desktop-directories" 2>/dev/null || true
+chmod 0644 "${SQ_ROOT}/usr/share/applications/"*.desktop 2>/dev/null || true
+chmod 0644 "${SQ_ROOT}/etc/xdg/menus/applications-merged/"*.menu 2>/dev/null || true
+[[ -d "${SQ_ROOT}/etc/xdg/menus/plasma-applications-merged" ]] && chmod 0755 "${SQ_ROOT}/etc/xdg/menus/plasma-applications-merged" && chmod 0644 "${SQ_ROOT}/etc/xdg/menus/plasma-applications-merged/"*.menu 2>/dev/null || true
+chroot "${SQ_ROOT}" update-desktop-database /usr/share/applications 2>/dev/null || true
+
+mkdir -p "${SQ_ROOT}/home/whitehat/.cache" \
+         "${SQ_ROOT}/home/whitehat/.config/autostart" \
+         "${SQ_ROOT}/home/whitehat/.config/cyberconky" \
+         "${SQ_ROOT}/home/whitehat/.local/share/applications" \
+         "${SQ_ROOT}/home/whitehat/Desktop"
+rm -rf "${SQ_ROOT}/home/whitehat/.cache"/ksycoca6_* "${SQ_ROOT}/home/whitehat/.cache"/cyberconky.* 2>/dev/null || true
+chown -R 1000:1000 "${SQ_ROOT}/home/whitehat"
+chmod 0755 "${SQ_ROOT}/home/whitehat" "${SQ_ROOT}/home/whitehat/.cache" "${SQ_ROOT}/home/whitehat/.config" "${SQ_ROOT}/home/whitehat/.local"
+chmod +x "${SQ_ROOT}/home/whitehat/Desktop/"*.desktop 2>/dev/null || true
+
+# LIVE IN-CHROOT VERIFICATION GATE **AS USER whitehat (UID 1000)**!
+# Proves 100% that KDE Kickoff KService DB (ksycoca6), cyberdeck CLI & CyberConky v2.7.1 ALL work as UID 1000!
+echo "  -> [GATE 1/3] Testing cyberdeck CLI as user whitehat (UID 1000)..."
+chroot "${SQ_ROOT}" su -s /bin/bash whitehat -c '/usr/local/bin/cyberdeck --version'
+
+echo "  -> [GATE 2/3] Building & verifying KDE Plasma 6 Application DB (kbuildsycoca6) as user whitehat (UID 1000)..."
+echo "  -> [AUDIT] Menu files under /etc/xdg/menus/:"
+find "${SQ_ROOT}/etc/xdg/menus" -maxdepth 2 -ls 2>/dev/null || true
+chroot "${SQ_ROOT}" su -s /bin/bash whitehat -c 'XDG_MENU_PREFIX=plasma- XDG_CONFIG_DIRS=/etc/xdg XDG_DATA_DIRS=/usr/local/share:/usr/share kbuildsycoca6 --noincremental' 2>&1 | tail -n 30
+KSY_FILE="$(ls -1 "${SQ_ROOT}/home/whitehat/.cache"/ksycoca6_* 2>/dev/null | head -n 1 || true)"
+if [[ -z "${KSY_FILE}" ]]; then
+  echo "  -> [FAIL] kbuildsycoca6 did NOT generate /home/whitehat/.cache/ksycoca6_*!" >&2
+  exit 1
+fi
+KSY_SIZE="$(stat -c%s "${KSY_FILE}")"
+KSY_UID="$(stat -c%u "${KSY_FILE}")"
+echo "  -> [PASS] KDE KService DB verified: $(basename "${KSY_FILE}") (${KSY_SIZE} bytes, owner UID=${KSY_UID})"
+if [[ "${KSY_SIZE}" -lt 50000 || "${KSY_UID}" -ne 1000 ]]; then
+  echo "  -> [FAIL] ksycoca6 DB too small (${KSY_SIZE} bytes) or wrong owner (UID=${KSY_UID})!" >&2
+  exit 1
+fi
+# Verify key apps exist in /usr/share/applications/ and are world-readable
+for req_app in cyberconky.desktop cyberdeck-explorer.desktop cyberdeck-control-center.desktop 11-update-cyberdeck.desktop org.kde.konsole.desktop; do
+  if [[ ! -r "${SQ_ROOT}/usr/share/applications/${req_app}" ]]; then
+    echo "  -> [FAIL] Required launcher missing or unreadable: /usr/share/applications/${req_app}" >&2
+    exit 1
+  fi
+done
+echo "  -> [PASS] Core launchers verified world-readable in /usr/share/applications/!"
+
+echo "  -> [GATE 3/3] Testing CyberConky v2.7.1 live offscreen PyQt6 paint as user whitehat (UID 1000)..."
 CC_RC=0
-chroot "${SQ_ROOT}" env HOME=/home/whitehat QT_QPA_PLATFORM=offscreen timeout 4 python3 /opt/cyberdeck/cyberconky/cyberconky.py --show >/tmp/cc_chroot_test.log 2>&1 || CC_RC=$?
-# timeout exit code 124 means CyberConky launched, painted, and stayed alive cleanly for 4 full seconds with ZERO SIGABRT!
+chroot "${SQ_ROOT}" su -s /bin/bash whitehat -c 'QT_QPA_PLATFORM=offscreen timeout 4 python3 /opt/cyberdeck/cyberconky/cyberconky.py --show' >/tmp/cc_chroot_test.log 2>&1 || CC_RC=$?
 if [[ "${CC_RC}" -eq 124 || "${CC_RC}" -eq 0 ]]; then
-  echo "  -> [PASS] CyberConky v2.7.1 launched & painted LIVE inside ISO chroot with ZERO crash (rc=${CC_RC})!"
+  echo "  -> [PASS] CyberConky v2.7.1 launched & painted LIVE as whitehat (UID 1000) with ZERO crash (rc=${CC_RC})!"
+  cat "${SQ_ROOT}/home/whitehat/.cache/cyberconky.log" 2>/dev/null | tail -n 5 || true
 else
-  echo "  -> [FAIL] CyberConky exited prematurely inside ISO chroot (rc=${CC_RC})!" >&2
+  echo "  -> [FAIL] CyberConky exited prematurely as whitehat (rc=${CC_RC})!" >&2
   cat /tmp/cc_chroot_test.log >&2 || true
+  cat "${SQ_ROOT}/home/whitehat/.cache/cyberconky.log" >&2 || true
   exit 1
 fi
 rm -f /tmp/cc_chroot_test.log "${SQ_ROOT}/home/whitehat/.cache/cyberconky.log" "${SQ_ROOT}/home/whitehat/.cache/cyberconky.pid" "${SQ_ROOT}/home/whitehat/.config/cyberconky/config.json"
 
-# Apply Full-Stack Kernel, Anti-Debug, Firewall, Root-Owned Anti-Tamper & SHA-256 Seal inside chroot
-cat > "${SQ_ROOT}/usr/share/applications/cyberdeck-security-audit.desktop" <<'EOF'
-[Desktop Entry]
-Type=Application
-Name=CyberDeck Security & Kernel Audit
-Comment=Verify KSPP Kernel Hardening, Firewall, AppArmor, Loopback Lock & SHA-256 Anti-Tamper Seal
-Exec=konsole --hold -e bash -c "sudo /usr/local/bin/cyberdeck-harden --audit"
-Icon=security-high
-Terminal=false
-Categories=X-CyberDeck-Settings;X-CyberDeck-HUD;System;Security;
-EOF
-chroot "${SQ_ROOT}" /usr/local/bin/cyberdeck-harden --apply || true
+# HARD SECURITY & OWNERSHIP ASSERTION: ZERO root-owned files allowed under /home/whitehat!
+chown -R 1000:1000 "${SQ_ROOT}/home/whitehat"
+ROOT_OWNED_COUNT="$(find "${SQ_ROOT}/home/whitehat" -uid 0 | wc -l | tr -d ' ')"
+if [[ "${ROOT_OWNED_COUNT}" -ne 0 ]]; then
+  echo "  -> [FAIL] Found ${ROOT_OWNED_COUNT} root-owned paths inside /home/whitehat!" >&2
+  find "${SQ_ROOT}/home/whitehat" -uid 0 | head -n 20 >&2
+  exit 1
+fi
+echo "  -> [PASS] Ownership Gate: 0 root-owned files in /home/whitehat (100% UID 1000:1000)!"
 
 # Append KSPP Kernel Boot Hardening Flags + zswap to ISO GRUB & ISOLINUX boot menus
 for bootcfg in "${ISO_ROOT}/boot/grub/grub.cfg" "${ISO_ROOT}/isolinux/live.cfg" "${ISO_ROOT}/isolinux/menu.cfg"; do

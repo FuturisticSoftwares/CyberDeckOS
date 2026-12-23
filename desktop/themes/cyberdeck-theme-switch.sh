@@ -232,7 +232,12 @@ p.parent.mkdir(parents=True, exist_ok=True)
 p.write_text(json.dumps(d, indent=2))
 " 2>/dev/null || true
   if ! pgrep -f "/opt/cyberdeck/cyberconky/cyberconky.py" >/dev/null 2>&1; then
-    nohup /usr/local/bin/cyberconky >> /tmp/cyberconky.log 2>&1 &
+    mkdir -p "${HOME}/.cache" 2>/dev/null || true
+    if command -v setsid >/dev/null 2>&1; then
+      setsid -f /usr/local/bin/cyberconky --show >/dev/null 2>&1 < /dev/null
+    else
+      nohup /usr/local/bin/cyberconky --show >> "${HOME}/.cache/cyberconky.log" 2>&1 < /dev/null &
+    fi
   fi
 
   echo "[OK] Applied Full-System CyberDeckOS Theme: ${theme}"

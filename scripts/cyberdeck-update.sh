@@ -687,7 +687,18 @@ for arg in "$@"; do
   [[ "$arg" == "--autostart" ]] && IS_AUTOSTART="true"
 done
 
-# Inherit any missing GUI env vars from active plasmashell
+# Inherit any missing GUI env vars from systemd --user (Yama-safe), plasmashell, or live sockets
+if command -v systemctl >/dev/null 2>&1; then
+  while IFS= read -r kv; do
+    case "$kv" in
+      DISPLAY=*) [[ -z "${DISPLAY:-}" ]] && export "$kv" ;;
+      WAYLAND_DISPLAY=*) [[ -z "${WAYLAND_DISPLAY:-}" ]] && export "$kv" ;;
+      XAUTHORITY=*) [[ -z "${XAUTHORITY:-}" ]] && export "$kv" ;;
+      DBUS_SESSION_BUS_ADDRESS=*) [[ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ]] && export "$kv" ;;
+      XDG_SESSION_TYPE=*) [[ -z "${XDG_SESSION_TYPE:-}" ]] && export "$kv" ;;
+    esac
+  done < <(systemctl --user show-environment 2>/dev/null || true)
+fi
 if [[ -z "${DISPLAY:-}" || -z "${XAUTHORITY:-}" || -z "${WAYLAND_DISPLAY:-}" || -z "${DBUS_SESSION_BUS_ADDRESS:-}" ]]; then
   PPID_PLASMA="$(pgrep -u "${UID_NUM}" -x plasmashell | head -n 1 || true)"
   if [[ -n "${PPID_PLASMA}" && -r "/proc/${PPID_PLASMA}/environ" ]]; then
@@ -699,8 +710,13 @@ if [[ -z "${DISPLAY:-}" || -z "${XAUTHORITY:-}" || -z "${WAYLAND_DISPLAY:-}" || 
         DBUS_SESSION_BUS_ADDRESS=*) [[ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ]] && export "$kv" ;;
         XDG_SESSION_TYPE=*) [[ -z "${XDG_SESSION_TYPE:-}" ]] && export "$kv" ;;
       esac
-    done < "/proc/${PPID_PLASMA}/environ"
+    done < "/proc/${PPID_PLASMA}/environ" 2>/dev/null || true
   fi
+fi
+if [[ -z "${WAYLAND_DISPLAY:-}" && -d "${XDG_RUNTIME_DIR}" ]]; then
+  for ws in "${XDG_RUNTIME_DIR}"/wayland-*; do
+    [[ -S "$ws" ]] && export WAYLAND_DISPLAY="$(basename "$ws")" && break
+  done
 fi
 
 # Cleanly replace any old/hidden instance on manual launch
@@ -765,20 +781,20 @@ mkdir -p "${HOME}/.cache" 2>/dev/null || true
 
 for _ in $(seq 1 40); do
   if pgrep -u "${UID_NUM}" -x plasmashell >/dev/null 2>&1; then
-    [[ -n "${WAYLAND_DISPLAY:-}" && -S "${XDG_RUNTIME_DIR}/${WAYLAND_DISPLAY}" ]] && break
-    ls /tmp/.X11-unix/X* >/dev/null 2>&1 && break
+    if ls "${XDG_RUNTIME_DIR}"/wayland-* >/dev/null 2>&1 || ls /tmp/.X11-unix/X* >/dev/null 2>&1; then
+      break
+    fi
   fi
   sleep 1
 done
 sleep 2
 
-PPID_PLASMA="$(pgrep -u "${UID_NUM}" -x plasmashell | head -n 1 || true)"
-if [[ -n "${PPID_PLASMA}" && -r "/proc/${PPID_PLASMA}/environ" ]]; then
-  while IFS= read -r -d '' kv; do
+if command -v systemctl >/dev/null 2>&1; then
+  while IFS= read -r kv; do
     case "$kv" in
       DISPLAY=*|WAYLAND_DISPLAY=*|XAUTHORITY=*|DBUS_SESSION_BUS_ADDRESS=*|XDG_SESSION_TYPE=*) export "$kv" ;;
     esac
-  done < "/proc/${PPID_PLASMA}/environ"
+  done < <(systemctl --user show-environment 2>/dev/null || true)
 fi
 
 pgrep -u "${UID_NUM}" -f "/opt/cyberdeck/cyberconky/cyberconky.py" >/dev/null 2>&1 && exit 0
@@ -831,17 +847,23 @@ CCUNIT
     ln -sf "${HOME}/.config/systemd/user/cyberconky.service" "${HOME}/.config/systemd/user/plasma-workspace.target.wants/cyberconky.service"
 
     # ZERO "Lost & Found" Guarantee:
-    # 1. Sweep & delete EVERY stale/legacy CyberConky .desktop file by filename AND by Name= content (wipes "CyberConky v2.5.3 Holographic HUD" regardless of filename!)
+    # 1. Surgically delete ONLY stale/legacy CyberConky .desktop files (match ^Name= or ^Exec=, NEVER Comment=!)
     sudo rm -f \
       /usr/share/applications/cyberdeck-settings-conky.desktop \
       /usr/share/applications/cyberdeck-conky.desktop \
       /usr/share/applications/19-cyberconky.desktop 2>/dev/null || true
-    for old_cc in $(grep -lriE 'CyberConky|cyberconky' /usr/share/applications/ 2>/dev/null || true); do
-      [[ "${old_cc}" == "/usr/share/applications/cyberconky.desktop" ]] && continue
-      sudo rm -f "${old_cc}" 2>/dev/null || true
+    for old_cc in /usr/share/applications/*.desktop; do
+      [[ -f "${old_cc}" ]] || continue
+      [[ "$(basename "${old_cc}")" == "cyberconky.desktop" ]] && continue
+      if grep -qE '^(Name=.*CyberConky|Exec=.*cyberconky)' "${old_cc}" 2>/dev/null; then
+        sudo rm -f "${old_cc}" 2>/dev/null || true
+      fi
     done
-    for old_cc in $(grep -lriE 'CyberConky|cyberconky' "${HOME}/.local/share/applications/" 2>/dev/null || true); do
-      rm -f "${old_cc}" 2>/dev/null || true
+    for old_cc in "${HOME}/.local/share/applications/"*.desktop; do
+      [[ -f "${old_cc}" ]] || continue
+      if grep -qE '^(Name=.*CyberConky|Exec=.*cyberconky)' "${old_cc}" 2>/dev/null; then
+        rm -f "${old_cc}" 2>/dev/null || true
+      fi
     done
     rm -f \
       "${HOME}/.local/share/applications/cyberconky.desktop" \
@@ -906,10 +928,14 @@ Categories=System;Monitor;Utility;X-CyberDeck-HUD;X-CyberDeck-Core;
 CCDTP
     chmod +x "${HOME}/Desktop/19-cyberconky.desktop"
 
-    # 5. Mirror XDG menu into KDE Plasma 6 plasma-applications-merged/ AND fix ANY launcher missing a standard KDE category!
-    if [[ -f /etc/xdg/menus/applications-merged/cyberdeckos-tools.menu ]]; then
+    # 5. Inspect plasma-applications.menu before touching merge dirs (avoid duplicate menu merge conflicts!)
+    if [[ -f /etc/xdg/menus/plasma-applications.menu ]] && grep -q "applications-merged" /etc/xdg/menus/plasma-applications.menu 2>/dev/null; then
+      sudo rm -f /etc/xdg/menus/plasma-applications-merged/cyberdeckos-tools.menu 2>/dev/null || true
+    elif [[ -f /etc/xdg/menus/applications-merged/cyberdeckos-tools.menu ]]; then
+      sudo mkdir -p /etc/xdg/menus/plasma-applications-merged
       sudo cp -f /etc/xdg/menus/applications-merged/cyberdeckos-tools.menu /etc/xdg/menus/plasma-applications-merged/cyberdeckos-tools.menu
     fi
+    sudo chmod 0644 /usr/share/applications/*.desktop 2>/dev/null || true
     for df in /usr/share/applications/*cyber*.desktop /usr/share/applications/*conky*.desktop /usr/share/applications/[0-9][0-9]-*.desktop; do
       [[ -f "${df}" ]] || continue
       grep -q '^NoDisplay=true' "${df}" && continue
@@ -929,10 +955,19 @@ CCDTP
       fi
     done
 
-    # 6. Purge stale KDE Plasma 6 menu caches so Lost & Found clears immediately!
+    # 6. Restore any missing Desktop launchers, guarantee user-owned ~/.cache & ~/.config (NEVER root-owned!), and rebuild KDE Plasma 6 menu cache!
+    for dsk in /etc/skel/Desktop/*.desktop; do
+      [[ -f "${dsk}" ]] || continue
+      local bname
+      bname="$(basename "${dsk}")"
+      [[ "${bname}" == "19-cyberconky.desktop" ]] && continue
+      [[ ! -f "/usr/share/applications/${bname}" ]] && sudo cp -f "${dsk}" "/usr/share/applications/${bname}" 2>/dev/null || true
+    done
+    sudo chmod 0644 /usr/share/applications/*.desktop 2>/dev/null || true
+    sudo chown -R "$(id -u):$(id -g)" "${HOME}/.cache" "${HOME}/.config" "${HOME}/.local" "${HOME}/Desktop" 2>/dev/null || true
     rm -f "${HOME}/.cache"/ksycoca6_* 2>/dev/null || true
     command -v update-desktop-database >/dev/null 2>&1 && sudo update-desktop-database /usr/share/applications 2>/dev/null || true
-    command -v kbuildsycoca6 >/dev/null 2>&1 && kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
+    command -v kbuildsycoca6 >/dev/null 2>&1 && XDG_MENU_PREFIX=plasma- kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
 
     # 7. Restart CyberConky detached cleanly RIGHT NOW onto the Right Panel!
     pkill -x conky 2>/dev/null || true
