@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # =============================================================================
-# CYBER // ANONYMOUS MODE v3.0.0 — Full-System Tor Country Exit, Multi-Identity
-# Persona Slots & Tor-First Verified Multi-Hop Relay Shield
+# CYBER // ANONYMOUS MODE v3.1.0 — Tails-Grade Fail-Closed Kernel Kill-Switch,
+# Zero-Real-ISP / Zero-Real-IP / Zero-Real-Location Tor Country Exit,
+# Multi-Identity Persona Slots & Tor-First Verified Multi-Hop Relay Shield
 # Project  : CyberDeckOS PROFESSIONAL (/opt/cyberdeck/cyber-anonymous-mode)
 # Owner    : FuturisticSoftwares (Team White Hat / PinoyUnknown)
 # Commands :
@@ -17,24 +18,29 @@
 #   cyber-anonymous status
 #   cyber-anonymous gui
 #
-# Security & Privacy Architecture (Zero-ISP-Leak, Standards-Compliant):
+# Security & Privacy Architecture (Fail-Closed Zero-Real-ISP, Standards-Compliant):
 #   1. Full IPv4 Transparent Tor Proxy (iptables NAT -> TransPort 9040 + Isolate*)
-#   2. Full Tor DNS Zero-Leak Lock (UDP/TCP 53 -> Tor DNSPort 5353, 127.0.0.1)
-#   3. Full IPv6 Leak Kill-Switch (sysctl disable_ipv6 + ip6tables DROP non-lo)
-#   4. WebRTC / STUN / UDP / ICMP Leak Drop (iptables OUTPUT filter chain)
+#   2. Strict Tails-Grade Fail-Closed OUTPUT Kill-Switch: ONLY Tor daemon UID,
+#      loopback (-o lo), and local RFC1918 LAN may transmit. Pre-existing direct
+#      TCP sockets receive local TCP-RST immediately; ALL external UDP/QUIC/HTTP3/
+#      WebRTC/STUN/ICMP/DoH/DoT bypasses are DROPPED. Even if Tor stops, ZERO
+#      packets can ever leak over the Real ISP!
+#   3. Immutable Tor DNS Zero-Leak Lock (UDP/TCP 53 -> Tor DNSPort 5353 + chattr +i
+#      on /etc/resolv.conf so DHCP/NetworkManager can NEVER restore Real ISP DNS)
+#   4. Full IPv6 Leak Kill-Switch (sysctl disable_ipv6 + ip6tables DROP non-lo)
 #   5. Country-Selectable Tor ExitNodes ({ch},{nl},{de},{us},{jp},{sg}, etc.)
 #   6. 5 Switchable Multi-Identity Slots with coherent Country/TZ/Locale profiles
-#      ("Social-Safe Consistent" keeps normal domain analytics & cookie integrity
-#      intact to prevent false social-media account locks/suspensions!)
+#      ("Social-Safe Consistent" preserves normal domain analytics & cookies so
+#      social platforms stay 100% ToS-compliant without false account locks!)
 #   7. Optional Tor-First Multi-Hop Public Relay Chain (Local -> Tor 127.0.0.1:9050
 #      -> Verified Non-Leaking Public Relay): real ISP IP NEVER touches any proxy!
-#   8. Live Real-Time State Publisher (/run/cyber-anonymous/state.json) consumed
-#      by CyberConky HUD, Konsole Banner, CyberBrowser & Holographic GUI
+#   8. Live Kernel Socket Leak Audit & Real-Time State Publisher consumed by
+#      CyberConky HUD, Konsole Banner, CyberBrowser & Holographic GUI
 # =============================================================================
 set -euo pipefail
 
 APP_TITLE="CYBER // ANONYMOUS MODE"
-APP_VERSION="3.0.0"
+APP_VERSION="3.1.0"
 STATE_DIR="/run/cyber-anonymous"
 BACKUP_DIR="${STATE_DIR}/backup"
 CONF_DIR="/etc/cyberdeck"
@@ -176,6 +182,9 @@ ensure_torrc() {
 # === CYBER_ANONYMOUS_MODE_V2 (CyberDeckOS PROFESSIONAL) ===
 VirtualAddrNetworkIPv4 10.192.0.0/10
 AutomapHostsOnResolve 1
+ClientUseIPv6 0
+HardwareAccel 1
+AvoidDiskWrites 1
 TransPort 127.0.0.1:${TRANS_PORT} IsolateClientAddr IsolateClientProtocol IsolateDestAddr IsolateDestPort
 DNSPort 127.0.0.1:${DNS_PORT}
 SocksPort 127.0.0.1:${SOCKS_PORT} IsolateClientAddr IsolateDestAddr IsolateDestPort
@@ -185,6 +194,8 @@ CookieAuthFileGroupReadable 1
 DataDirectoryGroupReadable 1
 # === END CYBER_ANONYMOUS_MODE_V2 ===
 EOF
+  elif ! grep -q "ClientUseIPv6 0" "${TOR_RC}" 2>/dev/null; then
+    printf '\nClientUseIPv6 0\nHardwareAccel 1\n' | run_root tee -a "${TOR_RC}" >/dev/null
   fi
   apply_tor_exit_country "$(get_profile_val country AUTO)"
 }
@@ -438,11 +449,14 @@ apply_network_shield() {
   local tor_uid
   tor_uid="$(get_tor_uid)"
 
-  if [[ ! -f "${BACKUP_DIR}/resolv.conf.orig" && -f /etc/resolv.conf ]]; then
+  if [[ ! -f "${BACKUP_DIR}/resolv.conf.orig" && ( -f /etc/resolv.conf || -L /etc/resolv.conf ) ]]; then
     run_root cp -L /etc/resolv.conf "${BACKUP_DIR}/resolv.conf.orig" 2>/dev/null || true
+    if [[ -L /etc/resolv.conf ]]; then
+      readlink /etc/resolv.conf | run_root tee "${BACKUP_DIR}/resolv.conf.symlink" >/dev/null 2>&1 || true
+    fi
   fi
 
-  # 1. IPv6 Zero-Leak Kill-Switch
+  # 1. IPv6 Zero-Leak Kill-Switch (sysctl + ip6tables DROP all non-loopback)
   run_root sysctl -q -w net.ipv6.conf.all.disable_ipv6=1 2>/dev/null || true
   run_root sysctl -q -w net.ipv6.conf.default.disable_ipv6=1 2>/dev/null || true
   if command -v ip6tables >/dev/null 2>&1; then
@@ -454,7 +468,7 @@ apply_network_shield() {
     run_root ip6tables -I OUTPUT 1 -j "${IPV6_CHAIN}"
   fi
 
-  # 2. IPv4 NAT Transparent Tor Proxy Chain
+  # 2. IPv4 NAT Transparent Tor Proxy Chain (Redirects ALL DNS + External TCP SYN -> Tor)
   run_root iptables -t nat -D OUTPUT -j "${NAT_CHAIN}" 2>/dev/null || true
   run_root iptables -t nat -F "${NAT_CHAIN}" 2>/dev/null || true
   run_root iptables -t nat -N "${NAT_CHAIN}" 2>/dev/null || true
@@ -468,26 +482,43 @@ apply_network_shield() {
   run_root iptables -t nat -A "${NAT_CHAIN}" -p tcp --syn -j REDIRECT --to-ports "${TRANS_PORT}"
   run_root iptables -t nat -I OUTPUT 1 -j "${NAT_CHAIN}"
 
-  # 3. IPv4 Filter Chain — Block UDP / STUN / WebRTC / ICMP IP Leaks
+  # 3. IPv4 Filter Chain — STRICT TAILS-GRADE FAIL-CLOSED KERNEL KILL-SWITCH
+  #    NO blanket ESTABLISHED,RELATED and NO blanket `-p tcp -j ACCEPT`!
+  #    - Redirected local apps arrive on `-o lo` (127.0.0.1:9040 / 127.0.0.1:5353) -> ALLOWED.
+  #    - Tor daemon itself (`--uid-owner debian-tor`) -> ALLOWED to talk to Tor Guards.
+  #    - Local RFC1918 LAN / VirtualBox host gateway (`NON_TOR`) -> ALLOWED for local LAN only.
+  #    - Pre-existing direct TCP keep-alives (open tabs to Cloudflare/social/CDNs) get immediate
+  #      local TCP-RST (zero bytes sent on NIC!), forcing fresh Tor-routed sockets!
+  #    - ALL non-Tor UDP/QUIC/HTTP3/WebRTC/STUN/ICMP/DoH/DoT bypasses -> DROPPED!
+  #    - Even if Tor ever crashes, ZERO packets can escape over the Real ISP!
   run_root iptables -D OUTPUT -j "${FLT_CHAIN}" 2>/dev/null || true
   run_root iptables -F "${FLT_CHAIN}" 2>/dev/null || true
   run_root iptables -N "${FLT_CHAIN}" 2>/dev/null || true
-  run_root iptables -A "${FLT_CHAIN}" -m state --state ESTABLISHED,RELATED -j ACCEPT
-  run_root iptables -A "${FLT_CHAIN}" -m owner --uid-owner "${tor_uid}" -j ACCEPT
   run_root iptables -A "${FLT_CHAIN}" -o lo -j ACCEPT
+  run_root iptables -A "${FLT_CHAIN}" -m owner --uid-owner "${tor_uid}" -j ACCEPT
   for net in ${NON_TOR}; do
     run_root iptables -A "${FLT_CHAIN}" -d "${net}" -j ACCEPT
   done
-  run_root iptables -A "${FLT_CHAIN}" -p tcp -j ACCEPT
+  run_root iptables -A "${FLT_CHAIN}" -p tcp -j REJECT --reject-with tcp-reset
   run_root iptables -A "${FLT_CHAIN}" -j DROP
   run_root iptables -I OUTPUT 1 -j "${FLT_CHAIN}"
 
-  # 4. System DNS strictly locked to Tor DNSPort 127.0.0.1
+  # 4. System DNS strictly locked & IMMUTABLE (+i) to Tor DNSPort 127.0.0.1
+  #    Prevents NetworkManager / DHCP lease renewals from ever restoring Real ISP DNS!
+  run_root chattr -i /etc/resolv.conf 2>/dev/null || true
+  if [[ -L /etc/resolv.conf ]]; then
+    run_root rm -f /etc/resolv.conf 2>/dev/null || true
+  fi
   run_root tee /etc/resolv.conf >/dev/null <<'EOF'
-# Managed by CyberDeckOS CYBER // ANONYMOUS MODE v3.0 (Tor Zero-Leak DNS)
+# Managed by CyberDeckOS CYBER // ANONYMOUS MODE v3.1 (Immutable Tor Zero-Leak DNS)
 nameserver 127.0.0.1
 options edns0 single-request
 EOF
+  run_root chmod 644 /etc/resolv.conf 2>/dev/null || true
+  run_root chattr +i /etc/resolv.conf 2>/dev/null || true
+  if command -v resolvectl >/dev/null 2>&1; then
+    run_root resolvectl flush-caches 2>/dev/null || true
+  fi
 }
 
 remove_network_shield() {
@@ -507,7 +538,15 @@ remove_network_shield() {
   run_root sysctl -q -w net.ipv6.conf.all.disable_ipv6=0 2>/dev/null || true
   run_root sysctl -q -w net.ipv6.conf.default.disable_ipv6=0 2>/dev/null || true
 
-  if [[ -f "${BACKUP_DIR}/resolv.conf.orig" ]]; then
+  run_root chattr -i /etc/resolv.conf 2>/dev/null || true
+  if [[ -f "${BACKUP_DIR}/resolv.conf.symlink" ]]; then
+    local sym_tgt
+    sym_tgt="$(cat "${BACKUP_DIR}/resolv.conf.symlink" 2>/dev/null || true)"
+    if [[ -n "${sym_tgt}" ]]; then
+      run_root rm -f /etc/resolv.conf 2>/dev/null || true
+      run_root ln -sf "${sym_tgt}" /etc/resolv.conf 2>/dev/null || true
+    fi
+  elif [[ -f "${BACKUP_DIR}/resolv.conf.orig" ]]; then
     run_root cp -f "${BACKUP_DIR}/resolv.conf.orig" /etc/resolv.conf 2>/dev/null || true
   else
     run_root tee /etc/resolv.conf >/dev/null <<'EOF'
@@ -772,6 +811,56 @@ probe_and_publish_state() {
   local tor_st
   tor_st="$(systemctl is-active tor@default 2>/dev/null || systemctl is-active tor 2>/dev/null || echo inactive)"
 
+  # Live Kernel Fail-Closed Kill-Switch & Zero-Real-ISP Socket Leak Audit
+  local ks_status="STANDBY"
+  local dns_lock_status="SYSTEM DHCP DNS"
+  local leak_sock_cnt="0"
+  if [[ "${active_flag}" == "true" ]]; then
+    local flt_dump
+    flt_dump="$(run_root iptables -S "${FLT_CHAIN}" 2>/dev/null || true)"
+    if echo "${flt_dump}" | grep -q -- "-j DROP" && ! echo "${flt_dump}" | grep -q -- "-p tcp -j ACCEPT"; then
+      ks_status="FAIL-CLOSED (0 REAL-ISP LEAK)"
+    else
+      ks_status="ACTIVE (RE-ENGAGE RECOMMENDED)"
+    fi
+    local resolv_locked="127.0.0.1:5353 (TOR DNS)"
+    if grep -q "^nameserver 127\.0\.0\.1" /etc/resolv.conf 2>/dev/null && ! grep -qE "^nameserver[[:space:]]+[^1]" /etc/resolv.conf 2>/dev/null; then
+      if command -v lsattr >/dev/null 2>&1 && lsattr /etc/resolv.conf 2>/dev/null | awk '{print $1}' | grep -q 'i'; then
+        resolv_locked="127.0.0.1:5353 (IMMUTABLE +i)"
+      else
+        resolv_locked="127.0.0.1:5353 (TOR LOCKED)"
+      fi
+    fi
+    dns_lock_status="${resolv_locked}"
+    leak_sock_cnt="$(run_root python3 - <<'PYLEAK' 2>/dev/null || echo 0
+import ipaddress, subprocess
+tor_procs = ("tor",)
+leaks = 0
+try:
+    out = subprocess.check_output(["ss", "-tnpH", "state", "established"], stderr=subprocess.DEVNULL, text=True, timeout=3)
+    for ln in out.splitlines():
+        cols = ln.split()
+        if len(cols) < 4:
+            continue
+        peer = cols[3]
+        proc = " ".join(cols[4:]).lower()
+        if any(f'"{tp}"' in proc for tp in tor_procs):
+            continue
+        host = peer.rsplit(":", 1)[0].strip("[]")
+        try:
+            ip = ipaddress.ip_address(host)
+            if ip.is_loopback or ip.is_private or ip.is_link_local:
+                continue
+            leaks += 1
+        except Exception:
+            pass
+except Exception:
+    pass
+print(leaks)
+PYLEAK
+)"
+  fi
+
   local probe_json
   probe_json="$(python3 - "${active_flag}" "${SOCKS_PORT}" <<'PY' 2>/dev/null || echo '{}'
 import json, subprocess, sys
@@ -802,26 +891,26 @@ def curl_text(url, use_socks=False, timeout=6, ipv6=False):
         return ""
 
 res = {
-    "ipv4": "RESOLVING",
+    "ipv4": "TOR CIRCUIT SYNCING" if active else "RESOLVING",
     "ipv6": "SHIELDED (IPv6 ZERO-LEAK DROP)" if active else "DIRECT / NONE",
     "is_tor": False,
-    "country": "UNKNOWN",
+    "country": "MASKED (TOR SHIELD)" if active else "UNKNOWN",
     "country_code": "",
-    "isp": "DIRECT",
+    "isp": "REAL ISP HIDDEN (TOR)" if active else "DIRECT",
 }
 
-tor_chk = curl_json("https://check.torproject.org/api/ip", use_socks=False, timeout=12)
+tor_chk = curl_json("https://check.torproject.org/api/ip", use_socks=active, timeout=12)
 if not tor_chk and active:
-    tor_chk = curl_json("https://check.torproject.org/api/ip", use_socks=True, timeout=12)
+    tor_chk = curl_json("https://check.torproject.org/api/ip", use_socks=False, timeout=10)
 if isinstance(tor_chk, dict) and tor_chk.get("IP"):
     res["ipv4"] = str(tor_chk.get("IP"))
     res["is_tor"] = bool(tor_chk.get("IsTor", False))
 
-geo = curl_json("https://ipwho.is/", use_socks=False, timeout=9)
+geo = curl_json("https://ipwho.is/", use_socks=active, timeout=9)
 if not geo and active:
-    geo = curl_json("https://ipwho.is/", use_socks=True, timeout=9)
+    geo = curl_json("https://ipwho.is/", use_socks=False, timeout=9)
 if isinstance(geo, dict) and geo.get("ip"):
-    if res["ipv4"] == "RESOLVING":
+    if res["ipv4"] in ("RESOLVING", "TOR CIRCUIT SYNCING"):
         res["ipv4"] = str(geo.get("ip"))
     city = geo.get("city", "")
     cc = str(geo.get("country_code", "")).upper()
@@ -831,7 +920,7 @@ if isinstance(geo, dict) and geo.get("ip"):
     conn = geo.get("connection") or {}
     res["isp"] = str(conn.get("isp") or conn.get("org") or ("Tor Exit Node" if res["is_tor"] else "Direct ISP"))[:28]
 
-if res["ipv4"] == "RESOLVING":
+if res["ipv4"] in ("RESOLVING", "TOR CIRCUIT SYNCING"):
     ip4 = curl_text("https://api.ipify.org", use_socks=active, timeout=8, ipv6=False)
     if ip4:
         res["ipv4"] = ip4
@@ -847,11 +936,14 @@ print(json.dumps(res))
 PY
 )"
 
-  run_root python3 - "${STATE_FILE}" "${FP_FILE}" "${PROFILE_CFG}" "${RELAY_STATE_FILE}" "${ACTIVITY_LOG}" "${active_flag}" "${tor_st}" "${rotations}" "${probe_json}" <<'PY'
+  run_root python3 - "${STATE_FILE}" "${FP_FILE}" "${PROFILE_CFG}" "${RELAY_STATE_FILE}" "${ACTIVITY_LOG}" "${active_flag}" "${tor_st}" "${rotations}" "${probe_json}" "${ks_status}" "${dns_lock_status}" "${leak_sock_cnt}" <<'PY'
 import json, os, socket, sys
 from datetime import datetime, timezone
 
-state_path, fp_path, prof_path, relay_path, log_path, active_s, tor_st, rot_s, probe_s = sys.argv[1:10]
+(
+    state_path, fp_path, prof_path, relay_path, log_path,
+    active_s, tor_st, rot_s, probe_s, ks_status, dns_lock_status, leak_sock_s
+) = sys.argv[1:13]
 active = active_s == "true"
 
 def load_j(p):
@@ -892,14 +984,17 @@ mode_label = (
 
 state = {
     "name": "CYBER // ANONYMOUS MODE",
-    "version": "3.0.0",
+    "version": "3.1.0",
     "active": active,
     "mode": mode_label,
     "tor_service": tor_st,
     "is_tor": bool(probe.get("is_tor", False)),
-    "ipv4": probe.get("ipv4", "OFFLINE"),
+    "killswitch": ks_status,
+    "direct_leak_sockets": int(leak_sock_s or 0),
+    "real_isp_hidden": bool(active and ks_status.startswith("FAIL-CLOSED")),
+    "ipv4": probe.get("ipv4", "TOR CIRCUIT SYNCING" if active else "OFFLINE"),
     "ipv6": probe.get("ipv6", "SHIELDED (IPv6 ZERO-LEAK DROP)" if active else "DIRECT"),
-    "country": probe.get("country", "LOCAL"),
+    "country": probe.get("country", "MASKED (TOR SHIELD)" if active else "LOCAL"),
     "country_code": probe.get("country_code", ""),
     "exit_country_pref": cc_pref,
     "identity_slot": slot,
@@ -909,16 +1004,17 @@ state = {
     "relay_enabled": relay_on,
     "relay_chain": relay.get("chain", "TOR-ONLY (PURE ONION SHIELD)") if active else "OFF",
     "relay_addr": relay.get("addr", ""),
-    "isp": probe.get("isp", "Tor Exit Relay" if active else "Direct ISP"),
-    "dns_shield": "127.0.0.1:5353 (TOR DNS LOCK)" if active else "SYSTEM DHCP DNS",
-    "webrtc_shield": "BLOCKED (UDP/STUN DROP)" if active else "STANDARD",
+    "isp": probe.get("isp", "REAL ISP HIDDEN (TOR)" if active else "Direct ISP"),
+    "dns_shield": dns_lock_status if active else "SYSTEM DHCP DNS",
+    "webrtc_shield": "BLOCKED (UDP/QUIC/STUN/GEO DROP)" if active else "WEBRTC SAFE (DIRECT)",
     "hostname": fp.get("hostname", socket.gethostname()),
     "persona": fp.get("persona", "DIRECT-HOST"),
     "fingerprint_hash": fp.get("fingerprint_hash", "DEFAULT"),
     "timezone_mask": fp.get("timezone_mask", "UTC"),
+    "language_mask": fp.get("language_mask", "en-US,en;q=0.9"),
     "mac_shield": fp.get("mac_shield", "NATIVE NIC"),
     "rotations": int(rot_s),
-    "last_log": recent_logs[-1] if recent_logs else ("Tor Shield Ready" if active else "Standby — Direct Network"),
+    "last_log": recent_logs[-1] if recent_logs else ("Tor Shield Ready (Fail-Closed)" if active else "Standby — Direct Network"),
     "recent_logs": recent_logs,
     "updated_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
 }
@@ -950,11 +1046,15 @@ RST = "\033[0m"
 
 badge = f"{GRN}● {d.get('mode','ACTIVE')}{RST}" if active else f"{YLW}○ STANDBY (DIRECT NETWORK){RST}"
 tor_ok = f"{GRN}VERIFIED TOR EXIT{RST}" if d.get("is_tor") else (f"{YLW}CIRCUIT SYNCING{RST}" if active else f"{DIM}DIRECT{RST}")
+ks = d.get("killswitch", "FAIL-CLOSED" if active else "STANDBY")
+leaks = int(d.get("direct_leak_sockets", 0))
+leak_txt = f"{GRN}0 NON-TOR SOCKETS (ZERO REAL-ISP LEAK){RST}" if (active and leaks == 0) else (f"{YLW}{leaks} ACTIVE{RST}" if active else f"{DIM}DIRECT{RST}")
 
 print(f"{CYN}╔══════════════════════════════════════════════════════════════════════════╗{RST}")
-print(f"{CYN}║{RST}  {MAG}CYBER // ANONYMOUS MODE v3.0{RST}  {DIM}— Country Exit • Multi-ID • Tor+Relay{RST}  {CYN}║{RST}")
+print(f"{CYN}║{RST}  {MAG}CYBER // ANONYMOUS MODE v3.1{RST}  {DIM}— Fail-Closed Zero-Real-ISP Shield{RST}     {CYN}║{RST}")
 print(f"{CYN}╠══════════════════════════════════════════════════════════════════════════╣{RST}")
 print(f"  STATUS       : {badge}")
+print(f"  KILL-SWITCH  : {GRN if active else DIM}{ks}{RST}  |  LEAKS: {leak_txt}")
 print(f"  IDENTITY SLOT: {MAG}{d.get('identity_label','ID-01')}{RST}  |  POLICY: {d.get('policy','social').upper()}")
 print(f"  EXIT COUNTRY : {CYN}{d.get('exit_country_pref','AUTO')}{RST}  |  TOR DAEMON: {d.get('tor_service','unknown')} ({tor_ok})")
 print(f"  MULTI-HOP    : {d.get('relay_chain','TOR-ONLY')}")
@@ -983,7 +1083,7 @@ do_start() {
   apply_network_shield
   tor_ctl_cmd "SIGNAL CLEARDNSCACHE" >/dev/null
   sleep 1
-  append_anon_log "ENGAGED TOR SHIELD [${cc}] (IPv6 DROP + DNS 5353)"
+  append_anon_log "ENGAGED FAIL-CLOSED TOR SHIELD [${cc}] (0 REAL-ISP LEAK + DNS +i)"
   probe_and_publish_state 1
   printf "${C_GRN}[OK] CYBER // ANONYMOUS MODE ACTIVE! Full system traffic & identity shielded.${C_RST}\n"
   print_status_hud

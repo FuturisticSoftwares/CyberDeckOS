@@ -97,13 +97,27 @@ cp -f "${WIN_ROOT}/CyberDeck-PUBLIC-CCTV/README.md" "${SQ_ROOT}/opt/cyberdeck/pu
 cp -f "${WIN_ROOT}/CyberDeck-PUBLIC-CCTV/assets/hud/fs-square-frame.png" "${SQ_ROOT}/opt/cyberdeck/public-cctv/assets/hud/fs-square-frame.png"
 chmod +x "${SQ_ROOT}/opt/cyberdeck/public-cctv/cyberdeck_cctv.py"
 
-# 3B. CyberBrowser v2.5.0
-mkdir -p "${SQ_ROOT}/opt/cyberdeck/cyberbrowser/startpage"
+# 3B. CyberBrowser v2.6.0 (Zero-WebRTC / Zero-QUIC / Zero-Geolocation / Social-Safe) + Built-In Chromium Zero-Leak Policies
+mkdir -p "${SQ_ROOT}/opt/cyberdeck/cyberbrowser/startpage" "${SQ_ROOT}/etc/chromium.d" "${SQ_ROOT}/etc/chromium/policies/managed"
 cp -f "${WIN_ROOT}/CyberBrowser/cyberbrowser.py" "${SQ_ROOT}/opt/cyberdeck/cyberbrowser/cyberbrowser.py"
 cp -f "${WIN_ROOT}/CyberBrowser/startpage/index.html" "${SQ_ROOT}/opt/cyberdeck/cyberbrowser/startpage/index.html"
 cp -f "${WIN_ROOT}/CyberBrowser/startpage/styles.css" "${SQ_ROOT}/opt/cyberdeck/cyberbrowser/startpage/styles.css"
 cp -f "${WIN_ROOT}/CyberBrowser/startpage/app.js" "${SQ_ROOT}/opt/cyberdeck/cyberbrowser/startpage/app.js"
 chmod +x "${SQ_ROOT}/opt/cyberdeck/cyberbrowser/cyberbrowser.py"
+cat > "${SQ_ROOT}/etc/chromium.d/99-cyberdeck-privacy" <<'EOF'
+# CyberDeckOS Zero-Real-ISP / Zero-WebRTC / Zero-QUIC Privacy Flags for Built-In Chromium
+export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --force-webrtc-ip-handling-policy=disable_non_proxied_udp --disable-quic --disable-features=AsyncDns"
+EOF
+cat > "${SQ_ROOT}/etc/chromium/policies/managed/cyberdeck-privacy.json" <<'EOF'
+{
+  "DefaultGeolocationSetting": 2,
+  "WebRtcIPHandling": "disable_non_proxied_udp",
+  "DnsOverHttpsMode": "off",
+  "QuicAllowed": false,
+  "NetworkPredictionOptions": 2
+}
+EOF
+chmod 0644 "${SQ_ROOT}/etc/chromium.d/99-cyberdeck-privacy" "${SQ_ROOT}/etc/chromium/policies/managed/cyberdeck-privacy.json"
 
 # 3C. VirtualDisplay v2.2.0 (All 13 Apps + Auto-Fit WHITEHATDEV CyberShell + Built-In Local AI + Global CCTV)
 mkdir -p "${SQ_ROOT}/opt/cyberdeck/virtual-display/src" "${SQ_ROOT}/opt/cyberdeck/terminaldeck-webui" "${SQ_ROOT}/opt/cyberdeck/cyberkeyboard"
@@ -956,6 +970,8 @@ chroot "${SQ_ROOT}" /usr/local/bin/cyberdeck-harden --apply || true
 
 # Verify Python syntax across all CyberDeckOS apps (runs as root on /opt/cyberdeck, touches zero /home/whitehat files!)
 chroot "${SQ_ROOT}" python3 -m py_compile \
+  /opt/cyberdeck/lib/cyberdeck_theme_live.py \
+  /opt/cyberdeck/cyber-anonymous-mode/cyber_anonymous_gui.py \
   /opt/cyberdeck/public-cctv/cyberdeck_cctv.py \
   /opt/cyberdeck/cyberbrowser/cyberbrowser.py \
   /opt/cyberdeck/webradio-app/cyberdeck_webradio.py \

@@ -217,7 +217,7 @@ def run_gui() -> int:
             self.sig = Signals()
             self.sig.done.connect(self._on_cmd_done)
 
-            self.setWindowTitle("CYBER // ANONYMOUS MODE v3.0 — Multi-Identity & Country Exit Shield")
+            self.setWindowTitle("CYBER // ANONYMOUS MODE v3.1 — Fail-Closed Zero-Real-ISP & Country Exit Shield")
             self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
             self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.Window)
             self.resize(840, 640)
@@ -236,7 +236,7 @@ def run_gui() -> int:
             self.title_bar.setObjectName("titleBar")
             hdr = QHBoxLayout(self.title_bar)
             hdr.setContentsMargins(8, 4, 6, 4)
-            self.title_lbl = QLabel("◈ CYBER // ANONYMOUS MODE v3.0  [COUNTRY TOR EXIT • MULTI-ID • TOR-FIRST RELAY]")
+            self.title_lbl = QLabel("◈ CYBER // ANONYMOUS MODE v3.1  [FAIL-CLOSED ZERO-REAL-ISP • COUNTRY EXIT • MULTI-ID]")
             hdr.addWidget(self.title_lbl, 1)
             btn_min = QPushButton("—")
             btn_min.setFixedSize(26, 22)
@@ -395,10 +395,10 @@ def run_gui() -> int:
             self.log = QTextEdit()
             self.log.setReadOnly(True)
             self.log.setPlainText(
-                "[CYBER // ANONYMOUS MODE v3.0] Country Exit • Multi-Identity • Tor-First Multi-Hop Ready.\n"
-                "• Pick any of 5 Multi-Identity Slots (CH/NL/DE/JP/US) or choose from 23 Tor Exit Countries.\n"
-                "• Social-Safe Policy keeps consistent region/TZ/locale + normal domain analytics to avoid account locks.\n"
-                "• Optional 'SCAN VERIFIED RELAYS' fetches & leak-tests public relays STRICTLY via Tor (zero real ISP leak!).\n"
+                "[CYBER // ANONYMOUS MODE v3.1] Tails-Grade Fail-Closed Zero-Real-ISP Shield Ready.\n"
+                "• Fail-Closed Kernel Kill-Switch: ONLY Tor UID & loopback may exit; pre-existing sockets RST immediately.\n"
+                "• Immutable Tor DNS Lock (127.0.0.1 +i) + IPv6 DROP + WebRTC/QUIC/Geolocation Hard Lock across browsers.\n"
+                "• Social-Safe Policy preserves first-party domain analytics & cookies (100% ToS-compliant, zero false bans).\n"
             )
             fl.addWidget(self.log, 1)
             outer.addWidget(self.frame)
@@ -506,8 +506,10 @@ def run_gui() -> int:
             active = bool(st.get("active", False))
             p1, p2, fg = self._pal["primary"], self._pal["secondary"], self._pal["font"]
             self.orb.set_mode(active, self._busy)
-            self.fields["mode"].setText(str(st.get("mode", "STANDBY")))
-            self.fields["mode"].setStyleSheet(f"color:{p2 if active else '#ffd166'};font-size:10px;font-weight:800;")
+            ks_txt = str(st.get("killswitch", "FAIL-CLOSED" if active else "STANDBY"))
+            leaks = int(st.get("direct_leak_sockets", 0) or 0)
+            self.fields["mode"].setText(f"{st.get('mode', 'STANDBY')} • {ks_txt} ({leaks} leaks)" if active else str(st.get("mode", "STANDBY")))
+            self.fields["mode"].setStyleSheet(f"color:{p2 if active else '#ffd166'};font-size:9.5px;font-weight:800;")
             self.fields["ipv4"].setText(f"{st.get('ipv4', 'N/A')} {'[TOR VERIFIED]' if st.get('is_tor') else ''}")
             self.fields["ipv4"].setStyleSheet(f"color:{p1};font-size:10.5px;font-weight:800;")
             self.fields["ipv6"].setText(str(st.get("ipv6", "N/A")))

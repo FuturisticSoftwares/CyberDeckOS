@@ -1010,11 +1010,25 @@ CCDTP
 update_browser() {
   sync_repo "CyberBrowser" "https://github.com/FuturisticSoftwares/CyberBrowser.git"
   if [[ -f "${SYNC_DIR}/CyberBrowser/cyberbrowser.py" ]]; then
-    sudo mkdir -p /opt/cyberdeck/cyberbrowser
+    sudo mkdir -p /opt/cyberdeck/cyberbrowser /etc/chromium.d /etc/chromium/policies/managed
     sudo cp -f "${SYNC_DIR}/CyberBrowser/cyberbrowser.py" /opt/cyberdeck/cyberbrowser/cyberbrowser.py
     sudo chmod +x /opt/cyberdeck/cyberbrowser/cyberbrowser.py
     [[ -d "${SYNC_DIR}/CyberBrowser/startpage" ]] && sudo cp -rf "${SYNC_DIR}/CyberBrowser/startpage" /opt/cyberdeck/cyberbrowser/
-    echo "[APPLIED] CyberBrowser updated live from FuturisticSoftwares/CyberBrowser!"
+    sudo tee /etc/chromium.d/99-cyberdeck-privacy >/dev/null <<'CHRPRIV'
+# CyberDeckOS Zero-Real-ISP / Zero-WebRTC / Zero-QUIC Privacy Flags for Built-In Chromium
+export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --force-webrtc-ip-handling-policy=disable_non_proxied_udp --disable-quic --disable-features=AsyncDns"
+CHRPRIV
+    sudo tee /etc/chromium/policies/managed/cyberdeck-privacy.json >/dev/null <<'CHRPOL'
+{
+  "DefaultGeolocationSetting": 2,
+  "WebRtcIPHandling": "disable_non_proxied_udp",
+  "DnsOverHttpsMode": "off",
+  "QuicAllowed": false,
+  "NetworkPredictionOptions": 2
+}
+CHRPOL
+    sudo chmod 0644 /etc/chromium.d/99-cyberdeck-privacy /etc/chromium/policies/managed/cyberdeck-privacy.json
+    echo "[APPLIED] CyberBrowser v2.6 + Chromium Zero-Real-ISP / Zero-WebRTC / Zero-QUIC / Zero-Geolocation Policies synced!"
   fi
   drop_repo "CyberBrowser"
 
