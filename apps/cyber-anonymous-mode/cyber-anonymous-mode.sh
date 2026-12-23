@@ -220,8 +220,17 @@ txt = re.sub(
 )
 
 if cc != "auto" and len(cc) == 2:
-    # Strongly prefer chosen Exit Country; StrictNodes 0 allows clean fallback instead of hanging forever if a country has sparse exits
-    exit_spec = "{ph},{sg},{jp}" if cc == "ph" else f"{{{cc}}}"
+    # Strongly prefer chosen Exit Country; add regional privacy-haven backups for countries with sparse Tor exits
+    # so circuits ALWAYS establish fast (<5s) instead of stalling on RESOLVING!
+    sparse_map = {
+        "ph": "{ph},{sg},{jp}",
+        "is": "{is},{no},{se},{ch}",
+        "lu": "{lu},{ch},{nl},{de}",
+        "au": "{au},{sg},{jp}",
+        "sg": "{sg},{jp},{nl}",
+        "jp": "{jp},{sg},{de}",
+    }
+    exit_spec = sparse_map.get(cc, f"{{{cc}}}")
     block = (
         "\n# === CYBER_ANONYMOUS_EXIT_POLICY ===\n"
         f"ExitNodes {exit_spec}\n"
