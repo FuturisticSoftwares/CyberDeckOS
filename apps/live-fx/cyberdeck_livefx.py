@@ -694,7 +694,7 @@ def run_qt_app(mode: str) -> int:
                 p.setFont(QFont("JetBrains Mono", 11, QFont.Weight.Bold))
                 p.drawText(QRectF(0, cy + 24, w, 24), Qt.AlignmentFlag.AlignCenter, "CYBERDECK OS // FUTURISTIC SOFTWARES // TEAM WHITE HAT")
                 p.setPen(QColor(210, 240, 255, 165))
-                p.setFont(QFont("JetBrains Mono", 9.5))
+                p.setFont(QFont("JetBrains Mono", 9))
                 p.drawText(QRectF(0, h - 42, w, 24), Qt.AlignmentFlag.AlignCenter, f"SCENE: {self.scene.upper()}  •  CLICK FOR RIPPLES  •  [SPACE] NEXT SCENE  •  [ESC] UNLOCK")
 
     class FullscreenScreensaver(QWidget):

@@ -560,6 +560,15 @@ case "${SUB,,}" in
   conky|--conky|cyberconky|--cyberconky)
     if (( $# > 0 )); then
       exec /usr/local/bin/start-cyberconky "$@"
+    elif [[ -t 1 ]] && command -v setsid >/dev/null 2>&1; then
+      setsid -f /usr/local/bin/cyberconky --show >/dev/null 2>&1 < /dev/null
+      sleep 0.8
+      if pgrep -f "/opt/cyberdeck/cyberconky/cyberconky.py" >/dev/null 2>&1; then
+        printf "${C_GRN}[OK] CyberConky v2.7.1 LIVE & DOCKED on Right Panel!${C_RST}\n"
+      else
+        printf "${C_RED}[WARN] CyberConky did not start — log (${HOME}/.cache/cyberconky.log):${C_RST}\n"
+        tail -n 10 "${HOME}/.cache/cyberconky.log" 2>/dev/null || true
+      fi
     else
       exec /usr/local/bin/cyberconky --show
     fi

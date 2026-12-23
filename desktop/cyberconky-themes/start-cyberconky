@@ -9,6 +9,12 @@
 set -euo pipefail
 
 THEME="${1:-neon-grid}"
+case "${THEME,,}" in
+  neon|grid|cyan|neon-grid)          THEME="neon-grid" ;;
+  holo|rings|ring|violet|holo-rings) THEME="holo-rings" ;;
+  sphere|system|emerald|system-sphere) THEME="system-sphere" ;;
+  stealth|minimal|carbon|stealth-minimal) THEME="stealth-minimal" ;;
+esac
 MODE="${2:-native}"
 CONF_DIR="${HOME}/.config/cyberconky"
 THEME_CONF="${CONF_DIR}/themes/${THEME}.conf"
@@ -20,7 +26,7 @@ if [[ "${MODE}" == "--classic" ]] && command -v conky >/dev/null 2>&1 && [[ -f "
   exec conky -c "${THEME_CONF}"
 fi
 
-# Map 4-Theme Pack presets onto native CyberConky v2.6.2 Holographic HUD!
+# Map 4-Theme Pack presets onto native CyberConky v2.7.1 Holographic HUD!
 mkdir -p "${CONF_DIR}"
 python3 - "${CONF_DIR}/config.json" "${THEME}" <<'PYCFG' 2>/dev/null || true
 import json, sys
@@ -36,7 +42,15 @@ presets = {
 cfg.update(presets.get(th, presets["neon-grid"]))
 cfg["collapsed"] = False
 cfg["pinned_right"] = True
+cfg["custom_x"] = None
+cfg["custom_y"] = None
 p.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
 PYCFG
 
-exec /usr/local/bin/cyberconky --show
+if [[ -t 1 ]] && command -v setsid >/dev/null 2>&1; then
+  setsid -f /usr/local/bin/cyberconky --show >/dev/null 2>&1 < /dev/null
+  sleep 0.8
+  echo "[OK] CyberConky v2.7.1 (${THEME}) docked on Right Panel!"
+else
+  exec /usr/local/bin/cyberconky --show
+fi
