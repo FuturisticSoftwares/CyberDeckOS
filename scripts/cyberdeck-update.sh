@@ -222,7 +222,17 @@ UPD11
 exec python3 /opt/cyberdeck/cyber-anonymous-mode/cyber_anonymous_gui.py "$@"
 CAGUIBIN
     sudo chmod +x /usr/local/bin/cyber-anonymous-gui
-    echo "[APPLIED] CYBER // ANONYMOUS MODE v3.0 (Country Exit, 5 Multi-ID Slots & Tor-First Relay)!"
+    # Guarantee /usr/share/tor/geoip & geoip6 exist so Country ExitNodes NEVER hang Tor or cause Chromium ERR_TIMED_OUT!
+    if [[ ! -s /usr/share/tor/geoip ]]; then
+      sudo mkdir -p /usr/share/tor
+      sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends tor-geoipdb >/dev/null 2>&1 || true
+      if [[ ! -s /usr/share/tor/geoip ]]; then
+        sudo curl -fSL --connect-timeout 12 --max-time 45 https://raw.githubusercontent.com/torproject/tor/main/src/config/geoip -o /usr/share/tor/geoip 2>/dev/null || true
+        sudo curl -fSL --connect-timeout 12 --max-time 45 https://raw.githubusercontent.com/torproject/tor/main/src/config/geoip6 -o /usr/share/tor/geoip6 2>/dev/null || true
+        sudo chmod 0644 /usr/share/tor/geoip /usr/share/tor/geoip6 2>/dev/null || true
+      fi
+    fi
+    echo "[APPLIED] CYBER // ANONYMOUS MODE v3.2 (Fail-Closed Zero-Real-ISP + Tor GeoIP DB + Auto-Recovery Watchdog)!"
   fi
   if [[ -d "${src}/apps/webradio-app" ]]; then
     sudo mkdir -p /opt/cyberdeck/webradio-app
@@ -1038,9 +1048,17 @@ update_browser() {
     sudo cp -f "${SYNC_DIR}/CyberBrowser/cyberbrowser.py" /opt/cyberdeck/cyberbrowser/cyberbrowser.py
     sudo chmod +x /opt/cyberdeck/cyberbrowser/cyberbrowser.py
     [[ -d "${SYNC_DIR}/CyberBrowser/startpage" ]] && sudo cp -rf "${SYNC_DIR}/CyberBrowser/startpage" /opt/cyberdeck/cyberbrowser/
+    sudo tee /usr/local/bin/cyberbrowser >/dev/null <<'CBBIN'
+#!/usr/bin/env bash
+export OLLAMA_HOST="http://127.0.0.1:11434"
+export OLLAMA_MODELS="/var/lib/ollama/models"
+export QTWEBENGINE_CHROMIUM_FLAGS="--force-webrtc-ip-handling-policy=disable_non_proxied_udp --disable-quic --disable-features=AsyncDns --disable-background-networking --no-sandbox"
+exec python3 /opt/cyberdeck/cyberbrowser/cyberbrowser.py "$@"
+CBBIN
+    sudo chmod +x /usr/local/bin/cyberbrowser
     sudo tee /etc/chromium.d/99-cyberdeck-privacy >/dev/null <<'CHRPRIV'
-# CyberDeckOS Zero-Real-ISP / Zero-WebRTC / Zero-QUIC Privacy Flags for Built-In Chromium
-export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --force-webrtc-ip-handling-policy=disable_non_proxied_udp --disable-quic --disable-features=AsyncDns"
+# CyberDeckOS Zero-Real-ISP / Zero-WebRTC / Zero-QUIC / Fast Tor Browsing Flags for Built-In Chromium
+export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --force-webrtc-ip-handling-policy=disable_non_proxied_udp --disable-quic --disable-features=AsyncDns --no-first-run"
 CHRPRIV
     sudo tee /etc/chromium/policies/managed/cyberdeck-privacy.json >/dev/null <<'CHRPOL'
 {

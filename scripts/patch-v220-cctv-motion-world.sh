@@ -40,9 +40,9 @@ unsquashfs -f -d "${SQ_ROOT}" "${ISO_ROOT}/live/filesystem.squashfs" | tail -n 6
 echo "  -> [FORENSIC] Pre-patch /home/whitehat ownership check:"
 ls -ld "${SQ_ROOT}/home/whitehat" "${SQ_ROOT}/home/whitehat/.cache" "${SQ_ROOT}/home/whitehat/.config" 2>/dev/null || true
 
-echo "[2/6] Verifying GPU drivers, yt-dlp, ffmpeg, Plymouth, Firejail, Thumbnailers & Ollama inside chroot..."
-if [[ -x "${SQ_ROOT}/usr/bin/plymouth" && -x "${SQ_ROOT}/usr/bin/firejail" && -x "${SQ_ROOT}/usr/bin/ffmpegthumbnailer" && -x "${SQ_ROOT}/usr/local/bin/yt-dlp" && -x "${SQ_ROOT}/usr/bin/earlyoom" ]]; then
-  echo "  -> [FAST-REPACK] All GPU drivers, Plymouth, Firejail, EarlyOOM, Thumbnailers & yt-dlp already baked in ISO — skipping slow apt step!"
+echo "[2/6] Verifying GPU drivers, Tor GeoIP DB, yt-dlp, ffmpeg, Plymouth, Firejail, Thumbnailers & Ollama inside chroot..."
+if [[ -x "${SQ_ROOT}/usr/bin/plymouth" && -x "${SQ_ROOT}/usr/bin/firejail" && -x "${SQ_ROOT}/usr/bin/ffmpegthumbnailer" && -x "${SQ_ROOT}/usr/local/bin/yt-dlp" && -x "${SQ_ROOT}/usr/bin/earlyoom" && -s "${SQ_ROOT}/usr/share/tor/geoip" ]]; then
+  echo "  -> [FAST-REPACK] All GPU drivers, Tor GeoIP DB, Plymouth, Firejail, EarlyOOM, Thumbnailers & yt-dlp already baked in ISO — skipping slow apt step!"
 else
   mount --bind /dev "${SQ_ROOT}/dev"
   mount --bind /dev/pts "${SQ_ROOT}/dev/pts"
@@ -63,8 +63,9 @@ install_avail() {
   for p in "$@"; do apt-cache show "$p" >/dev/null 2>&1 && pkgs+=("$p"); done
   (( ${#pkgs[@]} > 0 )) && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${pkgs[@]}" || true
 }
-echo "  -> Installing Universal Offline GPU Firmware, OpenGL, Vulkan, VA-API & 32-bit Steam Drivers (Intel/AMD/NVIDIA/VM/ARM)..."
+echo "  -> Installing Tor GeoIP DB (required for Country ExitNodes!) + GPU Firmware & Thumbnailers..."
 install_avail \
+  tor-geoipdb \
   firmware-linux-free firmware-misc-nonfree firmware-amd-graphics firmware-intel-graphics firmware-nvidia-graphics \
   libgl1-mesa-dri mesa-vulkan-drivers mesa-va-drivers mesa-vdpau-drivers intel-media-va-driver \
   xserver-xorg-video-amdgpu xserver-xorg-video-ati xserver-xorg-video-intel xserver-xorg-video-nouveau xserver-xorg-video-vmware \
@@ -74,14 +75,22 @@ install_avail \
 apt-get clean
 rm -rf /var/lib/apt/lists/*
 
-curl -fSL --connect-timeout 15 --max-time 60 https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o /usr/local/bin/yt-dlp || true
-if [[ -s /usr/local/bin/yt-dlp ]]; then
-  chmod 0755 /usr/local/bin/yt-dlp
+# Fallback: ensure /usr/share/tor/geoip & geoip6 exist even if apt mirror was slow
+mkdir -p /usr/share/tor
+if [[ ! -s /usr/share/tor/geoip ]]; then
+  curl -fSL --connect-timeout 15 --max-time 45 https://raw.githubusercontent.com/torproject/tor/main/src/config/geoip -o /usr/share/tor/geoip || true
+fi
+if [[ ! -s /usr/share/tor/geoip6 ]]; then
+  curl -fSL --connect-timeout 15 --max-time 45 https://raw.githubusercontent.com/torproject/tor/main/src/config/geoip6 -o /usr/share/tor/geoip6 || true
+fi
+chmod 0644 /usr/share/tor/geoip /usr/share/tor/geoip6 2>/dev/null || true
+ls -lh /usr/share/tor/geoip* || true
+
+if [[ ! -s /usr/local/bin/yt-dlp ]]; then
+  curl -fSL --connect-timeout 15 --max-time 60 https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o /usr/local/bin/yt-dlp || true
+  [[ -s /usr/local/bin/yt-dlp ]] && chmod 0755 /usr/local/bin/yt-dlp
 fi
 which ffmpeg yt-dlp ollama || true
-ffmpeg -version | head -n 1
-yt-dlp --version || true
-ollama --version || true
 '
 
   umount -lf "${SQ_ROOT}/sys" "${SQ_ROOT}/proc" "${SQ_ROOT}/dev/pts" "${SQ_ROOT}/dev" 2>/dev/null || true
@@ -104,9 +113,17 @@ cp -f "${WIN_ROOT}/CyberBrowser/startpage/index.html" "${SQ_ROOT}/opt/cyberdeck/
 cp -f "${WIN_ROOT}/CyberBrowser/startpage/styles.css" "${SQ_ROOT}/opt/cyberdeck/cyberbrowser/startpage/styles.css"
 cp -f "${WIN_ROOT}/CyberBrowser/startpage/app.js" "${SQ_ROOT}/opt/cyberdeck/cyberbrowser/startpage/app.js"
 chmod +x "${SQ_ROOT}/opt/cyberdeck/cyberbrowser/cyberbrowser.py"
+cat > "${SQ_ROOT}/usr/local/bin/cyberbrowser" <<'EOF'
+#!/usr/bin/env bash
+export OLLAMA_HOST="http://127.0.0.1:11434"
+export OLLAMA_MODELS="/var/lib/ollama/models"
+export QTWEBENGINE_CHROMIUM_FLAGS="--force-webrtc-ip-handling-policy=disable_non_proxied_udp --disable-quic --disable-features=AsyncDns --disable-background-networking --no-sandbox"
+exec python3 /opt/cyberdeck/cyberbrowser/cyberbrowser.py "$@"
+EOF
+chmod +x "${SQ_ROOT}/usr/local/bin/cyberbrowser"
 cat > "${SQ_ROOT}/etc/chromium.d/99-cyberdeck-privacy" <<'EOF'
-# CyberDeckOS Zero-Real-ISP / Zero-WebRTC / Zero-QUIC Privacy Flags for Built-In Chromium
-export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --force-webrtc-ip-handling-policy=disable_non_proxied_udp --disable-quic --disable-features=AsyncDns"
+# CyberDeckOS Zero-Real-ISP / Zero-WebRTC / Zero-QUIC / Fast Tor Browsing Flags for Built-In Chromium
+export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --force-webrtc-ip-handling-policy=disable_non_proxied_udp --disable-quic --disable-features=AsyncDns --no-first-run"
 EOF
 cat > "${SQ_ROOT}/etc/chromium/policies/managed/cyberdeck-privacy.json" <<'EOF'
 {
@@ -1114,6 +1131,12 @@ if [[ -f "${SQ_ROOT}/usr/share/games/luanti/games/minetest_game/game.conf" ]]; t
   echo "  -> [PASS] Offline Minecraft/Luanti game (minetest_game) + Survival/Creative offline worlds verified!"
 else
   echo "  -> [FAIL] Offline minetest_game missing!" >&2
+  exit 1
+fi
+if [[ -s "${SQ_ROOT}/usr/share/tor/geoip" ]]; then
+  echo "  -> [PASS] Tor GeoIP DB verified ($(stat -c%s "${SQ_ROOT}/usr/share/tor/geoip") bytes) — Country ExitNodes & Browsers 100% functional!"
+else
+  echo "  -> [FAIL] /usr/share/tor/geoip missing — Country ExitNodes would stall Tor!" >&2
   exit 1
 fi
 

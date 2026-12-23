@@ -40,7 +40,7 @@
 set -euo pipefail
 
 APP_TITLE="CYBER // ANONYMOUS MODE"
-APP_VERSION="3.1.0"
+APP_VERSION="3.2.0"
 STATE_DIR="/run/cyber-anonymous"
 BACKUP_DIR="${STATE_DIR}/backup"
 CONF_DIR="/etc/cyberdeck"
@@ -205,7 +205,7 @@ apply_tor_exit_country() {
   cc="$(validate_country "${1:-AUTO}")"
   set_profile_kv "country" "${cc}"
   run_root python3 - "${TOR_RC}" "${cc}" <<'PY'
-import re, sys
+import os, re, sys
 torrc, cc = sys.argv[1], sys.argv[2].lower()
 try:
     txt = open(torrc, "r", encoding="utf-8", errors="ignore").read()
@@ -219,22 +219,37 @@ txt = re.sub(
     txt,
 )
 
-if cc != "auto" and len(cc) == 2:
+has_geoip = os.path.isfile("/usr/share/tor/geoip") and os.path.getsize("/usr/share/tor/geoip") > 100000
+geo_lines = ""
+if has_geoip:
+    geo_lines += "GeoIPFile /usr/share/tor/geoip\n"
+    if os.path.isfile("/usr/share/tor/geoip6"):
+        geo_lines += "GeoIPv6File /usr/share/tor/geoip6\n"
+
+if cc != "auto" and len(cc) == 2 and has_geoip:
     # Strongly prefer chosen Exit Country; add regional privacy-haven backups for countries with sparse Tor exits
     # so circuits ALWAYS establish fast (<5s) instead of stalling on RESOLVING!
     sparse_map = {
-        "ph": "{ph},{sg},{jp}",
-        "is": "{is},{no},{se},{ch}",
+        "ph": "{ph},{sg},{jp},{nl}",
+        "is": "{is},{no},{se},{ch},{nl}",
         "lu": "{lu},{ch},{nl},{de}",
-        "au": "{au},{sg},{jp}",
-        "sg": "{sg},{jp},{nl}",
-        "jp": "{jp},{sg},{de}",
+        "au": "{au},{sg},{jp},{us}",
+        "sg": "{sg},{jp},{nl},{de}",
+        "jp": "{jp},{sg},{de},{nl}",
     }
     exit_spec = sparse_map.get(cc, f"{{{cc}}}")
     block = (
         "\n# === CYBER_ANONYMOUS_EXIT_POLICY ===\n"
+        f"{geo_lines}"
         f"ExitNodes {exit_spec}\n"
         "StrictNodes 0\n"
+        "# === END CYBER_ANONYMOUS_EXIT_POLICY ===\n"
+    )
+    txt = txt.rstrip() + "\n" + block
+elif geo_lines:
+    block = (
+        "\n# === CYBER_ANONYMOUS_EXIT_POLICY ===\n"
+        f"{geo_lines}"
         "# === END CYBER_ANONYMOUS_EXIT_POLICY ===\n"
     )
     txt = txt.rstrip() + "\n" + block
@@ -244,6 +259,30 @@ else:
 with open(torrc, "w", encoding="utf-8") as f:
     f.write(txt)
 PY
+}
+
+verify_tor_circuit_or_recover() {
+  # Verify Tor actually returns an exit IP within 10s; if a country exit has zero reachable nodes right now,
+  # auto-fallback cleanly to fast global Tor Exits so Chromium & CyberBrowser NEVER hit ERR_TIMED_OUT!
+  local test_ok="false"
+  for _attempt in 1 2; do
+    if curl -fsSL --connect-timeout 6 --max-time 9 --socks5-hostname "127.0.0.1:${SOCKS_PORT}" "https://check.torproject.org/api/ip" 2>/dev/null | grep -q '"IsTor":true'; then
+      test_ok="true"
+      break
+    fi
+    sleep 2
+  done
+  if [[ "${test_ok}" != "true" ]]; then
+    local cur_cc
+    cur_cc="$(get_profile_val country AUTO)"
+    if [[ "${cur_cc}" != "AUTO" ]]; then
+      printf "${C_YLW}[CYBER-ANON]${C_RST} Country exit '${cur_cc}' had sparse/slow exits — auto-switching to fast Global Tor Exits so browsers load smoothly...\n"
+      append_anon_log "AUTO-RECOVER -> Fast Global Tor Exits (${cur_cc} sparse)"
+      apply_tor_exit_country "AUTO"
+      run_root systemctl restart tor@default 2>/dev/null || run_root systemctl restart tor 2>/dev/null || true
+      wait_for_tor_bootstrap
+    fi
+  fi
 }
 
 tor_ctl_cmd() {
@@ -504,6 +543,7 @@ apply_network_shield() {
   run_root iptables -F "${FLT_CHAIN}" 2>/dev/null || true
   run_root iptables -N "${FLT_CHAIN}" 2>/dev/null || true
   run_root iptables -A "${FLT_CHAIN}" -o lo -j ACCEPT
+  run_root iptables -A "${FLT_CHAIN}" -m conntrack --ctstate ESTABLISHED,RELATED -m conntrack --ctstatus DNAT -j ACCEPT
   run_root iptables -A "${FLT_CHAIN}" -m owner --uid-owner "${tor_uid}" -j ACCEPT
   for net in ${NON_TOR}; do
     run_root iptables -A "${FLT_CHAIN}" -d "${net}" -j ACCEPT
@@ -1091,7 +1131,7 @@ do_start() {
   rotate_digital_fingerprint
   apply_network_shield
   tor_ctl_cmd "SIGNAL CLEARDNSCACHE" >/dev/null
-  sleep 1
+  verify_tor_circuit_or_recover
   append_anon_log "ENGAGED FAIL-CLOSED TOR SHIELD [${cc}] (0 REAL-ISP LEAK + DNS +i)"
   probe_and_publish_state 1
   printf "${C_GRN}[OK] CYBER // ANONYMOUS MODE ACTIVE! Full system traffic & identity shielded.${C_RST}\n"
@@ -1123,7 +1163,8 @@ do_set_country() {
     tor_ctl_cmd "SIGNAL NEWNYM" >/dev/null
     tor_ctl_cmd "SIGNAL CLEARDNSCACHE" >/dev/null
     rotate_digital_fingerprint
-    sleep 5
+    sleep 3
+    verify_tor_circuit_or_recover
     probe_and_publish_state 1
     local cur_ip cur_geo
     cur_ip="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("ipv4",""))' "${STATE_FILE}" 2>/dev/null || echo "")"
