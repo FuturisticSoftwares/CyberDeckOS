@@ -2,15 +2,17 @@
 # =============================================================================
 # CyberDeckOS PROFESSIONAL — Unified Master CLI (`cyberdeck`)
 # Commands:
-#   cyberdeck                     # Full CyberDeckOS overview, live telemetry & apps
-#   cyberdeck help | -h | --help  # Complete command reference & built-in app usages
-#   cyberdeck --version | -v      # OS version + all built-in component & tool versions
-#   cyberdeck info | status       # Live hardware, network, AI, firewall & OS telemetry
-#   cyberdeck apps | list         # Full catalog of all 22+ built-in CyberDeckOS apps
-#   cyberdeck usage [app|tool]    # Detailed usage & examples for every app & scanner
-#   cyberdeck tools | scanners    # Built-in CyberSec, OSINT, Web & Wi-Fi scanner deck
-#   cyberdeck doctor              # Live system health, CyberConky, audio & seal check
-#   cyberdeck update [target]     # 1-click GitHub hot-update (all|os|browser|world|apps)
+#   cyberdeck                           # Full CyberDeckOS overview, live telemetry & apps
+#   cyberdeck help | --help | -h        # Complete command reference & built-in app usages
+#   cyberdeck --version | -v | version  # OS version + all built-in component & tool versions
+#   cyberdeck info | --info | status    # Live hardware, network, AI, firewall & OS telemetry
+#   cyberdeck apps | --apps | list      # Full catalog of all 22+ built-in CyberDeckOS apps
+#   cyberdeck usage | --usage [topic]   # Detailed usage & examples for every app & scanner
+#   cyberdeck tools | --tools           # Built-in CyberSec, OSINT, Web & Wi-Fi scanner deck
+#   cyberdeck doctor | --doctor         # Live system health, CyberConky, audio & seal check
+#   cyberdeck --update | update [mode]  # 1-click GitHub hot-update (default: all --github-only)
+#   cyberdeck --upgrade | upgrade       # Full upgrade (all GitHub repos + OS/security/audio pkgs)
+#   cyberdeck --theme | --firewall | --anon | --gaming | --security | --audit | --gpu | --conky | --sandbox | --steam | --explorer | --ai
 # =============================================================================
 set -u
 
@@ -248,15 +250,26 @@ cmd_usage() {
     print_header "BUILT-IN APPLICATIONS & COMMANDS — COMPLETE USAGE GUIDE"
     cat <<EOF
 
-  ${C_YLW}[1. SYSTEM MASTER CLI & UPDATES]${C_RST}
+  ${C_YLW}[1. SYSTEM MASTER CLI, UPDATES & FULL UPGRADE]${C_RST}
     cyberdeck                                  # Full OS overview, live status & app deck
-    cyberdeck --version                        # OS version + every built-in app & runtime version
-    cyberdeck info                             # Live hardware, GPU, network, AI & security status
-    cyberdeck apps                             # List all 22+ built-in apps & CLI commands
+    cyberdeck help | --help | -h               # Complete CLI help & built-in usage guide
+    cyberdeck --version | -v                   # OS version + every built-in app & runtime version
+    cyberdeck info | --info | status           # Live hardware, GPU, network, AI & security status
+    cyberdeck apps | --apps                    # List all 22+ built-in apps & CLI commands
     cyberdeck usage <app|tool>                 # Detailed usage for a specific app or scanner
-    cyberdeck doctor                           # Instant health check (Conky, audio, AI, firewall)
-    cyberdeck-update all --github-only         # 1-click pull ALL latest GitHub repos (zero bloat)
-    cyberdeck-update os --github-only          # Fast update OS HUDs, CyberConky & CyberExplorer
+    cyberdeck doctor | --doctor                # Instant health check (Conky, audio, AI, firewall)
+    cyberdeck --update [all|os|browser|world]  # Fast 1-click GitHub hot-update (zero bloat)
+    cyberdeck --upgrade                        # Full OS upgrade (GitHub repos + system/security pkgs)
+    cyberdeck --theme [theme-name]             # Switch 16 full-system themes & 4K wallpapers
+    cyberdeck --firewall [status|set <mode>]   # Adaptive Firewall (Standard/Public-WiFi/VPN-Only/Lockdown)
+    cyberdeck --anon [start|stop|changeid]     # CYBER // ANONYMOUS MODE (Tor IPv4 + IPv6 shield)
+    cyberdeck --gaming [on|off|status]         # Toggle CyberDeckOS Gaming Mode
+    cyberdeck --security [on|off|status]       # Toggle Hardened SecOps Mode
+    cyberdeck --audit                          # Run full 12-point KSPP Kernel & SHA-256 audit
+    cyberdeck --gpu [--install]                # Auto-detect GPU & install Vulkan/OpenGL/VA-API
+    cyberdeck --conky [neon-grid|holo-rings]   # Launch or switch CyberConky v2.7 HUD theme
+    cyberdeck --sandbox [browser|analysis]     # Launch Firejail isolated browser or air-gapped shell
+    cyberdeck --steam | --explorer | --ai      # Instant launchers for Steam, CyberExplorer & Local AI
 
   ${C_YLW}[2. HOLOGRAPHIC HUD, EXPLORER, THEMES & LIVE WALLPAPERS]${C_RST}
     cyberconky                                 # Launch / restore right-edge CyberConky v2.7 HUD
@@ -435,27 +448,38 @@ cmd_help() {
   cat <<EOF
 
   ${C_YLW}USAGE:${C_RST}
-    ${C_GRN}cyberdeck${C_RST}                        Display complete CyberDeckOS summary, live status & app commands
-    ${C_GRN}cyberdeck help${C_RST} | ${C_CYN}--help${C_RST} | ${C_CYN}-h${C_RST}     Show this complete CLI help & quick-usage guide
-    ${C_GRN}cyberdeck --version${C_RST} | ${C_CYN}-v${C_RST}         Show OS release version & all built-in app / runtime versions
-    ${C_GRN}cyberdeck info${C_RST} | ${C_CYN}status${C_RST}          Show real-time hardware, GPU, network, Tor, AI & firewall telemetry
-    ${C_GRN}cyberdeck apps${C_RST} | ${C_CYN}list${C_RST}            List all 22+ built-in CyberDeckOS applications & CLI launchers
-    ${C_GRN}cyberdeck usage${C_RST} ${C_CYN}[app|tool]${C_RST}       Show complete usage guide (or specific app/scanner examples)
-    ${C_GRN}cyberdeck tools${C_RST} | ${C_CYN}scanners${C_RST}       Show Kali/Parrot/Arch-grade CyberSec, Web, Wi-Fi & DFIR tools
-    ${C_GRN}cyberdeck doctor${C_RST}                 Run live diagnostic check (CyberConky, Audio, AI, Firewall, Menu)
-    ${C_GRN}cyberdeck update${C_RST} ${C_CYN}[all|os|...]${C_RST}    Run 1-click GitHub hot-updater (default: all --github-only)
+    ${C_GRN}cyberdeck${C_RST}                                 Display complete CyberDeckOS summary, live status & app commands
+    ${C_GRN}cyberdeck help${C_RST} | ${C_CYN}--help${C_RST} | ${C_CYN}-h${C_RST}              Show this complete CLI help & built-in app usage guide
+    ${C_GRN}cyberdeck --version${C_RST} | ${C_CYN}-v${C_RST} | ${C_CYN}version${C_RST}        Show OS release version & all built-in app / runtime versions
+    ${C_GRN}cyberdeck info${C_RST} | ${C_CYN}--info${C_RST} | ${C_CYN}status${C_RST}          Show real-time hardware, GPU, network, Tor, AI & firewall telemetry
+    ${C_GRN}cyberdeck apps${C_RST} | ${C_CYN}--apps${C_RST} | ${C_CYN}list${C_RST}            List all 22+ built-in CyberDeckOS applications & CLI launchers
+    ${C_GRN}cyberdeck usage${C_RST} | ${C_CYN}--usage${C_RST} ${C_CYN}[app|tool]${C_RST}      Show complete usage guide (or specific app/scanner examples)
+    ${C_GRN}cyberdeck tools${C_RST} | ${C_CYN}--tools${C_RST} | ${C_CYN}scanners${C_RST}      Show Kali/Parrot/Arch-grade CyberSec, Web, Wi-Fi & DFIR tools
+    ${C_GRN}cyberdeck doctor${C_RST} | ${C_CYN}--doctor${C_RST} | ${C_CYN}--check${C_RST}     Run live diagnostic check (CyberConky, Audio, AI, Firewall, Menu)
+    ${C_GRN}cyberdeck --update${C_RST} | ${C_CYN}update${C_RST} ${C_CYN}[all|os|...]${C_RST}  Fast 1-click GitHub hot-update (default: all --github-only)
+    ${C_GRN}cyberdeck --upgrade${C_RST} | ${C_CYN}upgrade${C_RST}             Full upgrade (all 14 GitHub repos + Debian OS/security/audio pkgs)
+
+  ${C_YLW}QUICK CONTROL FLAGS:${C_RST}
+    ${C_CYN}--theme [name]${C_RST}       Switch 16 CyberDeckOS themes      ${C_CYN}--firewall [args]${C_RST}   Adaptive Firewall Engine
+    ${C_CYN}--anon [args]${C_RST}        CYBER // ANONYMOUS MODE (Tor)     ${C_CYN}--gaming [args]${C_RST}     Gaming Mode (CPU/Proton)
+    ${C_CYN}--security [args]${C_RST}    Hardened SecOps Mode              ${C_CYN}--audit${C_RST}             12-Point Kernel/Seal Audit
+    ${C_CYN}--gpu [--install]${C_RST}    GPU & Driver Auto-Detector        ${C_CYN}--conky [theme]${C_RST}     CyberConky v2.7 HUD
+    ${C_CYN}--sandbox [mode]${C_RST}     Firejail Browser / Air-Gap Shell  ${C_CYN}--steam${C_RST}             Steam (VirtualBox CEF Fix)
+    ${C_CYN}--explorer [dir]${C_RST}     CyberExplorer v1.2 Live Media     ${C_CYN}--ai${C_RST}                Ollama Local AI Deck
 
   ${C_YLW}EXAMPLES:${C_RST}
-    cyberdeck info
+    cyberdeck
+    cyberdeck help
     cyberdeck --version
-    cyberdeck apps
-    cyberdeck usage
+    cyberdeck info
+    cyberdeck --update
+    cyberdeck --update os
+    cyberdeck --upgrade
     cyberdeck usage firewall
-    cyberdeck usage cyberconky
-    cyberdeck usage steam
     cyberdeck usage nmap
+    cyberdeck --firewall status
+    cyberdeck --conky holo-rings
     cyberdeck doctor
-    cyberdeck update os --github-only
 
 EOF
   cmd_usage "all"
@@ -464,27 +488,99 @@ EOF
 cmd_overview() {
   cmd_info
   cmd_apps
-  printf "\n  ${C_YLW}MORE COMMANDS:${C_RST} ${C_GRN}cyberdeck help${C_RST}  •  ${C_GRN}cyberdeck --version${C_RST}  •  ${C_GRN}cyberdeck usage${C_RST}  •  ${C_GRN}cyberdeck tools${C_RST}  •  ${C_GRN}cyberdeck doctor${C_RST}\n\n"
+  printf "\n  ${C_YLW}MORE COMMANDS:${C_RST} ${C_GRN}cyberdeck help${C_RST}  •  ${C_GRN}cyberdeck --version${C_RST}  •  ${C_GRN}cyberdeck --update${C_RST}  •  ${C_GRN}cyberdeck --upgrade${C_RST}  •  ${C_GRN}cyberdeck usage${C_RST}  •  ${C_GRN}cyberdeck doctor${C_RST}\n\n"
 }
 
 SUB="${1:-overview}"
 shift || true
 
 case "${SUB,,}" in
-  ""|overview)                 cmd_overview ;;
-  help|-h|--help)              cmd_help ;;
-  version|-v|--version)        cmd_version ;;
-  info|sysinfo|status|about)   cmd_info ;;
-  apps|list|catalog)           cmd_apps ;;
-  usage|examples|manual)       cmd_usage "${1:-all}" ;;
-  tools|scanners|cybersec)     /usr/local/bin/cybersec-term --list ;;
-  doctor|check|diag|health)    cmd_doctor ;;
-  update|upgrade|sync)
+  ""|overview)                        cmd_overview ;;
+  help|-h|--help)                     cmd_help ;;
+  version|-v|--version)               cmd_version ;;
+  info|-i|--info|sysinfo|status|--status|about)
+                                      cmd_info ;;
+  apps|--apps|list|--list|catalog)    cmd_apps ;;
+  usage|-u|--usage|examples|manual)   cmd_usage "${1:-all}" ;;
+  tools|--tools|scanners|--scanners|cybersec)
+                                      /usr/local/bin/cybersec-term --list ;;
+  doctor|--doctor|check|--check|diag|health)
+                                      cmd_doctor ;;
+  update|-u-sync|--update|sync|--sync)
     if (( $# > 0 )); then
-      exec /usr/local/bin/cyberdeck-update "$@"
+      exec /usr/local/bin/cyberdeck-update "$@" --github-only
     else
       exec /usr/local/bin/cyberdeck-update all --github-only
     fi
+    ;;
+  upgrade|--upgrade|full-upgrade|--full-upgrade)
+    if (( $# > 0 )); then
+      exec /usr/local/bin/cyberdeck-update "$@"
+    else
+      exec /usr/local/bin/cyberdeck-update all
+    fi
+    ;;
+  theme|--theme|themes|--themes)
+    exec /usr/local/bin/cyberdeck-theme "$@"
+    ;;
+  firewall|--firewall|fw|--fw)
+    if [[ "${1:-status}" == "set" || "${1:-status}" == "apply" ]]; then
+      exec sudo /usr/local/bin/cyberdeck-firewall-auto "$@"
+    else
+      exec /usr/local/bin/cyberdeck-firewall-auto "${@:-status}"
+    fi
+    ;;
+  anon|--anon|anonymous|--anonymous)
+    exec /usr/local/bin/cyber-anonymous "${@:-status}"
+    ;;
+  gaming|--gaming)
+    if [[ "${1:-status}" == "on" || "${1:-status}" == "off" ]]; then
+      exec sudo /usr/local/bin/cyberdeck-gaming-mode "$@"
+    else
+      exec /usr/local/bin/cyberdeck-gaming-mode "${@:-status}"
+    fi
+    ;;
+  security|--security)
+    if [[ "${1:-status}" == "on" || "${1:-status}" == "off" ]]; then
+      exec sudo /usr/local/bin/cyberdeck-security-mode "$@"
+    else
+      exec /usr/local/bin/cyberdeck-security-mode "${@:-status}"
+    fi
+    ;;
+  audit|--audit|harden|--harden)
+    exec sudo /usr/local/bin/cyberdeck-harden "${@:---audit}"
+    ;;
+  gpu|--gpu|drivers|--drivers)
+    if [[ "${1:-}" == "--install" ]]; then
+      exec sudo /usr/local/bin/cyberdeck-gpu-detect "$@"
+    else
+      exec /usr/local/bin/cyberdeck-gpu-detect "$@"
+    fi
+    ;;
+  conky|--conky|cyberconky|--cyberconky)
+    if (( $# > 0 )); then
+      exec /usr/local/bin/start-cyberconky "$@"
+    else
+      exec /usr/local/bin/cyberconky --show
+    fi
+    ;;
+  sandbox|--sandbox)
+    if [[ "${1:-browser}" == "analysis" || "${1:-browser}" == "airgap" ]]; then
+      shift || true
+      exec /usr/local/bin/cyberdeck-sandbox-analysis "$@"
+    else
+      [[ "${1:-}" == "browser" ]] && shift || true
+      exec /usr/local/bin/cyberdeck-sandbox-browser "$@"
+    fi
+    ;;
+  steam|--steam)
+    exec /usr/local/bin/cyberdeck-steam "$@"
+    ;;
+  explorer|--explorer|files|--files)
+    exec /usr/local/bin/cyberdeck-explorer "${1:-$PWD}"
+    ;;
+  ai|--ai|ollama|--ollama)
+    exec /usr/local/bin/cyberdeck-ai "$@"
     ;;
   *)
     # Smart fallback: if user typed `cyberdeck nmap` or `cyberdeck firewall`, print its usage!
