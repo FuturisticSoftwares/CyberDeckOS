@@ -40,13 +40,18 @@
 set -euo pipefail
 
 APP_TITLE="CYBER // ANONYMOUS MODE"
-APP_VERSION="3.3.0"
+APP_VERSION="3.4.0"
 STATE_DIR="/run/cyber-anonymous"
 BACKUP_DIR="${STATE_DIR}/backup"
 CONF_DIR="/etc/cyberdeck"
 PROFILE_CFG="${CONF_DIR}/anonymous-profile.json"
 PROXY_POOL_FILE="${STATE_DIR}/verified-relays.json"
 RELAY_STATE_FILE="${STATE_DIR}/relay.json"
+RELAY_AUTH_FILE="${STATE_DIR}/relay_auth.json"
+BRIDGE_PID_FILE="${STATE_DIR}/relay_bridge.pid"
+BRIDGE_PORT=1088
+REAL_ORIGIN_FILE="${STATE_DIR}/real_origin.json"
+SHIELDED_IPS_FILE="${STATE_DIR}/shielded_ips.json"
 STATE_FILE="${STATE_DIR}/state.json"
 ACTIVITY_LOG="${STATE_DIR}/activity.log"
 FP_FILE="${STATE_DIR}/fingerprint.json"
@@ -91,24 +96,143 @@ init_state_dir() {
   run_root chmod 755 "${STATE_DIR}" "${CONF_DIR}"
 }
 
+register_shielded_ip() {
+  init_state_dir
+  local ip_val="${1:-}"
+  [[ -n "${ip_val}" ]] || return 0
+  run_root python3 - "${SHIELDED_IPS_FILE}" "${REAL_ORIGIN_FILE}" "${ip_val}" <<'PY' 2>/dev/null || true
+import ipaddress, json, os, sys
+sp, rp, candidate = sys.argv[1:4]
+try:
+    ip = ipaddress.ip_address(candidate.strip())
+    if ip.is_loopback or ip.is_private or ip.is_link_local or ip.is_unspecified:
+        sys.exit(0)
+    cand = str(ip)
+except Exception:
+    sys.exit(0)
+real = {}
+if os.path.exists(rp):
+    try:
+        real = json.load(open(rp, "r", encoding="utf-8"))
+    except Exception:
+        pass
+if cand in (real.get("ipv4", ""), real.get("ipv6", "")):
+    sys.exit(0)
+arr = []
+if os.path.exists(sp):
+    try:
+        arr = json.load(open(sp, "r", encoding="utf-8"))
+        if not isinstance(arr, list):
+            arr = []
+    except Exception:
+        arr = []
+if cand not in arr:
+    arr.append(cand)
+arr = arr[-80:]
+with open(sp, "w", encoding="utf-8") as f:
+    json.dump(arr, f)
+os.chmod(sp, 0o644)
+PY
+}
+
+capture_real_origin_if_direct() {
+  init_state_dir
+  # Capture real machine WAN IP & Real ISP strictly in volatile RAM (/run) ONLY when Direct (no Tor/VPN/WARP)
+  # so our selective scrubber ALWAYS masks ONLY your real machine IP & ISP as "YOUR IP" / "YOUR ISP",
+  # while displaying ALL proxified / Tor / VPN / Residential / Tunnel IPs in full!
+  if is_active; then
+    return 0
+  fi
+  if ip -o link show 2>/dev/null | grep -qE ' (wg[0-9]|cloudwarp|CloudflareWARP|tun[0-9]|tap[0-9]|tailscale[0-9]):'; then
+    return 0
+  fi
+  if [[ -s "${REAL_ORIGIN_FILE}" ]]; then
+    return 0
+  fi
+  run_root python3 - "${REAL_ORIGIN_FILE}" <<'PY' 2>/dev/null || true
+import json, os, subprocess, sys
+out_path = sys.argv[1]
+try:
+    raw = subprocess.check_output(
+        ["curl", "-fsSL", "--connect-timeout", "3", "--max-time", "5", "https://ipwho.is/"],
+        stderr=subprocess.DEVNULL, text=True, timeout=6,
+    )
+    d = json.loads(raw)
+    if isinstance(d, dict) and d.get("ip"):
+        conn = d.get("connection") or {}
+        rec = {
+            "ipv4": str(d.get("ip") or "").strip(),
+            "ipv6": "",
+            "isp": str(conn.get("isp") or "").strip(),
+            "org": str(conn.get("org") or "").strip(),
+            "city": str(d.get("city") or "").strip(),
+        }
+        try:
+            ip6 = subprocess.check_output(
+                ["curl", "-fsSL", "-6", "--connect-timeout", "2", "--max-time", "3", "https://api6.ipify.org"],
+                stderr=subprocess.DEVNULL, text=True, timeout=4,
+            ).strip()
+            if ":" in ip6:
+                rec["ipv6"] = ip6
+        except Exception:
+            pass
+        with open(out_path, "w", encoding="utf-8") as f:
+            json.dump(rec, f)
+        os.chmod(out_path, 0o644)
+except Exception:
+    pass
+PY
+}
+
 append_anon_log() {
   init_state_dir
   local raw_msg="$1"
-  local ts safe_msg
+  local ts safe_msg active_now="false"
   ts="$(date +%H:%M:%S)"
-  # STRICT PRIVACY MASK: Never expose any public/real IPv4 or IPv6 in TERMINAL LOGS (LIVE) — ALWAYS replace with "YOUR IP"!
-  safe_msg="$(python3 - "${raw_msg}" <<'PY' 2>/dev/null || printf '%s' "${raw_msg}"
-import ipaddress, re, sys
-msg = sys.argv[1]
+  is_active && active_now="true"
+  # SELECTIVE ZERO-LEAK MASK:
+  #   - ALWAYS masks machine REAL WAN IP -> "YOUR IP" & REAL ISP -> "YOUR ISP"
+  #   - PRESERVES & DISPLAYS ALL PROXIFIED IPs (Tor Guard/Middle/Exit, Residential/Public Proxies, VPN/CloudWARP)!
+  safe_msg="$(python3 - "${raw_msg}" "${REAL_ORIGIN_FILE}" "${SHIELDED_IPS_FILE}" "${active_now}" <<'PY' 2>/dev/null || printf '%s' "${raw_msg}"
+import ipaddress, json, os, re, sys
+msg, real_p, sh_p, active_s = sys.argv[1:5]
+active = active_s == "true"
+real = {}
+if os.path.exists(real_p):
+    try:
+        real = json.load(open(real_p, "r", encoding="utf-8"))
+    except Exception:
+        pass
+shielded = set()
+if os.path.exists(sh_p):
+    try:
+        arr = json.load(open(sh_p, "r", encoding="utf-8"))
+        if isinstance(arr, list):
+            shielded = set(str(x) for x in arr)
+    except Exception:
+        pass
+
+real_ips = {x for x in (real.get("ipv4", ""), real.get("ipv6", "")) if x}
+for field in ("isp", "org"):
+    val = str(real.get(field) or "").strip()
+    if len(val) >= 4:
+        msg = re.sub(re.escape(val), "YOUR ISP", msg, flags=re.IGNORECASE)
+
 def _mask_v4(m):
     s = m.group(0)
     try:
         ip = ipaddress.ip_address(s)
         if ip.is_loopback or ip.is_private or ip.is_link_local or ip.is_unspecified:
             return s
+        if s in real_ips:
+            return "YOUR IP"
+        if s in shielded or active:
+            return s
+        # Fail-closed when unshielded & real_origin unknown: protect real IP!
         return "YOUR IP"
     except Exception:
         return s
+
 def _mask_v6(m):
     s = m.group(0)
     if s.count(":") < 2:
@@ -117,22 +241,126 @@ def _mask_v6(m):
         ip = ipaddress.ip_address(s)
         if ip.is_loopback or ip.is_private or ip.is_link_local or ip.is_unspecified:
             return s
+        if str(ip) in real_ips or s in real_ips:
+            return "YOUR IP"
+        if str(ip) in shielded or active:
+            return s
         return "YOUR IP"
     except Exception:
         return s
+
 msg = re.sub(r"\b(?:\d{1,3}\.){3}\d{1,3}\b", _mask_v4, msg)
 msg = re.sub(r"\b[0-9a-fA-F:]{6,39}\b", _mask_v6, msg)
 print(msg)
 PY
 )"
   printf '[%s] %s\n' "${ts}" "${safe_msg}" | run_root tee -a "${ACTIVITY_LOG}" >/dev/null
-  # Keep last 24 detailed identity-switch & shield events cleanly
+  # Keep last 32 rich live identity/circuit/proxy/VPN log events cleanly
   if [[ -f "${ACTIVITY_LOG}" ]]; then
     local tail_tmp
-    tail_tmp="$(tail -n 24 "${ACTIVITY_LOG}" 2>/dev/null || true)"
+    tail_tmp="$(tail -n 32 "${ACTIVITY_LOG}" 2>/dev/null || true)"
     printf '%s\n' "${tail_tmp}" | run_root tee "${ACTIVITY_LOG}" >/dev/null
     run_root chmod 644 "${ACTIVITY_LOG}" 2>/dev/null || true
   fi
+}
+
+probe_tor_circuit_hops() {
+  # Query live Tor ControlPort for active BUILT 3-hop Onion Circuit (Guard -> Middle -> Exit IPs)
+  run_root python3 - "${CTRL_PORT}" "${SHIELDED_IPS_FILE}" "${REAL_ORIGIN_FILE}" <<'PY' 2>/dev/null || true
+import glob, json, os, re, socket, sys
+
+port, sh_p, rp = int(sys.argv[1]), sys.argv[2], sys.argv[3]
+cookies = [
+    "/run/tor/control.authcookie",
+    "/var/run/tor/control.authcookie",
+    "/var/lib/tor/control_auth_cookie",
+] + glob.glob("/run/tor*/*cookie*")
+cookie_hex = ""
+for p in cookies:
+    try:
+        data = open(p, "rb").read()
+        if data:
+            cookie_hex = data.hex()
+            break
+    except Exception:
+        pass
+
+def ctl_query(s, cmd):
+    s.sendall((cmd + "\r\n").encode("ascii"))
+    buf = ""
+    while True:
+        chunk = s.recv(4096).decode("utf-8", "ignore")
+        if not chunk:
+            break
+        buf += chunk
+        if "\r\n250 OK\r\n" in buf or buf.startswith("250 ") or buf.startswith("5"):
+            break
+    return buf
+
+try:
+    s = socket.create_connection(("127.0.0.1", port), timeout=4)
+    s.settimeout(4)
+    s.sendall((f"AUTHENTICATE {cookie_hex}\r\n" if cookie_hex else 'AUTHENTICATE ""\r\n').encode("ascii"))
+    if "250" not in s.recv(1024).decode("utf-8", "ignore"):
+        sys.exit(0)
+    cs = ctl_query(s, "GETINFO circuit-status")
+    best_cid, best_hops = "", []
+    for ln in cs.splitlines():
+        if " BUILT " in ln and "PURPOSE=GENERAL" in ln:
+            parts = ln.split()
+            if len(parts) >= 3 and "$" in parts[2]:
+                hops = parts[2].split(",")
+                if len(hops) >= 3:
+                    best_cid = parts[0]
+                    best_hops = hops[:3]
+                    break
+    if not best_hops:
+        for ln in cs.splitlines():
+            if " BUILT " in ln:
+                parts = ln.split()
+                if len(parts) >= 3 and "$" in parts[2]:
+                    hops = parts[2].split(",")
+                    if len(hops) >= 2:
+                        best_cid = parts[0]
+                        best_hops = hops[:3]
+                        break
+    resolved = []
+    for h in best_hops:
+        fp = h.split("~", 1)[0].split("=", 1)[0].lstrip("$")
+        nick = h.split("~", 1)[1] if "~" in h else (h.split("=", 1)[1] if "=" in h else fp[:8])
+        ns = ctl_query(s, f"GETINFO ns/id/{fp}")
+        ip = ""
+        m = re.search(r"\nr\s+\S+\s+\S+\s+\S+\s+\S+\s+\S+\s+(\d+\.\d+\.\d+\.\d+)\s+(\d+)", ns)
+        if m:
+            ip = m.group(1)
+        resolved.append({"nick": nick[:12], "ip": ip or fp[:8]})
+    s.sendall(b"QUIT\r\n")
+    s.close()
+    if resolved:
+        # Register circuit hop IPs as verified Tor shielded IPs
+        real = {}
+        if os.path.exists(rp):
+            try:
+                real = json.load(open(rp, "r", encoding="utf-8"))
+            except Exception:
+                pass
+        real_ips = {real.get("ipv4", ""), real.get("ipv6", "")}
+        arr = []
+        if os.path.exists(sh_p):
+            try:
+                arr = json.load(open(sh_p, "r", encoding="utf-8"))
+            except Exception:
+                arr = []
+        for h in resolved:
+            if h["ip"] and "." in h["ip"] and h["ip"] not in real_ips and h["ip"] not in arr:
+                arr.append(h["ip"])
+        with open(sh_p, "w", encoding="utf-8") as f:
+            json.dump(arr[-80:], f)
+        os.chmod(sh_p, 0o644)
+        print(json.dumps({"cid": best_cid, "hops": resolved}))
+except Exception:
+    pass
+PY
 }
 
 ensure_profile_cfg() {
@@ -546,11 +774,16 @@ apply_network_shield() {
     run_root ip6tables -I OUTPUT 1 -j "${IPV6_CHAIN}"
   fi
 
-  # 2. IPv4 NAT Transparent Tor Proxy Chain (Redirects ALL DNS + External TCP SYN -> Tor)
+  # 2. IPv4 NAT Transparent Tor Proxy Chain (Redirects ALL DNS + External TCP SYN -> Tor; coexists cleanly with VPN/WireGuard/CloudWARP!)
   run_root iptables -t nat -D OUTPUT -j "${NAT_CHAIN}" 2>/dev/null || true
   run_root iptables -t nat -F "${NAT_CHAIN}" 2>/dev/null || true
   run_root iptables -t nat -N "${NAT_CHAIN}" 2>/dev/null || true
   run_root iptables -t nat -A "${NAT_CHAIN}" -m owner --uid-owner "${tor_uid}" -j RETURN
+  # Allow Cloudflare WARP daemon (fwmark 0x10000) & encrypted VPN/Tunnel interfaces to establish encrypted outer tunnels
+  run_root iptables -t nat -A "${NAT_CHAIN}" -m mark --mark 0x10000 -j RETURN 2>/dev/null || true
+  for v_if in wg+ cloudwarp CloudflareWARP tun+ tap+ tailscale+; do
+    run_root iptables -t nat -A "${NAT_CHAIN}" -o "${v_if}" -j RETURN 2>/dev/null || true
+  done
   run_root iptables -t nat -A "${NAT_CHAIN}" -p udp --dport 53 -j REDIRECT --to-ports "${DNS_PORT}"
   run_root iptables -t nat -A "${NAT_CHAIN}" -p tcp --dport 53 -j REDIRECT --to-ports "${DNS_PORT}"
   run_root iptables -t nat -A "${NAT_CHAIN}" -d 10.192.0.0/10 -p tcp --syn -j REDIRECT --to-ports "${TRANS_PORT}"
@@ -560,21 +793,42 @@ apply_network_shield() {
   run_root iptables -t nat -A "${NAT_CHAIN}" -p tcp --syn -j REDIRECT --to-ports "${TRANS_PORT}"
   run_root iptables -t nat -I OUTPUT 1 -j "${NAT_CHAIN}"
 
-  # 3. IPv4 Filter Chain — STRICT TAILS-GRADE FAIL-CLOSED KERNEL KILL-SWITCH
-  #    NO blanket ESTABLISHED,RELATED and NO blanket `-p tcp -j ACCEPT`!
-  #    - Redirected local apps arrive on `-o lo` (127.0.0.1:9040 / 127.0.0.1:5353) -> ALLOWED.
-  #    - Tor daemon itself (`--uid-owner debian-tor`) -> ALLOWED to talk to Tor Guards.
-  #    - Local RFC1918 LAN / VirtualBox host gateway (`NON_TOR`) -> ALLOWED for local LAN only.
-  #    - Pre-existing direct TCP keep-alives (open tabs to Cloudflare/social/CDNs) get immediate
-  #      local TCP-RST (zero bytes sent on NIC!), forcing fresh Tor-routed sockets!
-  #    - ALL non-Tor UDP/QUIC/HTTP3/WebRTC/STUN/ICMP/DoH/DoT bypasses -> DROPPED!
-  #    - Even if Tor ever crashes, ZERO packets can escape over the Real ISP!
+  # 3. IPv4 Filter Chain — STRICT TAILS-GRADE FAIL-CLOSED KERNEL KILL-SWITCH + VPN/WIREGUARD/CLOUDWARP COEXISTENCE
+  #    - Redirected local apps arrive on `-o lo` (127.0.0.1:9040 / 127.0.0.1:5353 / 127.0.0.1:1088) -> ALLOWED.
+  #    - Tor daemon itself (`--uid-owner debian-tor`) -> ALLOWED to talk to Tor Guards (and over active VPN/WARP!).
+  #    - Encrypted VPN/WireGuard/CloudWARP/OpenVPN tunnel interfaces + active peer UDP endpoints -> ALLOWED so
+  #      Tor-over-VPN / WireGuard / CloudWARP / OpenVPN / Cloudflare Tunnel work 100% smoothly with ZERO conflict!
+  #    - Pre-existing direct TCP keep-alives get immediate local TCP-RST -> forcing fresh Tor/VPN sockets!
+  #    - ALL raw unencrypted non-Tor/non-VPN UDP/QUIC/WebRTC/STUN/ICMP/DoH/DoT bypasses -> DROPPED!
   run_root iptables -D OUTPUT -j "${FLT_CHAIN}" 2>/dev/null || true
   run_root iptables -F "${FLT_CHAIN}" 2>/dev/null || true
   run_root iptables -N "${FLT_CHAIN}" 2>/dev/null || true
   run_root iptables -A "${FLT_CHAIN}" -o lo -j ACCEPT
   run_root iptables -A "${FLT_CHAIN}" -m conntrack --ctstate ESTABLISHED,RELATED -m conntrack --ctstatus DNAT -j ACCEPT
   run_root iptables -A "${FLT_CHAIN}" -m owner --uid-owner "${tor_uid}" -j ACCEPT
+  # Encrypted VPN / WireGuard / CloudWARP / OpenVPN / Tailscale tunnel coexistence
+  run_root iptables -A "${FLT_CHAIN}" -m mark --mark 0x10000 -j ACCEPT 2>/dev/null || true
+  for v_if in wg+ cloudwarp CloudflareWARP tun+ tap+ tailscale+; do
+    run_root iptables -A "${FLT_CHAIN}" -o "${v_if}" -j ACCEPT 2>/dev/null || true
+  done
+  # Allow active WireGuard / CloudWARP peer UDP endpoints (encrypted outer transport only!)
+  if command -v wg >/dev/null 2>&1; then
+    while IFS=$'\t' read -r _dev _pk ep; do
+      if [[ -n "${ep}" && "${ep}" != "(none)" && "${ep}" == *:* ]]; then
+        local ep_host="${ep%:*}" ep_port="${ep##*:}"
+        ep_host="${ep_host#[}"; ep_host="${ep_host%]}"
+        if [[ "${ep_host}" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ && "${ep_port}" =~ ^[0-9]+$ ]]; then
+          run_root iptables -A "${FLT_CHAIN}" -p udp -d "${ep_host}" --dport "${ep_port}" -j ACCEPT 2>/dev/null || true
+          register_shielded_ip "${ep_host}"
+        fi
+      fi
+    done < <(run_root wg show all endpoints 2>/dev/null || true)
+  fi
+  # Allow Cloudflare WARP WireGuard transport port (UDP 2408 to Cloudflare WARP engage CIDR 162.159.192.0/20) when WARP active
+  if ip link show CloudflareWARP >/dev/null 2>&1 || ip link show cloudwarp >/dev/null 2>&1 || pgrep -x warp-svc >/dev/null 2>&1; then
+    run_root iptables -A "${FLT_CHAIN}" -p udp -d 162.159.192.0/20 --dport 2408 -j ACCEPT 2>/dev/null || true
+    run_root iptables -A "${FLT_CHAIN}" -p udp -d 162.159.192.0/20 --dport 500 -j ACCEPT 2>/dev/null || true
+  fi
   for net in ${NON_TOR}; do
     run_root iptables -A "${FLT_CHAIN}" -d "${net}" -j ACCEPT
   done
@@ -794,26 +1048,78 @@ if not verified:
 PY
 }
 
+stop_relay_bridge() {
+  if [[ -f "${BRIDGE_PID_FILE}" ]]; then
+    local bpid
+    bpid="$(cat "${BRIDGE_PID_FILE}" 2>/dev/null || true)"
+    [[ -n "${bpid}" ]] && run_root kill "${bpid}" 2>/dev/null || true
+    run_root rm -f "${BRIDGE_PID_FILE}"
+  fi
+  run_root pkill -f "/opt/cyberdeck/cyber-anonymous-mode/relay_bridge.py" 2>/dev/null || true
+  run_root rm -f "${RELAY_AUTH_FILE}"
+}
+
+start_relay_bridge() {
+  local proto="$1" host="$2" port="$3" user="${4:-}" pass="${5:-}"
+  stop_relay_bridge
+  init_state_dir
+  run_root python3 - "${RELAY_AUTH_FILE}" "${proto}" "${host}" "${port}" "${user}" "${pass}" <<'PY'
+import json, os, sys
+path, proto, host, port, user, pwd = sys.argv[1:7]
+with open(path, "w", encoding="utf-8") as f:
+    json.dump({"proto": proto, "host": host, "port": int(port), "user": user, "password": pwd}, f)
+os.chmod(path, 0o600)
+PY
+  if [[ -f /opt/cyberdeck/cyber-anonymous-mode/relay_bridge.py ]]; then
+    run_root bash -c "nohup python3 /opt/cyberdeck/cyber-anonymous-mode/relay_bridge.py >/run/cyber-anonymous/relay_bridge.log 2>&1 </dev/null & echo \$! > '${BRIDGE_PID_FILE}'"
+    sleep 0.5
+  fi
+}
+
 do_proxy_engage() {
   local proto="${1:-socks5}"
   local addr="${2:-}"
   local cc="${3:-RELAY}"
+  local user="${4:-}"
+  local pass="${5:-}"
+  local kind="${6:-PUBLIC}"
+  # Support convenient URL syntax: socks5://user:pass@host:port or http://user:pass@host:port
+  if [[ "${addr}" == *"://"* ]]; then
+    proto="${addr%%://*}"
+    addr="${addr#*://}"
+  fi
+  if [[ "${addr}" == *"@"* ]]; then
+    local up="${addr%@*}"
+    addr="${addr#*@}"
+    user="${up%%:*}"
+    pass="${up#*:}"
+    kind="RESIDENTIAL"
+  fi
+  proto="${proto,,}"
+  [[ "${proto}" == "http" || "${proto}" == "https" || "${proto}" == "socks5" || "${proto}" == "socks4" ]] || proto="socks5"
   if [[ -z "${addr}" || "${addr}" != *:* ]]; then
-    printf "${C_RED}[ERROR]${C_RST} Usage: cyber-anonymous proxy-engage <socks5|http> <ip:port> [country]\n" >&2
+    printf "${C_RED}[ERROR]${C_RST} Usage: cyber-anonymous proxy-engage <socks5|http> <host:port> [country] [user] [pass]\n" >&2
+    printf "   OR Residential: cyber-anonymous proxy-residential <socks5|http> <user:pass@host:port> [country]\n" >&2
     exit 1
   fi
   local host="${addr%%:*}"
   local port="${addr##*:}"
 
-  # Always ensure Tor shield is engaged first so real ISP NEVER touches the relay!
+  # Always ensure Tor shield is engaged first so real ISP NEVER touches any Public or Residential proxy!
   if ! is_active; then
     do_start
   fi
 
-  # Write strict Tor -> Verified Relay ProxyChains-NG chain
+  register_shielded_ip "${host}"
+
+  # Write strict Tor -> Verified Public/Residential ProxyChains-NG chain (0640 when auth present)
+  local proxy_line="${proto} ${host} ${port}"
+  if [[ -n "${user}" ]]; then
+    proxy_line="${proto} ${host} ${port} ${user} ${pass}"
+  fi
   run_root tee "${PROXYCHAINS_CONF}" >/dev/null <<EOF
-# Managed by CyberDeckOS CYBER // ANONYMOUS MODE v3.0
-# STRICT TOR-FIRST MULTI-HOP CHAIN (Real ISP NEVER touches external relay!)
+# Managed by CyberDeckOS CYBER // ANONYMOUS MODE v3.4
+# STRICT TOR-FIRST MULTI-HOP CHAIN (Real ISP NEVER touches external proxy!)
 strict_chain
 quiet_mode
 proxy_dns
@@ -823,13 +1129,23 @@ tcp_connect_time_out 8000
 
 [ProxyList]
 socks5 127.0.0.1 ${SOCKS_PORT}
-${proto} ${host} ${port}
+${proxy_line}
 EOF
-  run_root chmod 644 "${PROXYCHAINS_CONF}"
+  if [[ -n "${user}" ]]; then
+    run_root chmod 640 "${PROXYCHAINS_CONF}"
+  else
+    run_root chmod 644 "${PROXYCHAINS_CONF}"
+  fi
 
-  # Create /usr/local/bin/cyber-relay helper for instant multi-hop apps/browsers
+  # Start local Tor-Chained Proxy Bridge (127.0.0.1:1088) for CyberBrowser, Chromium, curl & desktop apps!
+  start_relay_bridge "${proto}" "${host}" "${port}" "${user}" "${pass}"
+
+  # Create /usr/local/bin/cyber-relay helper for instant multi-hop CLI apps
   run_root tee /usr/local/bin/cyber-relay >/dev/null <<'EOF'
 #!/usr/bin/env bash
+export HTTP_PROXY="http://127.0.0.1:1088"
+export HTTPS_PROXY="http://127.0.0.1:1088"
+export ALL_PROXY="socks5h://127.0.0.1:1088"
 if command -v proxychains4 >/dev/null 2>&1; then
   exec proxychains4 -q -f /etc/proxychains4.conf "$@"
 elif command -v proxychains >/dev/null 2>&1; then
@@ -840,6 +1156,16 @@ fi
 EOF
   run_root chmod +x /usr/local/bin/cyber-relay
 
+  # Probe verified final exit IP through the Tor -> Residential/Public proxy bridge!
+  local final_exit="" final_geo=""
+  local pcheck
+  pcheck="$(curl -fsSL --connect-timeout 6 --max-time 12 -x "http://127.0.0.1:${BRIDGE_PORT}" "https://ipwho.is/" 2>/dev/null || true)"
+  if [[ -n "${pcheck}" ]]; then
+    final_exit="$(python3 -c 'import json,sys; d=json.loads(sys.argv[1]); print(d.get("ip",""))' "${pcheck}" 2>/dev/null || true)"
+    final_geo="$(python3 -c 'import json,sys; d=json.loads(sys.argv[1]); print((d.get("city","") + ", " if d.get("city") else "") + str(d.get("country_code","")))' "${pcheck}" 2>/dev/null || true)"
+    [[ -n "${final_exit}" ]] && register_shielded_ip "${final_exit}"
+  fi
+
   set_profile_kv "relay_enabled" "true"
   set_profile_kv "relay_proto" "${proto}"
   set_profile_kv "relay_addr" "${addr}"
@@ -848,27 +1174,45 @@ EOF
   run_root tee "${RELAY_STATE_FILE}" >/dev/null <<EOF
 {
   "enabled": true,
+  "kind": "${kind}",
   "proto": "${proto}",
   "addr": "${addr}",
   "country": "${cc}",
-  "chain": "LOCAL -> TOR(127.0.0.1:${SOCKS_PORT}) -> ${proto^^}(${addr})"
+  "bridge_port": ${BRIDGE_PORT},
+  "final_exit_ip": "${final_exit}",
+  "final_geo": "${final_geo}",
+  "chain": "LOCAL -> TOR(:${SOCKS_PORT}) -> ${kind} ${proto^^}(${addr}) -> ${final_exit:-INTERNET}"
 }
 EOF
   run_root chmod 644 "${RELAY_STATE_FILE}"
 
-  append_anon_log "MULTI-HOP RELAY -> TOR -> ${proto^^}(${addr}) [${cc}]"
+  append_anon_log "PROXY ${kind} -> TOR -> ${proto^^}(${addr}) | EXIT: ${final_exit:-${host}} (${final_geo:-${cc}}) | BRIDGE :${BRIDGE_PORT}"
   probe_and_publish_state 0
-  printf "${C_GRN}[OK] MULTI-HOP RELAY ACTIVE:${C_RST} LOCAL -> TOR(127.0.0.1:${SOCKS_PORT}) -> ${proto^^}(${addr}) [${cc}]\n"
-  printf "     Run any app over the double-hop chain via: ${C_CYN}cyber-relay <command>${C_RST}\n"
+  printf "${C_GRN}[OK] ${kind} MULTI-HOP RELAY ACTIVE:${C_RST} LOCAL -> TOR(127.0.0.1:${SOCKS_PORT}) -> ${proto^^}(${addr}) -> ${final_exit:-LIVE} [${final_geo:-${cc}}]\n"
+  printf "     CyberBrowser auto-routes via ${C_CYN}127.0.0.1:${BRIDGE_PORT}${C_RST} | CLI via: ${C_CYN}cyber-relay <command>${C_RST}\n"
+}
+
+do_proxy_residential() {
+  local proto="${1:-socks5}"
+  local spec="${2:-}"
+  local user="${3:-}"
+  local pass="${4:-}"
+  local cc="${5:-RES}"
+  if [[ -z "${spec}" ]]; then
+    printf "${C_RED}[ERROR]${C_RST} Usage: cyber-anonymous proxy-residential <socks5|http> <host:port OR user:pass@host:port> [user] [pass] [country]\n" >&2
+    exit 1
+  fi
+  do_proxy_engage "${proto}" "${spec}" "${cc}" "${user}" "${pass}" "RESIDENTIAL"
 }
 
 do_proxy_off() {
+  stop_relay_bridge
   set_profile_kv "relay_enabled" "false"
   set_profile_kv "relay_proto" ""
   set_profile_kv "relay_addr" ""
   set_profile_kv "relay_country" ""
   run_root rm -f "${RELAY_STATE_FILE}"
-  append_anon_log "MULTI-HOP OFF -> Pure Tor Shield Active"
+  append_anon_log "PROXY OFF -> Bridge :${BRIDGE_PORT} stopped | Pure Tor Onion Shield Active"
   probe_and_publish_state 0
   printf "${C_YLW}[OK] Multi-Hop Relay disabled — running Pure Tor Transparent Shield.${C_RST}\n"
 }
@@ -1015,14 +1359,24 @@ print(json.dumps(res))
 PY
 )"
 
-  run_root python3 - "${STATE_FILE}" "${FP_FILE}" "${PROFILE_CFG}" "${RELAY_STATE_FILE}" "${ACTIVITY_LOG}" "${active_flag}" "${tor_st}" "${rotations}" "${probe_json}" "${ks_status}" "${dns_lock_status}" "${leak_sock_cnt}" <<'PY'
+  local circ_json="{}"
+  if [[ "${active_flag}" == "true" ]]; then
+    circ_json="$(probe_tor_circuit_hops || echo '{}')"
+  fi
+
+  # Register verified Tor exit IP in shielded_ips.json so TERMINAL LOGS (LIVE) displays it in full!
+  local probed_ip
+  probed_ip="$(python3 -c 'import json,sys; d=json.loads(sys.argv[1]); print(d.get("ipv4","") if d.get("is_tor") else "")' "${probe_json}" 2>/dev/null || true)"
+  [[ -n "${probed_ip}" ]] && register_shielded_ip "${probed_ip}"
+
+  run_root python3 - "${STATE_FILE}" "${FP_FILE}" "${PROFILE_CFG}" "${RELAY_STATE_FILE}" "${ACTIVITY_LOG}" "${active_flag}" "${tor_st}" "${rotations}" "${probe_json}" "${ks_status}" "${dns_lock_status}" "${leak_sock_cnt}" "${circ_json}" <<'PY'
 import json, os, socket, sys
 from datetime import datetime, timezone
 
 (
     state_path, fp_path, prof_path, relay_path, log_path,
-    active_s, tor_st, rot_s, probe_s, ks_status, dns_lock_status, leak_sock_s
-) = sys.argv[1:13]
+    active_s, tor_st, rot_s, probe_s, ks_status, dns_lock_status, leak_sock_s, circ_s
+) = sys.argv[1:14]
 active = active_s == "true"
 
 def load_j(p):
@@ -1039,6 +1393,14 @@ try:
 except Exception:
     pass
 
+circ = {}
+try:
+    circ = json.loads(circ_s)
+except Exception:
+    pass
+hops = circ.get("hops") or []
+circuit_path = " -> ".join(f"{h.get('ip', '?')}" for h in hops) if hops else ("BUILDING..." if active else "DIRECT")
+
 fp = load_j(fp_path)
 prof = load_j(prof_path)
 relay = load_j(relay_path)
@@ -1046,7 +1408,7 @@ relay = load_j(relay_path)
 recent_logs = []
 if log_path and os.path.exists(log_path):
     try:
-        recent_logs = [ln.strip() for ln in open(log_path, "r", encoding="utf-8", errors="ignore").read().splitlines() if ln.strip()][-10:]
+        recent_logs = [ln.strip() for ln in open(log_path, "r", encoding="utf-8", errors="ignore").read().splitlines() if ln.strip()][-14:]
     except Exception:
         recent_logs = []
 
@@ -1056,18 +1418,21 @@ policy = str(prof.get("policy", "social"))
 relay_on = bool(relay.get("enabled", False)) and active
 
 mode_label = (
-    f"ACTIVE // TOR ({cc_pref}) + MULTI-HOP RELAY"
+    f"ACTIVE // TOR ({cc_pref}) + {relay.get('kind', 'RELAY')}"
     if relay_on
     else (f"ACTIVE // TOR SHIELD [{cc_pref}]" if active else "STANDBY // DIRECT NETWORK")
 )
 
 state = {
     "name": "CYBER // ANONYMOUS MODE",
-    "version": "3.3.0",
+    "version": "3.4.0",
     "active": active,
     "mode": mode_label,
     "tor_service": tor_st,
     "is_tor": bool(probe.get("is_tor", False)),
+    "circuit_id": str(circ.get("cid", "")),
+    "circuit_hops": hops,
+    "circuit_path": circuit_path,
     "killswitch": ks_status,
     "direct_leak_sockets": int(leak_sock_s or 0),
     "real_isp_hidden": bool(active and ks_status.startswith("FAIL-CLOSED")),
@@ -1081,6 +1446,9 @@ state = {
     "policy": policy,
     "analytics_mode": fp.get("analytics_mode", "SOCIAL-SAFE (DOMAIN ANALYTICS PRESERVED)"),
     "relay_enabled": relay_on,
+    "relay_kind": relay.get("kind", ""),
+    "relay_bridge_port": int(relay.get("bridge_port", 1088) or 1088) if relay_on else 0,
+    "relay_final_ip": relay.get("final_exit_ip", ""),
     "relay_chain": relay.get("chain", "TOR-ONLY (PURE ONION SHIELD)") if active else "OFF",
     "relay_addr": relay.get("addr", ""),
     "isp": probe.get("isp", "REAL ISP HIDDEN (TOR)" if active else "Direct ISP"),
@@ -1088,6 +1456,7 @@ state = {
     "webrtc_shield": "BLOCKED (UDP/QUIC/STUN/GEO DROP)" if active else "WEBRTC SAFE (DIRECT)",
     "hostname": fp.get("hostname", socket.gethostname()),
     "persona": fp.get("persona", "DIRECT-HOST"),
+    "user_agent": fp.get("user_agent", ""),
     "fingerprint_hash": fp.get("fingerprint_hash", "DEFAULT"),
     "timezone_mask": fp.get("timezone_mask", "UTC"),
     "language_mask": fp.get("language_mask", "en-US,en;q=0.9"),
@@ -1151,24 +1520,28 @@ PY
 do_start() {
   init_state_dir
   ensure_profile_cfg
+  capture_real_origin_if_direct
   local cc
   cc="$(get_profile_val country AUTO)"
   printf "${C_CYN}[CYBER-ANON]${C_RST} Engaging ${C_MAG}${APP_TITLE} v${APP_VERSION}${C_RST} (Exit Country: ${C_GRN}${cc}${C_RST} + IPv6 Zero-Leak + Tor DNS)...\n"
-  append_anon_log "ENGAGE -> Starting Tor Shield [${cc}] (Masking YOUR IP)"
+  append_anon_log "ENGAGE -> Starting Fail-Closed Tor Shield [${cc}] (Masking YOUR IP / YOUR ISP)"
   ensure_torrc
   run_root systemctl enable tor@default 2>/dev/null || true
   run_root systemctl restart tor@default 2>/dev/null || run_root systemctl restart tor 2>/dev/null || true
   wait_for_tor_bootstrap
   rotate_digital_fingerprint
   apply_network_shield
-  append_anon_log "KERNEL LOCK -> Fail-Closed iptables + IPv6 DROP + DNS 127.0.0.1 (+i)"
+  append_anon_log "KERNEL LOCK -> Fail-Closed iptables + VPN Coexist + IPv6 DROP + DNS 127.0.0.1 (+i)"
   tor_ctl_cmd "SIGNAL CLEARDNSCACHE" >/dev/null
   verify_tor_circuit_or_recover
   probe_and_publish_state 1
-  local cur_geo cur_isp
+  local cur_ip cur_geo cur_isp cur_circ
+  cur_ip="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("ipv4","SYNCING"))' "${STATE_FILE}" 2>/dev/null || echo "SYNCING")"
   cur_geo="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("country","MASKED"))' "${STATE_FILE}" 2>/dev/null || echo "MASKED")"
   cur_isp="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("isp","TOR EXIT"))' "${STATE_FILE}" 2>/dev/null || echo "TOR EXIT")"
-  append_anon_log "SHIELD LIVE -> YOUR IP MASKED | EXIT: ${cur_geo} (${cur_isp})"
+  cur_circ="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("circuit_path",""))' "${STATE_FILE}" 2>/dev/null || echo "")"
+  [[ -n "${cur_circ}" && "${cur_circ}" != "DIRECT" ]] && append_anon_log "CIRCUIT PATH -> ${cur_circ}"
+  append_anon_log "TOR EXIT LIVE -> YOUR IP => ${cur_ip} (${cur_geo} | ${cur_isp})"
   probe_and_publish_state 0
   printf "${C_GRN}[OK] CYBER // ANONYMOUS MODE ACTIVE! Full system traffic & identity shielded.${C_RST}\n"
   print_status_hud
@@ -1176,13 +1549,14 @@ do_start() {
 
 do_stop() {
   printf "${C_YLW}[CYBER-ANON]${C_RST} Disengaging ${APP_TITLE} & restoring direct network + native identity...\n"
-  append_anon_log "DISENGAGE -> Lifting Fail-Closed Kill-Switch & Restoring DNS"
+  append_anon_log "DISENGAGE -> Lifting Fail-Closed Kill-Switch & Stopping Relay Bridge"
+  stop_relay_bridge
   remove_network_shield
   restore_digital_fingerprint
   set_profile_kv "relay_enabled" "false"
   run_root rm -f "${RELAY_STATE_FILE}"
   sleep 1
-  append_anon_log "DIRECT RESTORED -> YOUR IP (Direct Mode | Native Host Active)"
+  append_anon_log "DIRECT RESTORED -> YOUR IP [YOUR ISP] (Direct Mode | Native Host Active)"
   probe_and_publish_state 0
   printf "${C_GRN}[OK] Direct network routing & original identity restored.${C_RST}\n"
   print_status_hud
@@ -1204,15 +1578,34 @@ do_set_country() {
     sleep 3
     verify_tor_circuit_or_recover
     probe_and_publish_state 1
-    local cur_geo cur_isp
+    local cur_ip cur_geo cur_isp cur_circ
+    cur_ip="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("ipv4",""))' "${STATE_FILE}" 2>/dev/null || echo "")"
     cur_geo="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("country",""))' "${STATE_FILE}" 2>/dev/null || echo "")"
     cur_isp="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("isp",""))' "${STATE_FILE}" 2>/dev/null || echo "")"
-    append_anon_log "IDENTITY VERIFIED -> YOUR IP -> EXIT ${cur_geo:-${cc}} (${cur_isp:-TOR})"
+    cur_circ="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("circuit_path",""))' "${STATE_FILE}" 2>/dev/null || echo "")"
+    [[ -n "${cur_circ}" && "${cur_circ}" != "DIRECT" ]] && append_anon_log "CIRCUIT PATH -> ${cur_circ}"
+    append_anon_log "EXIT VERIFIED -> YOUR IP => ${cur_ip:-TOR} (${cur_geo:-${cc}} | ${cur_isp:-TOR})"
     probe_and_publish_state 0
   else
     probe_and_publish_state 0
   fi
   print_status_hud
+}
+
+do_decoy_cycle() {
+  local cur next
+  cur="$(get_profile_val identity_slot 1)"
+  next=$(( (cur % 5) + 1 ))
+  append_anon_log "MULTI-ID CYCLE -> Advancing Decoy Persona ID-0${cur} -> ID-0${next}"
+  do_set_identity "${next}"
+}
+
+do_sync_tunnels() {
+  if is_active; then
+    apply_network_shield
+    append_anon_log "TUNNEL SYNC -> VPN/WireGuard/CloudWARP rules synced inside Fail-Closed Shield"
+    probe_and_publish_state 0
+  fi
 }
 
 do_set_identity() {
@@ -1292,11 +1685,14 @@ do_changeid() {
   fi
   new_geo="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("country","MASKED"))' "${STATE_FILE}" 2>/dev/null || echo "MASKED")"
   new_rot="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("rotations",0))' "${STATE_FILE}" 2>/dev/null || echo "1")"
+  local new_circ
+  new_circ="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("circuit_path",""))' "${STATE_FILE}" 2>/dev/null || echo "")"
   printf " ${C_GRN}DONE!${C_RST}\n"
-  append_anon_log "CHANGE ID OK -> YOUR IP -> NEW EXIT [${new_geo} | ROT:#${new_rot}]"
+  [[ -n "${new_circ}" && "${new_circ}" != "DIRECT" ]] && append_anon_log "CIRCUIT PATH -> ${new_circ}"
+  append_anon_log "CHANGE ID OK -> ${old_ip:-YOUR IP} => ${new_ip:-TOR} [${new_geo} | ROT:#${new_rot}]"
   probe_and_publish_state 0
   if [[ -n "${old_ip}" ]]; then
-    printf "  ${C_DIM}PREVIOUS EXIT:${C_RST} YOUR IP  ${C_CYN}-->${C_RST}  ${C_GRN}NEW TOR EXIT:${C_RST} ${new_ip} (${new_geo})\n"
+    printf "  ${C_DIM}PREVIOUS EXIT:${C_RST} ${old_ip}  ${C_CYN}-->${C_RST}  ${C_GRN}NEW TOR EXIT:${C_RST} ${new_ip} (${new_geo})\n"
   fi
   print_status_hud
 }
@@ -1330,10 +1726,13 @@ case "${CMD}" in
   country)      do_set_country "${1:-AUTO}" ;;
   identity|id)  do_set_identity "${1:-1}" ;;
   policy)       do_set_policy "${1:-social}" ;;
-  proxy-scan)   do_proxy_scan ;;
-  proxy-engage) do_proxy_engage "${1:-socks5}" "${2:-}" "${3:-RELAY}" ;;
-  proxy-off)    do_proxy_off ;;
-  status|audit) do_status ;;
+  proxy-scan)        do_proxy_scan ;;
+  proxy-engage)      do_proxy_engage "${1:-socks5}" "${2:-}" "${3:-RELAY}" "${4:-}" "${5:-}" "PUBLIC" ;;
+  proxy-residential|residential) do_proxy_residential "${1:-socks5}" "${2:-}" "${3:-}" "${4:-}" "${5:-RES}" ;;
+  proxy-off)         do_proxy_off ;;
+  decoy-cycle|cycle) do_decoy_cycle ;;
+  sync-tunnels)      do_sync_tunnels ;;
+  status|audit)      do_status ;;
   gui)          exec /usr/local/bin/cyber-anonymous-gui ;;
   *)
     while true; do

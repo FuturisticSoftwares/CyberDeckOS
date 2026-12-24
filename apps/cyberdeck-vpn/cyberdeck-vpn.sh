@@ -50,24 +50,108 @@ init_dirs() {
   run_root chmod 700 "${WG_DIR}" "${WGCF_DIR}"
 }
 
+REAL_ORIGIN_FILE="/run/cyber-anonymous/real_origin.json"
+SHIELDED_IPS_FILE="/run/cyber-anonymous/shielded_ips.json"
+
+register_vpn_shielded_ip() {
+  local ip_val="${1:-}"
+  [[ -n "${ip_val}" ]] || return 0
+  run_root mkdir -p /run/cyber-anonymous
+  run_root python3 - "${SHIELDED_IPS_FILE}" "${REAL_ORIGIN_FILE}" "${ip_val}" <<'PY' 2>/dev/null || true
+import ipaddress, json, os, sys
+sp, rp, cand_raw = sys.argv[1:4]
+try:
+    ip = ipaddress.ip_address(cand_raw.strip())
+    if ip.is_loopback or ip.is_private or ip.is_link_local or ip.is_unspecified:
+        sys.exit(0)
+    cand = str(ip)
+except Exception:
+    sys.exit(0)
+real = {}
+if os.path.exists(rp):
+    try:
+        real = json.load(open(rp, "r", encoding="utf-8"))
+    except Exception:
+        pass
+if cand in (real.get("ipv4", ""), real.get("ipv6", "")):
+    sys.exit(0)
+arr = []
+if os.path.exists(sp):
+    try:
+        arr = json.load(open(sp, "r", encoding="utf-8"))
+        if not isinstance(arr, list):
+            arr = []
+    except Exception:
+        arr = []
+if cand not in arr:
+    arr.append(cand)
+with open(sp, "w", encoding="utf-8") as f:
+    json.dump(arr[-80:], f)
+os.chmod(sp, 0o644)
+PY
+}
+
+sync_with_anonymous_shield() {
+  if [[ -x /usr/local/bin/cyber-anonymous ]]; then
+    run_root /usr/local/bin/cyber-anonymous sync-tunnels >/dev/null 2>&1 || true
+  fi
+}
+
+probe_vpn_exit_info() {
+  python3 - <<'PY' 2>/dev/null || echo ""
+import json, subprocess
+try:
+    raw = subprocess.check_output(
+        ["curl", "-fsSL", "--connect-timeout", "4", "--max-time", "7", "https://ipwho.is/"],
+        stderr=subprocess.DEVNULL, text=True, timeout=8,
+    )
+    d = json.loads(raw)
+    if isinstance(d, dict) and d.get("ip"):
+        city = d.get("city", "")
+        cc = str(d.get("country_code", "")).upper()
+        isp = str((d.get("connection") or {}).get("isp") or "VPN")[:22]
+        loc = f"{city}, {cc}" if city else cc
+        print(f"{d['ip']}|{loc}|{isp}")
+except Exception:
+    pass
+PY
+}
+
 append_vpn_event() {
   init_dirs
   local raw_msg="$1"
   local ts
   ts="$(date +%H:%M:%S)"
+  # SELECTIVE ZERO-LEAK MASK: Mask ONLY real machine WAN IP -> "YOUR IP" & real ISP -> "YOUR ISP",
+  # while displaying ALL WireGuard, CloudWARP, OpenVPN & Tunnel proxified IPs in full!
   local safe_msg
-  safe_msg="$(python3 - "${raw_msg}" <<'PY' 2>/dev/null || printf '%s' "${raw_msg}"
-import ipaddress, re, sys
-msg = sys.argv[1]
+  safe_msg="$(python3 - "${raw_msg}" "${REAL_ORIGIN_FILE}" "${SHIELDED_IPS_FILE}" <<'PY' 2>/dev/null || printf '%s' "${raw_msg}"
+import ipaddress, json, os, re, sys
+msg, real_p, sh_p = sys.argv[1:4]
+real = {}
+if os.path.exists(real_p):
+    try:
+        real = json.load(open(real_p, "r", encoding="utf-8"))
+    except Exception:
+        pass
+real_ips = {x for x in (real.get("ipv4", ""), real.get("ipv6", "")) if x}
+for field in ("isp", "org"):
+    val = str(real.get(field) or "").strip()
+    if len(val) >= 4:
+        msg = re.sub(re.escape(val), "YOUR ISP", msg, flags=re.IGNORECASE)
+
 def _mask_v4(m):
     s = m.group(0)
     try:
         ip = ipaddress.ip_address(s)
         if ip.is_loopback or ip.is_private or ip.is_link_local or ip.is_unspecified:
             return s
-        return "YOUR IP"
+        if s in real_ips:
+            return "YOUR IP"
+        return s
     except Exception:
         return s
+
 def _mask_v6(m):
     s = m.group(0)
     if s.count(":") < 2:
@@ -76,9 +160,12 @@ def _mask_v6(m):
         ip = ipaddress.ip_address(s)
         if ip.is_loopback or ip.is_private or ip.is_link_local or ip.is_unspecified:
             return s
-        return "YOUR IP"
+        if str(ip) in real_ips or s in real_ips:
+            return "YOUR IP"
+        return s
     except Exception:
         return s
+
 msg = re.sub(r"\b(?:\d{1,3}\.){3}\d{1,3}\b", _mask_v4, msg)
 msg = re.sub(r"\b[0-9a-fA-F:]{6,39}\b", _mask_v6, msg)
 print(msg)
@@ -467,7 +554,14 @@ cmd_wg_up() {
   append_vpn_event "WIREGUARD UP -> Engaging interface '${prof}'..."
   run_root wg-quick down "${prof}" >/dev/null 2>&1 || true
   run_root wg-quick up "${prof}"
-  append_vpn_event "WIREGUARD ACTIVE -> Interface '${prof}' tunnel UP (YOUR IP shielded)"
+  sync_with_anonymous_shield
+  local ep_ip ex_info ex_ip ex_loc
+  ep_ip="$(run_root wg show "${prof}" endpoints 2>/dev/null | awk 'NR==1{print $2}' | sed 's/:[0-9]*$//' || true)"
+  [[ -n "${ep_ip}" ]] && register_vpn_shielded_ip "${ep_ip}"
+  ex_info="$(probe_vpn_exit_info)"
+  ex_ip="${ex_info%%|*}"; ex_loc="$(echo "${ex_info}" | cut -d'|' -f2)"
+  [[ -n "${ex_ip}" ]] && register_vpn_shielded_ip "${ex_ip}"
+  append_vpn_event "WIREGUARD LIVE -> ${prof} PEER:${ep_ip:-WG} | EXIT:${ex_ip:-UP} (${ex_loc:-VPN}) | YOUR IP SHIELDED"
   print_status
 }
 
@@ -511,7 +605,12 @@ cmd_warp_on() {
     warp-cli --accept-tos mode "${mode}" >/dev/null 2>&1 || warp-cli --accept-tos set-mode "${mode}" >/dev/null 2>&1 || true
     if warp-cli --accept-tos connect >/dev/null 2>&1; then
       sleep 2
-      append_vpn_event "CLOUDWARP CONNECTED -> Official warp-cli (${mode^^} · YOUR IP shielded)"
+      sync_with_anonymous_shield
+      local ex_info ex_ip ex_loc
+      ex_info="$(probe_vpn_exit_info)"
+      ex_ip="${ex_info%%|*}"; ex_loc="$(echo "${ex_info}" | cut -d'|' -f2)"
+      [[ -n "${ex_ip}" ]] && register_vpn_shielded_ip "${ex_ip}"
+      append_vpn_event "CLOUDWARP LIVE -> warp-cli (${mode^^}) | EXIT:${ex_ip:-1.1.1.1} (${ex_loc:-Cloudflare}) | YOUR IP SHIELDED"
       print_status
       return 0
     fi
@@ -535,7 +634,12 @@ cmd_warp_on() {
     if run_root test -f "${WG_DIR}/cloudwarp.conf"; then
       run_root wg-quick down cloudwarp >/dev/null 2>&1 || true
       run_root wg-quick up cloudwarp
-      append_vpn_event "CLOUDWARP ACTIVE -> Native Kernel WG-WARP (cloudwarp · YOUR IP shielded)"
+      sync_with_anonymous_shield
+      local ex_info ex_ip ex_loc
+      ex_info="$(probe_vpn_exit_info)"
+      ex_ip="${ex_info%%|*}"; ex_loc="$(echo "${ex_info}" | cut -d'|' -f2)"
+      [[ -n "${ex_ip}" ]] && register_vpn_shielded_ip "${ex_ip}"
+      append_vpn_event "CLOUDWARP LIVE -> WG-WARP (cloudwarp) | EXIT:${ex_ip:-1.1.1.1} (${ex_loc:-Cloudflare}) | YOUR IP SHIELDED"
       print_status
       return 0
     fi
@@ -688,7 +792,12 @@ cmd_ovpn_up() {
   append_vpn_event "OPENVPN UP -> Connecting profile '${name}'..."
   run_root openvpn --config "${cfg}" --daemon --writepid "${OVPN_PID_FILE}" --log "${STATE_DIR}/openvpn.log"
   sleep 2
-  append_vpn_event "OPENVPN ACTIVE -> Profile '${name}' connected (YOUR IP shielded)"
+  sync_with_anonymous_shield
+  local ex_info ex_ip ex_loc
+  ex_info="$(probe_vpn_exit_info)"
+  ex_ip="${ex_info%%|*}"; ex_loc="$(echo "${ex_info}" | cut -d'|' -f2)"
+  [[ -n "${ex_ip}" ]] && register_vpn_shielded_ip "${ex_ip}"
+  append_vpn_event "OPENVPN LIVE -> ${name} | EXIT:${ex_ip:-UP} (${ex_loc:-VPN}) | YOUR IP SHIELDED"
   print_status
 }
 

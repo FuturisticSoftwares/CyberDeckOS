@@ -128,6 +128,7 @@ def run_gui() -> int:
         QGridLayout,
         QHBoxLayout,
         QLabel,
+        QLineEdit,
         QPushButton,
         QTextEdit,
         QVBoxLayout,
@@ -217,10 +218,10 @@ def run_gui() -> int:
             self.sig = Signals()
             self.sig.done.connect(self._on_cmd_done)
 
-            self.setWindowTitle("CYBER // ANONYMOUS MODE v3.1 — Fail-Closed Zero-Real-ISP & Country Exit Shield")
+            self.setWindowTitle("CYBER // ANONYMOUS MODE v3.4 — Fail-Closed Tor, Residential Proxies, VPN Coexist & Multi-ID Shield")
             self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
             self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.Window)
-            self.resize(840, 640)
+            self.resize(880, 700)
 
             outer = QVBoxLayout(self)
             outer.setContentsMargins(6, 6, 6, 6)
@@ -236,7 +237,7 @@ def run_gui() -> int:
             self.title_bar.setObjectName("titleBar")
             hdr = QHBoxLayout(self.title_bar)
             hdr.setContentsMargins(8, 4, 6, 4)
-            self.title_lbl = QLabel("◈ CYBER // ANONYMOUS MODE v3.1  [FAIL-CLOSED ZERO-REAL-ISP • COUNTRY EXIT • MULTI-ID]")
+            self.title_lbl = QLabel("◈ CYBER // ANONYMOUS MODE v3.4  [TOR CIRCUITS • RESIDENTIAL/PUBLIC PROXIES • VPN COEXIST • MULTI-ID]")
             hdr.addWidget(self.title_lbl, 1)
             btn_min = QPushButton("—")
             btn_min.setFixedSize(26, 22)
@@ -310,6 +311,10 @@ def run_gui() -> int:
                 sb.clicked.connect(lambda _c=False, n=num: self._run_args(["identity", str(n)]))
                 slot_row.addWidget(sb, 1)
                 self.slot_btns.append((num, sb))
+            self.btn_cycle_id = QPushButton("↻ CYCLE IDs")
+            self.btn_cycle_id.setToolTip("Rotate to next Multi-Identity Persona Slot + Country Exit + Fingerprint")
+            self.btn_cycle_id.clicked.connect(lambda: self._run_args(["decoy-cycle"]))
+            slot_row.addWidget(self.btn_cycle_id)
             id_lay.addLayout(slot_row)
 
             cc_row = QHBoxLayout()
@@ -343,11 +348,14 @@ def run_gui() -> int:
             id_lay.addLayout(cc_row)
             fl.addWidget(id_card)
 
-            # Row 2: Tor-First Zero-ISP-Leak Verified Public Relay Multi-Hop Deck
+            # Row 2: Tor-First Zero-ISP-Leak Public & Custom RESIDENTIAL Proxy Multi-Hop Deck
             relay_card = QFrame()
             relay_card.setProperty("class", "card")
-            rl = QHBoxLayout(relay_card)
-            rl.setContentsMargins(10, 7, 10, 7)
+            relay_v = QVBoxLayout(relay_card)
+            relay_v.setContentsMargins(10, 7, 10, 7)
+            relay_v.setSpacing(6)
+
+            rl = QHBoxLayout()
             rl.setSpacing(6)
             rl_lbl = QLabel("TOR -> PUBLIC RELAY:")
             rl_lbl.setProperty("class", "cap")
@@ -367,6 +375,34 @@ def run_gui() -> int:
             rl.addWidget(self.relay_box, 1)
             rl.addWidget(self.btn_engage_relay)
             rl.addWidget(self.btn_off_relay)
+            relay_v.addLayout(rl)
+
+            res_l = QHBoxLayout()
+            res_l.setSpacing(6)
+            res_lbl = QLabel("RESIDENTIAL PROXY:")
+            res_lbl.setProperty("class", "cap")
+            self.res_proto = QComboBox()
+            self.res_proto.addItems(["socks5", "http"])
+            self.res_addr = QLineEdit()
+            self.res_addr.setPlaceholderText("host:port  (e.g. pr.oxylabs.io:7777 or geo.iproyal.com:12321)")
+            self.res_user = QLineEdit()
+            self.res_user.setPlaceholderText("username (optional)")
+            self.res_user.setMaximumWidth(140)
+            self.res_pass = QLineEdit()
+            self.res_pass.setEchoMode(QLineEdit.EchoMode.Password)
+            self.res_pass.setPlaceholderText("password")
+            self.res_pass.setMaximumWidth(120)
+            self.btn_engage_res = QPushButton("CHAIN RESIDENTIAL")
+            self.btn_engage_res.setToolTip("Chain Local -> Tor -> Residential Proxy (127.0.0.1:1088) — Real ISP NEVER touches proxy!")
+            self.btn_engage_res.clicked.connect(self._engage_residential)
+            res_l.addWidget(res_lbl)
+            res_l.addWidget(self.res_proto)
+            res_l.addWidget(self.res_addr, 2)
+            res_l.addWidget(self.res_user)
+            res_l.addWidget(self.res_pass)
+            res_l.addWidget(self.btn_engage_res)
+            relay_v.addLayout(res_l)
+
             fl.addWidget(relay_card)
 
             # Row 3: Core Action Deck
@@ -448,7 +484,7 @@ def run_gui() -> int:
                     border: 1px solid {hex_to_rgba(p1, 110)};
                     border-radius: 6px;
                 }}
-                QComboBox {{
+                QComboBox, QLineEdit {{
                     background: {hex_to_rgba(bg, 225)};
                     color: {fg};
                     border: 1px solid {hex_to_rgba(p1, 150)};
@@ -518,7 +554,12 @@ def run_gui() -> int:
             self.fields["identity"].setText(
                 f"{st.get('identity_label', 'ID-01')} • {str(st.get('policy', 'social')).upper()}"
             )
-            self.fields["relay"].setText(str(st.get("relay_chain", "TOR-ONLY")))
+            circ = str(st.get("circuit_path", "") or "")
+            rchain = str(st.get("relay_chain", "TOR-ONLY"))
+            if circ and circ not in ("DIRECT", "BUILDING...") and "TOR-ONLY" in rchain:
+                self.fields["relay"].setText(f"CIRCUIT: {circ}")
+            else:
+                self.fields["relay"].setText(rchain)
             self.fields["dns_shield"].setText(f"{st.get('dns_shield', 'SYSTEM')} | {st.get('webrtc_shield', 'STD')}")
             self.fields["fingerprint_hash"].setText(
                 f"{st.get('persona', 'NATIVE')} @ {st.get('hostname', 'cyberdeckos')} | FP:{st.get('fingerprint_hash', 'N/A')} | ROT:{st.get('rotations', 0)}"
@@ -534,12 +575,27 @@ def run_gui() -> int:
         def _set_busy(self, flag: bool):
             self._busy = flag
             widgets = [
-                self.b1, self.b2, self.b3, self.b4, self.btn_apply_cc,
+                self.b1, self.b2, self.b3, self.b4, self.btn_apply_cc, self.btn_cycle_id,
                 self.btn_apply_pol, self.btn_scan_relays, self.btn_engage_relay, self.btn_off_relay,
+                self.btn_engage_res,
             ] + [sb for _, sb in self.slot_btns]
             for w in widgets:
                 w.setEnabled(not flag)
             self._sync_ui()
+
+        def _engage_residential(self):
+            addr = self.res_addr.text().strip()
+            if not addr or ":" not in addr:
+                self.log.append("[INFO] Enter Residential Proxy host:port (or user:pass@host:port) first!")
+                return
+            proto = self.res_proto.currentText().strip() or "socks5"
+            usr = self.res_user.text().strip()
+            pwd = self.res_pass.text().strip()
+            self.res_pass.clear()
+            args = ["proxy-residential", proto, addr]
+            if usr:
+                args += [usr, pwd, "RES"]
+            self._run_args(args)
 
         def _apply_country(self):
             code = self.cc_box.currentData() or "AUTO"

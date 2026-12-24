@@ -215,6 +215,7 @@ UPD11
     sudo cp -rf "${src}/apps/cyber-anonymous-mode/." /opt/cyberdeck/cyber-anonymous-mode/
     sudo sed -i 's/\r$//' /opt/cyberdeck/cyber-anonymous-mode/cyber-anonymous-mode.sh
     sudo chmod +x /opt/cyberdeck/cyber-anonymous-mode/cyber-anonymous-mode.sh /opt/cyberdeck/cyber-anonymous-mode/cyber_anonymous_gui.py
+    [[ -f /opt/cyberdeck/cyber-anonymous-mode/relay_bridge.py ]] && sudo chmod +x /opt/cyberdeck/cyber-anonymous-mode/relay_bridge.py || true
     sudo ln -sf /opt/cyberdeck/cyber-anonymous-mode/cyber-anonymous-mode.sh /usr/local/bin/cyber-anonymous
     sudo ln -sf /opt/cyberdeck/cyber-anonymous-mode/cyber-anonymous-mode.sh /usr/local/bin/anonsurf
     sudo tee /usr/local/bin/cyber-anonymous-gui >/dev/null <<'CAGUIBIN'
@@ -232,7 +233,7 @@ CAGUIBIN
         sudo chmod 0644 /usr/share/tor/geoip /usr/share/tor/geoip6 2>/dev/null || true
       fi
     fi
-    echo "[APPLIED] CYBER // ANONYMOUS MODE v3.3 (Fail-Closed Zero-Real-ISP + YOUR IP Log Mask + Full ID-Switch Logs)!"
+    echo "[APPLIED] CYBER // ANONYMOUS MODE v3.4 (Tor Circuits, Residential/Public Proxies, VPN Coexist & Selective YOUR IP/ISP Mask)!"
   fi
   if [[ -d "${src}/apps/cyberdeck-vpn" ]]; then
     sudo mkdir -p /opt/cyberdeck/vpn-hub

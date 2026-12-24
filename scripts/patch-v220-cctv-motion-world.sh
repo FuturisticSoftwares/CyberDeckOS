@@ -210,8 +210,9 @@ mkdir -p "${SQ_ROOT}/opt/cyberdeck/lib" "${SQ_ROOT}/opt/cyberdeck/cyber-anonymou
 cp -f "${WIN_CD}/apps/lib/cyberdeck_theme_live.py" "${SQ_ROOT}/opt/cyberdeck/lib/cyberdeck_theme_live.py"
 cp -f "${WIN_CD}/apps/cyber-anonymous-mode/cyber-anonymous-mode.sh" "${SQ_ROOT}/opt/cyberdeck/cyber-anonymous-mode/cyber-anonymous-mode.sh"
 cp -f "${WIN_CD}/apps/cyber-anonymous-mode/cyber_anonymous_gui.py" "${SQ_ROOT}/opt/cyberdeck/cyber-anonymous-mode/cyber_anonymous_gui.py"
+cp -f "${WIN_CD}/apps/cyber-anonymous-mode/relay_bridge.py" "${SQ_ROOT}/opt/cyberdeck/cyber-anonymous-mode/relay_bridge.py"
 sed -i 's/\r$//' "${SQ_ROOT}/opt/cyberdeck/cyber-anonymous-mode/cyber-anonymous-mode.sh"
-chmod +x "${SQ_ROOT}/opt/cyberdeck/cyber-anonymous-mode/cyber-anonymous-mode.sh" "${SQ_ROOT}/opt/cyberdeck/cyber-anonymous-mode/cyber_anonymous_gui.py"
+chmod +x "${SQ_ROOT}/opt/cyberdeck/cyber-anonymous-mode/cyber-anonymous-mode.sh" "${SQ_ROOT}/opt/cyberdeck/cyber-anonymous-mode/cyber_anonymous_gui.py" "${SQ_ROOT}/opt/cyberdeck/cyber-anonymous-mode/relay_bridge.py"
 ln -sf /opt/cyberdeck/cyber-anonymous-mode/cyber-anonymous-mode.sh "${SQ_ROOT}/usr/local/bin/cyber-anonymous"
 ln -sf /opt/cyberdeck/cyber-anonymous-mode/cyber-anonymous-mode.sh "${SQ_ROOT}/usr/local/bin/anonsurf"
 cat > "${SQ_ROOT}/usr/local/bin/cyber-anonymous-gui" <<'EOF'
@@ -1155,6 +1156,7 @@ chroot "${SQ_ROOT}" /usr/local/bin/cyberdeck-harden --apply || true
 chroot "${SQ_ROOT}" python3 -m py_compile \
   /opt/cyberdeck/lib/cyberdeck_theme_live.py \
   /opt/cyberdeck/cyber-anonymous-mode/cyber_anonymous_gui.py \
+  /opt/cyberdeck/cyber-anonymous-mode/relay_bridge.py \
   /opt/cyberdeck/vpn-hub/cyberdeck_vpn_gui.py \
   /opt/cyberdeck/public-cctv/cyberdeck_cctv.py \
   /opt/cyberdeck/cyberbrowser/cyberbrowser.py \
@@ -1231,11 +1233,11 @@ for req_app in cyberconky.desktop cyberdeck-vpn.desktop cyberdeck-explorer.deskt
 done
 echo "  -> [PASS] Core launchers verified world-readable in /usr/share/applications/!"
 
-echo "  -> [GATE 3/3] Testing CyberConky v3.3.0 & CyberDeck VPN Hub live offscreen PyQt6 paint as user whitehat (UID 1000)..."
+echo "  -> [GATE 3/3] Testing CyberConky v3.4.0, CyberAnonymous GUI v3.4 & CyberDeck VPN Hub live offscreen PyQt6 paint as user whitehat (UID 1000)..."
 CC_RC=0
 chroot "${SQ_ROOT}" su -s /bin/bash whitehat -c 'QT_QPA_PLATFORM=offscreen timeout 4 python3 /opt/cyberdeck/cyberconky/cyberconky.py --show' >/tmp/cc_chroot_test.log 2>&1 || CC_RC=$?
 if [[ "${CC_RC}" -eq 124 || "${CC_RC}" -eq 0 ]]; then
-  echo "  -> [PASS] CyberConky v3.3.0 launched & painted LIVE as whitehat (UID 1000) with ZERO crash (rc=${CC_RC})!"
+  echo "  -> [PASS] CyberConky v3.4.0 launched & painted LIVE as whitehat (UID 1000) with ZERO crash (rc=${CC_RC})!"
   cat "${SQ_ROOT}/home/whitehat/.cache/cyberconky.log" 2>/dev/null | tail -n 5 || true
 else
   echo "  -> [FAIL] CyberConky exited prematurely as whitehat (rc=${CC_RC})!" >&2
@@ -1243,6 +1245,16 @@ else
   cat "${SQ_ROOT}/home/whitehat/.cache/cyberconky.log" >&2 || true
   exit 1
 fi
+ANON_RC=0
+chroot "${SQ_ROOT}" su -s /bin/bash whitehat -c 'QT_QPA_PLATFORM=offscreen timeout 3 python3 /opt/cyberdeck/cyber-anonymous-mode/cyber_anonymous_gui.py' >/tmp/anon_chroot_test.log 2>&1 || ANON_RC=$?
+if [[ "${ANON_RC}" -eq 124 || "${ANON_RC}" -eq 0 ]]; then
+  echo "  -> [PASS] CYBER // ANONYMOUS MODE v3.4 GUI painted LIVE as whitehat (UID 1000) with ZERO crash (rc=${ANON_RC})!"
+else
+  echo "  -> [FAIL] CYBER // ANONYMOUS MODE v3.4 GUI exited prematurely (rc=${ANON_RC})!" >&2
+  cat /tmp/anon_chroot_test.log >&2 || true
+  exit 1
+fi
+rm -f /tmp/anon_chroot_test.log
 VPN_RC=0
 chroot "${SQ_ROOT}" su -s /bin/bash whitehat -c 'QT_QPA_PLATFORM=offscreen timeout 3 python3 /opt/cyberdeck/vpn-hub/cyberdeck_vpn_gui.py' >/tmp/vpn_chroot_test.log 2>&1 || VPN_RC=$?
 if [[ "${VPN_RC}" -eq 124 || "${VPN_RC}" -eq 0 ]]; then
