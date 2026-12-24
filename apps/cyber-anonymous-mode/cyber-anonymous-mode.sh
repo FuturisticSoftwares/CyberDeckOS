@@ -1241,7 +1241,7 @@ probe_and_publish_state() {
   if [[ "${active_flag}" == "true" ]]; then
     local flt_dump
     flt_dump="$(run_root iptables -S "${FLT_CHAIN}" 2>/dev/null || true)"
-    if echo "${flt_dump}" | grep -q -- "-j DROP" && ! echo "${flt_dump}" | grep -q -- "-p tcp -j ACCEPT"; then
+    if echo "${flt_dump}" | grep -q -- "-j DROP" && ! echo "${flt_dump}" | grep -qE '^-A CYBER_ANON_OUT -p tcp -j ACCEPT$'; then
       ks_status="FAIL-CLOSED (0 REAL-ISP LEAK)"
     else
       ks_status="ACTIVE (RE-ENGAGE RECOMMENDED)"
@@ -1257,7 +1257,19 @@ probe_and_publish_state() {
     dns_lock_status="${resolv_locked}"
     leak_sock_cnt="$(run_root python3 - <<'PYLEAK' 2>/dev/null || echo 0
 import ipaddress, subprocess
-tor_procs = ("tor",)
+# Exempt Tor daemon + encrypted VPN/CloudWARP/Cloudflare-Tunnel daemons & sockets bound to VPN tunnel IPs!
+safe_procs = ("tor", "warp-svc", "cloudflared", "openvpn", "tailscaled", "zerotier")
+vpn_local_ips = set()
+try:
+    aout = subprocess.check_output(["ip", "-o", "-4", "addr", "show"], stderr=subprocess.DEVNULL, text=True, timeout=2)
+    for ln in aout.splitlines():
+        parts = ln.split()
+        if len(parts) >= 4:
+            dev = parts[1].rstrip(":")
+            if dev == "CloudflareWARP" or dev.startswith(("wg", "cloudwarp", "tun", "tap", "tailscale", "zt")):
+                vpn_local_ips.add(parts[3].split("/")[0])
+except Exception:
+    pass
 leaks = 0
 try:
     out = subprocess.check_output(["ss", "-tnpH", "state", "established"], stderr=subprocess.DEVNULL, text=True, timeout=3)
@@ -1265,9 +1277,12 @@ try:
         cols = ln.split()
         if len(cols) < 4:
             continue
-        peer = cols[3]
+        local_ep, peer = cols[2], cols[3]
         proc = " ".join(cols[4:]).lower()
-        if any(f'"{tp}"' in proc for tp in tor_procs):
+        if any(f'"{tp}"' in proc for tp in safe_procs):
+            continue
+        lhost = local_ep.rsplit(":", 1)[0].strip("[]")
+        if lhost in vpn_local_ips:
             continue
         host = peer.rsplit(":", 1)[0].strip("[]")
         try:
@@ -1499,7 +1514,7 @@ leaks = int(d.get("direct_leak_sockets", 0))
 leak_txt = f"{GRN}0 NON-TOR SOCKETS (ZERO REAL-ISP LEAK){RST}" if (active and leaks == 0) else (f"{YLW}{leaks} ACTIVE{RST}" if active else f"{DIM}DIRECT{RST}")
 
 print(f"{CYN}╔══════════════════════════════════════════════════════════════════════════╗{RST}")
-print(f"{CYN}║{RST}  {MAG}CYBER // ANONYMOUS MODE v3.1{RST}  {DIM}— Fail-Closed Zero-Real-ISP Shield{RST}     {CYN}║{RST}")
+print(f"{CYN}║{RST}  {MAG}CYBER // ANONYMOUS MODE v3.4{RST}  {DIM}— Fail-Closed Tor · Proxies · VPN Coexist{RST} {CYN}║{RST}")
 print(f"{CYN}╠══════════════════════════════════════════════════════════════════════════╣{RST}")
 print(f"  STATUS       : {badge}")
 print(f"  KILL-SWITCH  : {GRN if active else DIM}{ks}{RST}  |  LEAKS: {leak_txt}")

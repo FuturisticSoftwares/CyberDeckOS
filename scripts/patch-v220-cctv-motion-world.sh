@@ -780,7 +780,7 @@ cp -f "${WIN_ROOT}/assets/data/live-cyber-snapshot.json" "${SQ_ROOT}/opt/cyberde
 cp -f "${WIN_ROOT}/backend/server.mjs" "${SQ_ROOT}/opt/cyberdeck/world-3d/backend/server.mjs"
 chown -R 1000:1000 "${SQ_ROOT}/opt/cyberdeck/world-3d" 2>/dev/null || true
 
-echo "[4/6] Installing CyberConky v2.7.1 Bulletproof Plasma 6 Auto-Display, Restoring All Launchers & Verifying as UID 1000..."
+echo "[4/6] Installing CyberConky v3.5.0 Zero-Fork Bulletproof Plasma 6 Auto-Display, Restoring All Launchers & Verifying as UID 1000..."
 mkdir -p "${SQ_ROOT}/opt/cyberdeck/cyberconky"
 cp -f "${WIN_ROOT}/CyberConky/cyberconky.py" "${SQ_ROOT}/opt/cyberdeck/cyberconky/cyberconky.py"
 chmod +x "${SQ_ROOT}/opt/cyberdeck/cyberconky/cyberconky.py"
@@ -938,7 +938,7 @@ mkdir -p "${SQ_ROOT}/etc/systemd/user/plasma-workspace.target.wants" \
          "${SQ_ROOT}/etc/systemd/user/default.target.wants"
 cat > "${SQ_ROOT}/etc/systemd/user/cyberconky.service" <<'EOF'
 [Unit]
-Description=CyberConky v2.7.1 Transparent Right-Panel Tactical HUD
+Description=CyberConky v3.5.0 Zero-Fork Transparent Right-Panel Tactical HUD
 After=plasma-workspace.target plasma-plasmashell.service
 PartOf=graphical-session.target
 

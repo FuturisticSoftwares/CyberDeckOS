@@ -333,9 +333,12 @@ if cf_active and os.path.exists(cf_state_path):
     except Exception:
         pass
 if cf_active and not cf_url:
-    m_url = re.search(r"https://[a-z0-9-]+\.trycloudflare\.com", cmd_out(["tail", "-n", "40", "/run/cyberdeck-vpn/cloudflared.log"]))
-    if m_url:
-        cf_url = m_url.group(0)
+    m_urls = [
+        u for u in re.findall(r"https://[a-z0-9-]+\.trycloudflare\.com", cmd_out(["tail", "-n", "60", "/run/cyberdeck-vpn/cloudflared.log"]))
+        if "api.trycloudflare.com" not in u
+    ]
+    if m_urls:
+        cf_url = m_urls[-1]
 
 # 4. OpenVPN + Tailscale + ZeroTier + Other Linux VPN Interfaces
 ovpn_profiles = []
@@ -709,8 +712,8 @@ cmd_cf_quick() {
   append_vpn_event "CF-TUNNEL -> Starting Cloudflare Quick Tunnel -> ${target}"
   nohup cloudflared tunnel --no-autoupdate --url "${target}" >"${CF_LOG}" 2>&1 </dev/null &
   local url=""
-  for _ in $(seq 1 16); do
-    url="$(grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' "${CF_LOG}" 2>/dev/null | head -n 1 || true)"
+  for _ in $(seq 1 20); do
+    url="$(grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' "${CF_LOG}" 2>/dev/null | grep -v 'api\.trycloudflare\.com' | tail -n 1 || true)"
     [[ -n "${url}" ]] && break
     sleep 1
   done

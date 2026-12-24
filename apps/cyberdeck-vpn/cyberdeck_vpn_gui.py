@@ -266,9 +266,10 @@ def run_gui() -> int:
             root.addWidget(self.log_box)
 
             self._apply_live_theme(force=True)
+            self._poll_busy = False
             self.t_poll = QTimer(self)
             self.t_poll.timeout.connect(self._tick)
-            self.t_poll.start(4000)
+            self.t_poll.start(8000)
             self._refresh_async()
 
         def _apply_live_theme(self, force: bool = False):
@@ -295,6 +296,8 @@ def run_gui() -> int:
             self.title_lbl.setStyleSheet(f"color:{p};font-size:13px;font-weight:800;letter-spacing:0.8px;")
 
         def _tick(self):
+            if self.isMinimized() or not self.isVisible():
+                return
             self._apply_live_theme()
             self._refresh_async()
 
@@ -339,6 +342,9 @@ def run_gui() -> int:
                 self.log_box.append(clean)
 
         def _probe_once(self):
+            if self._poll_busy:
+                return
+            self._poll_busy = True
             try:
                 subprocess.run(["sudo", "-n", VPN_CLI, "json"], capture_output=True, text=True, timeout=6, check=False)
                 if STATUS_JSON.exists():
@@ -346,6 +352,8 @@ def run_gui() -> int:
                     self.sig.status_ready.emit(data)
             except Exception:
                 pass
+            finally:
+                self._poll_busy = False
 
         def _refresh_async(self):
             threading.Thread(target=self._probe_once, daemon=True).start()

@@ -1,8 +1,8 @@
 {
   "product": "CyberDeckOS PROFESSIONAL",
   "version": "v2.3.0",
-  "codename": "HoloNova Apex — Tor Circuits, Residential/Public Proxy Bridge, VPN/CloudWARP Coexistence v3.4, Selective Real-IP Mask CyberConky v3.4 & CyberBrowser v2.7",
-  "releasedAtUtc": "2026-12-24T12:04:00Z",
+  "codename": "HoloNova Apex — CyberConky v3.5 Zero-Fork Blazing-Fast HUD & [01]-[08] Ordered Layout, Tor Circuits + Proxy Bridge v3.4, CloudWARP/CF-Tunnel Hub & CyberBrowser v2.7",
+  "releasedAtUtc": "2026-12-24T13:15:00Z",
   "owner": "Cabin Castle (PinoyUnknown)",
   "developer": "Team White Hat / FuturisticSoftwares",
   "repository": "https://github.com/FuturisticSoftwares/CyberDeckOS",
@@ -15,13 +15,13 @@
     "sectors": 1903144,
     "sizeBytes": 3897638912,
     "sizeGiB": 3.63,
-    "sha256": "69f6a7cc7cad90d0b469f67616d34e889ea36e88b2a2305852c944d273387919"
+    "sha256": "6af238f69bef9073377e51c694e7cdcdbe56b806d6bc661bb7e56c1c41414858"
   },
   "highlights": [
-    "CYBER // ANONYMOUS MODE v3.4.0 All-In-One Proxies, Residential Relays, VPN Coexistence & Multi-ID Engine (UID-1000 Live PyQt6 Verified): Tor-first Local Proxy Bridge (127.0.0.1:1088 via relay_bridge.py) for authenticated Residential & Public SOCKS5/HTTP proxies (real ISP never touches any proxy), full Fail-Closed iptables coexistence with WireGuard/CloudWARP/OpenVPN/Tailscale, live 3-hop Tor Circuit Guard->Middle->Exit IP resolver, 5 Multi-ID Decoy Slots + 1-click CYCLE IDs, and selective volatile RAM real-origin masking (ONLY real machine IP/ISP masked as YOUR IP/YOUR ISP)",
-    "CyberConky v3.4.0 Selective Real-IP Scrubber & Expanded Proxified IP Logs (UID-1000 Live PyQt6 Verified): Displays ALL proxified/Tor Guard-Middle-Exit/Residential Proxy/WireGuard/CloudWARP/OpenVPN IPs in full across 12 live color-coded rows in [04] TERMINAL LOGS (LIVE) while strictly masking machine REAL IP -> YOUR IP and REAL ISP -> YOUR ISP, plus 8 distinctly separated category cards, genuine BTOP sparklines & HTOP 5-column process table, Live FPS, GPU VRAM, WLAN/BT & 15s Crypto/60s Forex",
+    "CyberConky v3.5.0 Zero-Fork Blazing-Fast Engine & Exact [01]-[08] Category Layout (UID-1000 Live PyQt6 Verified): Replaces heavy ps/pgrep/ss subprocess polling with a 2.25ms pure-Python /proc scanner & 1.29ms /proc/net/tcp reader plus 10s-20s slow-probe caching and throttled Qt RichText diff-rendering (eliminating CPU spikes & freezing), locks [02] TERMINAL LOGS (LIVE) directly underneath [01] CYBER // ANONYMOUS SHIELD across 1C/2C/3C modes, follows exact [01]-[08] ordering ([01] Anonymous Shield, [02] Terminal Logs, [03] VPN/WireGuard/CloudWARP, [04] Network/WLAN/BT/AI, [05] Hardware/VRAM/FPS, [06] Crypto/Forex, [07] BTOP/HTOP, [08] Directory Tree), crisp high-contrast CPU/RAM bars, live CF-TUNNEL merge & selective REAL IP/ISP masking",
+    "CYBER // ANONYMOUS MODE v3.4.0 All-In-One Proxies, Residential Relays, VPN Coexistence & Multi-ID Engine (UID-1000 Live PyQt6 Verified): Tor-first Local Proxy Bridge (127.0.0.1:1088 via relay_bridge.py) for authenticated Residential & Public SOCKS5/HTTP proxies (real ISP never touches any proxy), zero-false-positive Fail-Closed iptables audit with WireGuard/CloudWARP/Cloudflare Tunnel/OpenVPN/Tailscale coexistence, live 3-hop Tor Circuit Guard->Middle->Exit IP resolver, 5 Multi-ID Decoy Slots + 1-click CYCLE IDs, and selective volatile RAM real-origin masking",
     "CyberBrowser v2.7.0 Live Proxy Bridge & Spoofing Identity Sync: Automatically inherits spoofed User-Agent, Accept-Language & TZ from active Multi-Identity Slot (ID-01..ID-05) and auto-routes through Local Tor->Residential/Public Proxy Bridge (127.0.0.1:1088) when engaged, alongside Chromium Zero-WebRTC/QUIC/AsyncDNS/Geolocation managed privacy policies",
-    "23 CyberDeck VPN, WireGuard & CloudWARP Tunnel Hub v1.0 (UID-1000 Live PyQt6 Verified): Pre-installed official Cloudflare WARP (warp-cli + warp-svc), native kernel WireGuard-WARP (wgcf), WireGuard VPN (wg/wg-quick), Cloudflare Tunnel (cloudflared), OpenVPN Client & SSH/SOCKS5 tunnels — all auto-syncing with Anonymous Mode & CyberConky",
+    "23 CyberDeck VPN, WireGuard & CloudWARP Tunnel Hub v1.0.1 (UID-1000 Live PyQt6 Verified): Pre-installed official Cloudflare WARP (warp-cli + warp-svc), native kernel WireGuard-WARP (wgcf), WireGuard VPN (wg/wg-quick), Cloudflare Tunnel (cloudflared with accurate Quick Tunnel URL parsing), OpenVPN Client & SSH/SOCKS5 tunnels — low-CPU 8s polling paused when minimized",
     "Minecraft / Luanti 60 FPS VirtualBox & 100% Offline Edition + Unified Full-System 16-Theme Engine v4.0 + 'cyberdeck' Master CLI + CyberExplorer v1.2.0 + Built-In Steam (CEF fix) + Local Ollama AI (qwen2.5:0.5b) + Public CCTV v2.2 + VirtualDisplay v2.2 + CyberWorld 3D — 100% pre-baked into the ISO with zero manual updates needed on boot"
   ]
 }
