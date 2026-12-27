@@ -114,7 +114,7 @@ cmd_version() {
   printf "    Active Theme   : ${C_GRN}%s${C_RST}\n" "$(get_active_theme)"
 
   printf "\n${C_YLW}  [BUILT-IN CYBERDECKOS APPLICATIONS]${C_RST}\n"
-  printf "    %-26s : ${C_CYN}%-10s${C_RST} %s\n" "CyberBrowser"             "$(get_py_version_var /opt/cyberdeck/cyberbrowser/cyberbrowser.py v2.7.0)"  "Zero-Leak Privacy, Proxy Bridge & Local AI"
+  printf "    %-26s : ${C_CYN}%-10s${C_RST} %s\n" "CyberBrowser"             "$(get_py_version_var /opt/cyberdeck/cyberbrowser/cyberbrowser.py v2.8.0)"  "WebGL2 3D Earth, Privacy Bridge & Local AI"
   printf "    %-26s : ${C_CYN}%-10s${C_RST} %s\n" "CyberConky HUD"           "$(get_py_version_var /opt/cyberdeck/cyberconky/cyberconky.py v3.5.0)"     "Zero-Fork HUD, Live Logs, VPN/WARP & BTOP/HTOP"
   printf "    %-26s : ${C_CYN}%-10s${C_RST} %s\n" "CyberDeck VPN/WARP Hub"   "$(get_py_version_var /opt/cyberdeck/vpn-hub/cyberdeck_vpn_gui.py v1.0.0)" "WireGuard, CloudWARP, CF-Tunnel, OVPN & SSH"
   printf "    %-26s : ${C_CYN}%-10s${C_RST} %s\n" "CyberExplorer HUD"        "$(get_py_version_var /opt/cyberdeck/cyberexplorer/cyberdeck_explorer.py v1.2.0)" "Live Image/SVG/Video Thumbnail File Explorer"

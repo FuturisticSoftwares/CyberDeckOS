@@ -1092,7 +1092,11 @@ update_browser() {
 #!/usr/bin/env bash
 export OLLAMA_HOST="http://127.0.0.1:11434"
 export OLLAMA_MODELS="/var/lib/ollama/models"
-export QTWEBENGINE_CHROMIUM_FLAGS="--force-webrtc-ip-handling-policy=disable_non_proxied_udp --disable-quic --disable-features=AsyncDns --disable-background-networking --no-sandbox"
+WEBGL_FLAGS="--enable-webgl --ignore-gpu-blocklist --enable-unsafe-swiftshader --enable-accelerated-2d-canvas"
+if grep -qiE "virtualbox|vmware|qemu|kvm|bochs|innotek|oracle" /sys/class/dmi/id/product_name /sys/class/dmi/id/sys_vendor 2>/dev/null || grep -qiE "vmwgfx|virtio|bochs|qxl" /sys/class/drm/card*/device/uevent 2>/dev/null; then
+  WEBGL_FLAGS="${WEBGL_FLAGS} --use-gl=angle --use-angle=swiftshader"
+fi
+export QTWEBENGINE_CHROMIUM_FLAGS="--force-webrtc-ip-handling-policy=disable_non_proxied_udp --disable-quic --disable-features=AsyncDns --disable-background-networking --no-sandbox ${WEBGL_FLAGS}"
 exec python3 /opt/cyberdeck/cyberbrowser/cyberbrowser.py "$@"
 CBBIN
     sudo chmod +x /usr/local/bin/cyberbrowser

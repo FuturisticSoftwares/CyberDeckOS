@@ -145,7 +145,11 @@ cat > "${SQ_ROOT}/usr/local/bin/cyberbrowser" <<'EOF'
 #!/usr/bin/env bash
 export OLLAMA_HOST="http://127.0.0.1:11434"
 export OLLAMA_MODELS="/var/lib/ollama/models"
-export QTWEBENGINE_CHROMIUM_FLAGS="--force-webrtc-ip-handling-policy=disable_non_proxied_udp --disable-quic --disable-features=AsyncDns --disable-background-networking --no-sandbox"
+WEBGL_FLAGS="--enable-webgl --ignore-gpu-blocklist --enable-unsafe-swiftshader --enable-accelerated-2d-canvas"
+if grep -qiE "virtualbox|vmware|qemu|kvm|bochs|innotek|oracle" /sys/class/dmi/id/product_name /sys/class/dmi/id/sys_vendor 2>/dev/null || grep -qiE "vmwgfx|virtio|bochs|qxl" /sys/class/drm/card*/device/uevent 2>/dev/null; then
+  WEBGL_FLAGS="${WEBGL_FLAGS} --use-gl=angle --use-angle=swiftshader"
+fi
+export QTWEBENGINE_CHROMIUM_FLAGS="--force-webrtc-ip-handling-policy=disable_non_proxied_udp --disable-quic --disable-features=AsyncDns --disable-background-networking --no-sandbox ${WEBGL_FLAGS}"
 exec python3 /opt/cyberdeck/cyberbrowser/cyberbrowser.py "$@"
 EOF
 chmod +x "${SQ_ROOT}/usr/local/bin/cyberbrowser"
@@ -773,11 +777,18 @@ if [[ -d "${SQ_ROOT}/var/lib/ollama" ]]; then
   ls -la "${SQ_ROOT}/var/lib/ollama/models/manifests/registry.ollama.ai/library" 2>/dev/null || true
 fi
 
-# 3F. Global Multi-City RED LINE 3D Earth Cyber Warfare Sync + Loopback VirtualDisplay Framing Support
-cp -f "${WIN_ROOT}/assets/js/world-ops.js" "${SQ_ROOT}/opt/cyberdeck/world-3d/assets/js/world-ops.js"
-cp -f "${WIN_ROOT}/assets/js/security-core.js" "${SQ_ROOT}/opt/cyberdeck/world-3d/assets/js/security-core.js"
-cp -f "${WIN_ROOT}/assets/data/live-cyber-snapshot.json" "${SQ_ROOT}/opt/cyberdeck/world-3d/assets/data/live-cyber-snapshot.json"
-cp -f "${WIN_ROOT}/backend/server.mjs" "${SQ_ROOT}/opt/cyberdeck/world-3d/backend/server.mjs"
+# 3F. Complete CyberWorld 3D Earth Bundle Sync (HTML + ALL CSS + JS + MapLibre Vendor + GeoJSON + Backend!)
+mkdir -p "${SQ_ROOT}/opt/cyberdeck/world-3d/assets" "${SQ_ROOT}/opt/cyberdeck/world-3d/backend"
+cp -f "${WIN_ROOT}/index.html" "${SQ_ROOT}/opt/cyberdeck/world-3d/index.html"
+for sub in css data hud-pack img js vendor; do
+  [[ -d "${WIN_ROOT}/assets/${sub}" ]] && cp -rf "${WIN_ROOT}/assets/${sub}" "${SQ_ROOT}/opt/cyberdeck/world-3d/assets/"
+done
+for f in server.mjs cms-store.mjs security-policy.mjs; do
+  [[ -f "${WIN_ROOT}/backend/${f}" ]] && cp -f "${WIN_ROOT}/backend/${f}" "${SQ_ROOT}/opt/cyberdeck/world-3d/backend/${f}"
+done
+cp -f "${WIN_CD}/apps/world-3d/launch-world-3d.sh" "${SQ_ROOT}/usr/local/bin/cyberdeck-world"
+sed -i 's/\r$//' "${SQ_ROOT}/usr/local/bin/cyberdeck-world"
+chmod +x "${SQ_ROOT}/usr/local/bin/cyberdeck-world"
 chown -R 1000:1000 "${SQ_ROOT}/opt/cyberdeck/world-3d" 2>/dev/null || true
 
 echo "[4/6] Installing CyberConky v3.5.0 Zero-Fork Bulletproof Plasma 6 Auto-Display, Restoring All Launchers & Verifying as UID 1000..."

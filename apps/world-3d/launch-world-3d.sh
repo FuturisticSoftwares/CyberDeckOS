@@ -10,7 +10,7 @@ set -euo pipefail
 WORLD_DIR="/opt/cyberdeck/world-3d"
 PORT="${CYBERDECK_WORLD_PORT:-8765}"
 OS_USER="$(whoami 2>/dev/null || echo whitehat)"
-URL="http://127.0.0.1:${PORT}/index.html?osuser=${OS_USER}"
+URL="http://127.0.0.1:${PORT}/index.html?osuser=${OS_USER}&world=1&cyberbrowser=1"
 export FS_RUNTIME_DIR="${HOME}/.local/share/cyberdeck-world"
 mkdir -p "${FS_RUNTIME_DIR}"
 
