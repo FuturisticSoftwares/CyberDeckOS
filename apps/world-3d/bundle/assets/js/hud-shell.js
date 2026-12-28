@@ -318,54 +318,87 @@
   }
 
   /* ---------- 6. FS-OS Agentic Dual-Pane Sci-Fi Cyberdeck Terminal (Ctrl+K) ---------- */
-  // Salted SHA-256 verification for hidden Terminal Deck & WORLD Admin gate (zero plaintext phrase in client JS)
+  // Salted SHA-256 verification for hidden Terminal Deck & WORLD Admin/Visitor gates (zero plaintext admin phrase in client JS)
   const TTY_UNLOCK_SHA256 = '63983ccd641e9e9ee359163892f437df948469c232a65e391030a0177d0b426c';
+  const TTY_USER_UNLOCK_SHA256 = '90c1a01602f2fdd14ffa51bc6cf210ef43d35497a10627bc036f113551ff695f';
   const TTY_CLEARANCE_KEY = 'fs_tty_clearance_v9';
+  const TTY_ROLE_KEY = 'fs_tty_role_v9';
   const TTY_CLEARANCE_MARK = TTY_UNLOCK_SHA256.slice(0, 16);
+  const TTY_USER_MARK = TTY_USER_UNLOCK_SHA256.slice(0, 16);
 
-  let terminalSessionAuthorized = false;
+  let terminalSessionRole = '';
   try {
-    terminalSessionAuthorized = Boolean(
-      global.sessionStorage && global.sessionStorage.getItem(TTY_CLEARANCE_KEY) === TTY_CLEARANCE_MARK
-    );
+    if (global.sessionStorage) {
+      const storedMark = global.sessionStorage.getItem(TTY_CLEARANCE_KEY);
+      const storedRole = global.sessionStorage.getItem(TTY_ROLE_KEY);
+      if (storedMark === TTY_CLEARANCE_MARK) terminalSessionRole = 'admin';
+      else if (storedRole === TTY_USER_MARK) terminalSessionRole = 'user';
+    }
   } catch (_e) {
-    terminalSessionAuthorized = false;
+    terminalSessionRole = '';
+  }
+
+  function getTerminalRole() {
+    return terminalSessionRole;
   }
 
   function isTerminalAuthorized() {
-    return terminalSessionAuthorized;
+    return terminalSessionRole === 'admin';
   }
 
-  function setTerminalAuthorized(unlocked) {
-    terminalSessionAuthorized = Boolean(unlocked);
+  function isWorldViewerAuthorized() {
+    return terminalSessionRole === 'admin' || terminalSessionRole === 'user';
+  }
+
+  function setTerminalRole(role) {
+    const nextRole = role === 'admin' ? 'admin' : (role === 'user' ? 'user' : '');
+    terminalSessionRole = nextRole;
     try {
       if (global.sessionStorage) {
-        if (terminalSessionAuthorized) global.sessionStorage.setItem(TTY_CLEARANCE_KEY, TTY_CLEARANCE_MARK);
-        else global.sessionStorage.removeItem(TTY_CLEARANCE_KEY);
+        if (nextRole === 'admin') {
+          global.sessionStorage.setItem(TTY_CLEARANCE_KEY, TTY_CLEARANCE_MARK);
+          global.sessionStorage.setItem(TTY_ROLE_KEY, 'admin');
+        } else if (nextRole === 'user') {
+          global.sessionStorage.removeItem(TTY_CLEARANCE_KEY);
+          global.sessionStorage.setItem(TTY_ROLE_KEY, TTY_USER_MARK);
+        } else {
+          global.sessionStorage.removeItem(TTY_CLEARANCE_KEY);
+          global.sessionStorage.removeItem(TTY_ROLE_KEY);
+        }
       }
     } catch (_e) {
       // sessionStorage unavailable
     }
     try {
       global.dispatchEvent(new CustomEvent('fs:terminal-auth-changed', {
-        detail: { unlocked: terminalSessionAuthorized }
+        detail: {
+          unlocked: nextRole === 'admin',
+          viewerUnlocked: nextRole === 'admin' || nextRole === 'user',
+          role: nextRole
+        }
       }));
     } catch (_e) {
       // ignore CustomEvent fallback
     }
   }
 
-  async function verifyTerminalDirective(normalizedCmd) {
-    if (!global.crypto || !global.crypto.subtle) return false;
+  function setTerminalAuthorized(unlocked) {
+    setTerminalRole(unlocked ? 'admin' : '');
+  }
+
+  async function verifyTerminalRole(normalizedCmd) {
+    if (!global.crypto || !global.crypto.subtle) return '';
     try {
       const encoded = new TextEncoder().encode(`FS-TTY-GATE::${normalizedCmd}`);
       const digestBuf = await global.crypto.subtle.digest('SHA-256', encoded);
       const hex = Array.from(new Uint8Array(digestBuf))
         .map((b) => b.toString(16).padStart(2, '0'))
         .join('');
-      return hex === TTY_UNLOCK_SHA256;
+      if (hex === TTY_UNLOCK_SHA256) return 'admin';
+      if (hex === TTY_USER_UNLOCK_SHA256) return 'user';
+      return '';
     } catch (_e) {
-      return false;
+      return '';
     }
   }
 
@@ -1014,22 +1047,36 @@
       ])
     ]);
 
-    // --- BOTTOM MULTI-STREAM TELEMETRY HUD DOCK ---
+    // --- BOTTOM MULTI-STREAM TELEMETRY HUD DOCK (Drag / Resize / Snap Top, Bottom, Left, Right or Float + Pop-Out Cards!) ---
     const bottomThreatsBody = SEC.el('div', { className: 'cmd-bottom-card__body' });
     const bottomExecBody = SEC.el('div', { className: 'cmd-bottom-card__body' });
     const bottomKernelBody = SEC.el('div', { className: 'cmd-bottom-card__body' });
+    const bottomDockGrid = SEC.el('div', { className: 'cmd-bottom-dock__grid' });
+    const DOCK_POS_CYCLE = ['bottom', 'top', 'left', 'right'];
     const bottomDockBar = SEC.el('div', { className: 'cmd-bottom-dock__bar cmd-panel-drag-handle' }, [
-      SEC.el('span', { text: '◈ LIVE TELEMETRY & EXECUTION DOCK (DRAG / RESIZE / DOCK TOP-BTM)' }),
+      SEC.el('span', { text: '◈ LIVE TELEMETRY & EXECUTION DOCK (DRAG / RESIZE / SNAP TOP-BTM-L-R)' }),
       SEC.el('div', { className: 'cmd-panel-ctrl-group' }, [
         SEC.el('button', {
           type: 'button',
           className: 'cmd-panel-ctrl-btn',
-          text: '⇅ TOP/BTM',
-          title: 'Move Telemetry Dock between Bottom and Top of Cyberdeck',
+          text: '⇅ SNAP POS',
+          title: 'Cycle Telemetry Dock position: Bottom → Top → Left Column → Right Column',
           onClick: (e) => {
             e.stopPropagation();
-            deckLayout.bottomDockPos = deckLayout.bottomDockPos === 'top' ? 'bottom' : 'top';
+            const cur = DOCK_POS_CYCLE.indexOf(deckLayout.bottomDockPos || 'bottom');
+            deckLayout.bottomDockPos = DOCK_POS_CYCLE[(cur + 1) % DOCK_POS_CYCLE.length];
             deckLayout.undocked.bottom = false;
+            // Re-dock any popped telemetry cards cleanly when cycling dock position so none ever sit offscreen
+            bottomDockGrid.querySelectorAll('.cmd-bottom-card.is-popped-card').forEach((c) => {
+              c.classList.remove('is-popped-card');
+              c.style.left = '';
+              c.style.top = '';
+              c.style.width = '';
+              c.style.height = '';
+              c.style.zIndex = '';
+              const pb = c.querySelector('.cmd-bottom-card__head .cmd-panel-ctrl-group .cmd-mini-btn:last-child');
+              if (pb) pb.textContent = '⬈';
+            });
             saveDeckLayout();
             applyDeckLayoutToDom();
             playDeckSfx('tty-key');
@@ -1039,35 +1086,114 @@
       ])
     ]);
 
+    function makeDockTelemetryCard(cardId, titleTxt, actionBtn, bodyEl) {
+      let popDrag = null;
+      const popBtn = SEC.el('button', {
+        type: 'button',
+        className: 'cmd-mini-btn',
+        text: '⬈',
+        title: 'Pop out card to freely drag, resize & magnetically snap anywhere (click again to re-dock)',
+        onClick: (e) => {
+          e.stopPropagation();
+          const isPop = cardEl.classList.toggle('is-popped-card');
+          popBtn.textContent = isPop ? '⬋' : '⬈';
+          if (isPop) {
+            const r = cardEl.getBoundingClientRect();
+            cardEl.style.left = `${Math.max(12, Math.min(global.innerWidth - 360, Math.round(r.left)))}px`;
+            cardEl.style.top = `${Math.max(58, Math.min(global.innerHeight - 220, Math.round(r.top - 40)))}px`;
+            cardEl.style.width = `${Math.max(310, Math.min(520, Math.round(r.width)))}px`;
+            cardEl.style.height = '190px';
+            cardEl.style.zIndex = String(++floatingPanelZ);
+          } else {
+            cardEl.style.left = '';
+            cardEl.style.top = '';
+            cardEl.style.width = '';
+            cardEl.style.height = '';
+            cardEl.style.zIndex = '';
+          }
+          playDeckSfx('tty-key');
+        }
+      });
+      const headEl = SEC.el('div', { className: 'cmd-bottom-card__head cmd-panel-drag-handle' }, [
+        SEC.el('span', { text: titleTxt }),
+        SEC.el('div', { className: 'cmd-panel-ctrl-group' }, [actionBtn, popBtn])
+      ]);
+      const cardEl = SEC.el('div', { className: 'cmd-bottom-card', 'data-dock-card': cardId }, [headEl, bodyEl]);
+
+      headEl.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('button, input, select, a')) return;
+        const r = cardEl.getBoundingClientRect();
+        popDrag = { sx: e.clientX, sy: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top, moved: false };
+        if (cardEl.classList.contains('is-popped-card')) cardEl.style.zIndex = String(++floatingPanelZ);
+        try { headEl.setPointerCapture(e.pointerId); } catch (_e) { /* ignore */ }
+      });
+      headEl.addEventListener('pointermove', (e) => {
+        if (!popDrag) return;
+        if (!popDrag.moved && Math.hypot(e.clientX - popDrag.sx, e.clientY - popDrag.sy) < 10) return;
+        if (!popDrag.moved) {
+          popDrag.moved = true;
+          if (!cardEl.classList.contains('is-popped-card')) {
+            const r = cardEl.getBoundingClientRect();
+            cardEl.classList.add('is-popped-card');
+            popBtn.textContent = '⬋';
+            cardEl.style.width = `${Math.max(300, Math.min(480, Math.round(r.width)))}px`;
+            cardEl.style.height = '185px';
+            cardEl.style.zIndex = String(++floatingPanelZ);
+          }
+        }
+        const snapped = computeMagneticSnap(`card-${cardId}`, e.clientX - popDrag.dx, e.clientY - popDrag.dy, cardEl.offsetWidth || 340, cardEl.offsetHeight || 185);
+        cardEl.style.left = `${Math.round(snapped.x)}px`;
+        cardEl.style.top = `${Math.round(snapped.y)}px`;
+      });
+      const endCardDrag = (e) => {
+        if (!popDrag) return;
+        const moved = popDrag.moved;
+        popDrag = null;
+        if (!moved) return;
+        // Drop back into bottomDockGrid if released over the dock bar/grid!
+        const dr = bottomDockEl.getBoundingClientRect();
+        if (e && e.clientX >= dr.left && e.clientX <= dr.right && e.clientY >= dr.top && e.clientY <= dr.bottom) {
+          cardEl.classList.remove('is-popped-card');
+          popBtn.textContent = '⬈';
+          cardEl.style.left = '';
+          cardEl.style.top = '';
+          cardEl.style.width = '';
+          cardEl.style.height = '';
+          cardEl.style.zIndex = '';
+          playDeckSfx('tty-auth-ok');
+        }
+      };
+      headEl.addEventListener('pointerup', endCardDrag);
+      headEl.addEventListener('pointercancel', endCardDrag);
+      return cardEl;
+    }
+
+    bottomDockGrid.appendChild(makeDockTelemetryCard(
+      'threats',
+      '⚔ LIVE GLOBAL CYBER ATTACK STREAM',
+      SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: 'OPEN', onClick: () => setCompanionOpen(true, 'threats') }),
+      bottomThreatsBody
+    ));
+    bottomDockGrid.appendChild(makeDockTelemetryCard(
+      'exec',
+      '⚡ HOST POWERSHELL / CMD / LAUNCH LOG',
+      SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: 'PWSH', onClick: () => enterPowerShellConsole('') }),
+      bottomExecBody
+    ));
+    bottomDockGrid.appendChild(makeDockTelemetryCard(
+      'kernel',
+      '◈ FS-OS KERNEL & UPDATE TELEMETRY',
+      SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: '⚙', title: 'Open Cyberdeck Settings', onClick: () => setCompanionOpen(true, 'settings') }),
+      bottomKernelBody
+    ));
+
     const bottomDockEl = SEC.el('section', {
       id: 'hud-cmd-bottom-dock',
       className: 'cmd-bottom-dock is-hidden',
       'aria-label': 'Live Cyber Threat, Host Activity & Kernel Telemetry Strip'
     }, [
       bottomDockBar,
-      SEC.el('div', { className: 'cmd-bottom-dock__grid' }, [
-        SEC.el('div', { className: 'cmd-bottom-card' }, [
-          SEC.el('div', { className: 'cmd-bottom-card__head' }, [
-            SEC.el('span', { text: '⚔ LIVE GLOBAL CYBER ATTACK STREAM' }),
-            SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: 'OPEN', onClick: () => setCompanionOpen(true, 'threats') })
-          ]),
-          bottomThreatsBody
-        ]),
-        SEC.el('div', { className: 'cmd-bottom-card' }, [
-          SEC.el('div', { className: 'cmd-bottom-card__head' }, [
-            SEC.el('span', { text: '⚡ HOST POWERSHELL / CMD / LAUNCH LOG' }),
-            SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: 'PWSH', onClick: () => enterPowerShellConsole('') })
-          ]),
-          bottomExecBody
-        ]),
-        SEC.el('div', { className: 'cmd-bottom-card' }, [
-          SEC.el('div', { className: 'cmd-bottom-card__head' }, [
-            SEC.el('span', { text: '◈ FS-OS KERNEL & UPDATE TELEMETRY' }),
-            SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: '⚙', title: 'Open Cyberdeck Settings', onClick: () => setCompanionOpen(true, 'settings') })
-          ]),
-          bottomKernelBody
-        ])
-      ])
+      bottomDockGrid
     ]);
 
     const LOCKED_QUICK_CMDS = ['help', 'status', 'clear'];
@@ -1207,14 +1333,22 @@
         return;
       }
 
-      // Compute seamless auto-expanding docked columns (zero blank gaps when any panel is hidden or undocked!)
+      // Compute seamless auto-expanding docked columns (supports Bottom Dock snapped to Top, Bottom, Left Column, or Right Column!)
       const narrow = global.innerWidth <= 1180;
+      const showDockedBottom = deckPrefs.showBottomDock && !deckLayout.undocked.bottom;
+      const dockSide = showDockedBottom && (deckLayout.bottomDockPos === 'left' || deckLayout.bottomDockPos === 'right')
+        ? deckLayout.bottomDockPos
+        : null;
+      if (bottomDockEl) bottomDockEl.classList.toggle('is-vertical-dock', Boolean(dockSide));
+
       const dockedCols = deckLayout.colOrder.filter((col) => {
         if (col === 'rail') return deckPrefs.showLeftRail && !deckLayout.undocked.rail && !narrow;
         if (col === 'center') return !deckLayout.undocked.center;
         if (col === 'main') return !deckLayout.undocked.main;
         return false;
       });
+      if (dockSide === 'left') dockedCols.unshift('bottom');
+      else if (dockSide === 'right') dockedCols.push('bottom');
 
       const colSpecs = dockedCols.length === 0
         ? ['1fr']
@@ -1223,6 +1357,7 @@
         : dockedCols.map((col) => {
             if (col === 'center') return 'minmax(0, 1fr)';
             if (col === 'rail') return '266px';
+            if (col === 'bottom') return '296px';
             if (col === 'main') return dockedCols.includes('center') ? (narrow ? '370px' : '432px') : 'minmax(0, 1fr)';
             return 'minmax(0, 1fr)';
           });
@@ -1231,7 +1366,6 @@
       const repeatArea = (name) => `"${Array(colCount).fill(name).join(' ')}"`;
       const mainRowArea = dockedCols.length ? `"${dockedCols.join(' ')}"` : '"."';
 
-      const showDockedBottom = deckPrefs.showBottomDock && !deckLayout.undocked.bottom;
       const rows = ['auto'];
       const areas = [repeatArea('topbar')];
       if (showDockedBottom && deckLayout.bottomDockPos === 'top') {
@@ -1244,7 +1378,7 @@
         rows.push('auto');
         areas.push(repeatArea('kbd'));
       }
-      if (showDockedBottom && deckLayout.bottomDockPos !== 'top') {
+      if (showDockedBottom && (!deckLayout.bottomDockPos || deckLayout.bottomDockPos === 'bottom')) {
         rows.push('auto');
         areas.push(repeatArea('bottom'));
       }
@@ -1560,13 +1694,16 @@
     }
 
     function syncTerminalLockUi() {
-      if (!terminalUnlocked) {
-        promptPrefixEl.textContent = 'fs-os@tty0:~$';
+      const role = getTerminalRole();
+      if (role !== 'admin') {
+        promptPrefixEl.textContent = role === 'user' ? 'users@fs-os:~$' : 'fs-os@tty0:~$';
         promptPrefixEl.classList.remove('is-root');
-        authBadgeEl.textContent = 'TTY0 // LOCKED';
-        authBadgeEl.className = 'cmd-auth-badge cmd-auth-badge--locked';
-        diodeEl.className = 'hud-diode hud-diode--amber';
-        inputEl.placeholder = 'Enter command...';
+        authBadgeEl.textContent = role === 'user' ? 'TTY0 // VISITOR (RESTRICTED)' : 'TTY0 // LOCKED';
+        authBadgeEl.className = role === 'user' ? 'cmd-auth-badge cmd-auth-badge--active' : 'cmd-auth-badge cmd-auth-badge--locked';
+        diodeEl.className = role === 'user' ? 'hud-diode hud-diode--cyan' : 'hud-diode hud-diode--amber';
+        inputEl.placeholder = role === 'user'
+          ? 'Visitor mode active — type "world", "nav", "status", "help", or "logout"...'
+          : 'Enter command (type "login users fs" for 3D Earth Visitor View or "help")...';
         shellModeBar.setAttribute('hidden', '');
         deckToggleBtn.setAttribute('hidden', '');
       } else {
@@ -1766,9 +1903,32 @@
       const m = ['git', 'npm', 'backup', 'all'].includes(methodName) ? methodName : 'all';
       const t = targetRepo || 'all';
       if (!hostAuthState.authenticated) {
+        if (!isLocalHostOrigin()) {
+          printLine('[FS-UPDATE // CLOUD SANDBOX] Syncing live Cyberdeck Manifest, OSINT Satellites & Global Cyber Threat Feeds...', 'access');
+          await runDeckUpdate(false);
+          shellExecLog.push({
+            ts: new Date().toISOString().slice(11, 19),
+            shell: 'powershell',
+            cwd: 'FS-OS://CyberDeck',
+            prompt: 'PS FS-OS://CyberDeck>',
+            command: `cyberdeck-update ${m} (${t})`,
+            exitCode: 0,
+            durationMs: 140,
+            stdout: [
+              '[OK] Public Cyberdeck Manifest & Live OSINT Feeds refreshed (v13.15.6).',
+              '[INFO] Local Git pull + SHA-256 PC backup runs strictly on localhost (127.0.0.1:8765) for Zero-Trust security.',
+              'Tip: Click "OPEN CYBERDECK ON LOCALHOST (AUTO-AUTH)" above to execute real Git/npm pulls on your PC.'
+            ].join('\n'),
+            stderr: ''
+          });
+          setCompanionOpen(true, 'shell');
+          renderCompanionBody();
+          renderBottomDockCards();
+          return null;
+        }
         hostAuthState.showAuthBox = true;
         setCompanionOpen(true, 'shell');
-        printLine('[REPO UPDATE LOCKED] Authenticate via AUTH HOST on localhost to back up & pull GitHub/npm updates for TerminalDeck & TerminalDeck-WebUI.', 'warn');
+        printLine('[REPO UPDATE] Sign in via AUTH HOST (or open /fs-command-vault in another tab) on 127.0.0.1:8765 to run local Git/npm repo backups & pulls.', 'warn');
         return null;
       }
       playDeckSfx('tty-exec');
@@ -1896,8 +2056,8 @@
         hostAuthState.csrfToken = st.csrfToken || null;
         if (hostAuthState.authenticated) {
           hostAuthState.showAuthBox = false;
-          await Promise.all([fetchHostSysinfo(false), fetchHostPwshState(), fetchHostPrograms()]);
-          if (!silent) printLine(`[HOST BRIDGE] Verified Admin Vault session linked -> ${hostAuthState.sysinfo?.hostname || 'LOCALHOST'} (PowerShell ${hostAuthState.pwshState?.psVersion || '5.1'} / CMD / Programs / FS READY).`, 'ok');
+          await Promise.all([fetchHostSysinfo(false), fetchHostPwshState(), fetchHostPrograms(), fetchHostDirectory('')]);
+          if (!silent) printLine(`[HOST BRIDGE] Verified Admin Vault session linked -> ${hostAuthState.sysinfo?.hostname || 'LOCALHOST'} (PowerShell ${hostAuthState.pwshState?.psVersion || '5.1'} / CMD / Programs / Real PC Drives READY).`, 'ok');
         }
         syncTerminalLockUi();
         renderBottomDockCards();
@@ -1931,11 +2091,117 @@
       }
     }
 
+    let virtualFsCwd = '/home/whitehat';
+    const VIRTUAL_FS_TREE = {
+      '/home/whitehat': [
+        { name: 'Desktop', isDir: true, size: 0, mtime: '2026-12-29', fullPath: '/home/whitehat/Desktop' },
+        { name: 'Documents', isDir: true, size: 0, mtime: '2026-12-29', fullPath: '/home/whitehat/Documents' },
+        { name: 'CyberDeckOS-Info.txt', isDir: false, size: 612, mtime: '2026-12-29', fullPath: '/home/whitehat/CyberDeckOS-Info.txt', preview: 'CyberDeckOS PROFESSIONAL v2.4.4 — White Hat Cyber-Defense, OSINT & Anti-DDoS OS\nBuilt by FuturisticSoftwares (Cabin Castle / PinoyUnknown)\nLive Localhost Real-Drive Bridge: http://127.0.0.1:8765/?open=cyberdeck&tab=files&auth=1' },
+        { name: 'opt-cyberdeck', isDir: true, size: 0, mtime: '2026-12-29', fullPath: '/opt/cyberdeck' },
+        { name: 'etc-cyberdeckos', isDir: true, size: 0, mtime: '2026-12-29', fullPath: '/etc/cyberdeckos' }
+      ],
+      '/home/whitehat/Desktop': [
+        { name: '01-cyberbrowser.desktop', isDir: false, size: 420, mtime: '2026-12-29', fullPath: '/home/whitehat/Desktop/01-cyberbrowser.desktop', preview: 'CyberBrowser v3.0 HYPER-TURBO — O(1) Ad/Tracker Blocker & Smart HTTP/3 QUIC' },
+        { name: '11-update-cyberdeck.desktop', isDir: false, size: 390, mtime: '2026-12-29', fullPath: '/home/whitehat/Desktop/11-update-cyberdeck.desktop', preview: '1-Click CyberDeckOS GitHub Updater -> cyberdeck-update all --github-only' },
+        { name: '13-cyber-anonymous.desktop', isDir: false, size: 410, mtime: '2026-12-29', fullPath: '/home/whitehat/Desktop/13-cyber-anonymous.desktop', preview: 'CYBER // ANONYMOUS MODE v3.6 — Fail-Closed Tor Shield & Multi-Identity Spoofing' },
+        { name: '25-cybertrace-osint.desktop', isDir: false, size: 430, mtime: '2026-12-29', fullPath: '/home/whitehat/Desktop/25-cybertrace-osint.desktop', preview: '25 CyberTrace OSINT — Zero-Contact Passive Attribution, PTR Decoder & 3D Map Lock' },
+        { name: '27-cybersentry-tracker.desktop', isDir: false, size: 440, mtime: '2026-12-29', fullPath: '/home/whitehat/Desktop/27-cybersentry-tracker.desktop', preview: '27 CyberSentry — Visitor Fingerprint Correlator & IP Threat Attribution Lab' },
+        { name: '28-proxychains-studio.desktop', isDir: false, size: 435, mtime: '2026-12-29', fullPath: '/home/whitehat/Desktop/28-proxychains-studio.desktop', preview: '28 ProxyChains-NG Studio — Kali/Parrot Multi-Hop Proxychaining + proxy_dns' },
+        { name: '29-cyberunmask-lab.desktop', isDir: false, size: 460, mtime: '2026-12-29', fullPath: '/home/whitehat/Desktop/29-cyberunmask-lab.desktop', preview: '29 CyberUnmask — Lawful VPN/Proxy/Router Attribution, Log Correlator & CERT Subpoena Lab' },
+        { name: '30-cybershield-antiddos.desktop', isDir: false, size: 475, mtime: '2026-12-29', fullPath: '/home/whitehat/Desktop/30-cybershield-antiddos.desktop', preview: '30 CyberShield — Enterprise Anti-DDoS Defender, Kernel SYN-Proxy, L7 Scrubbing Proxy & Origin Hardener' }
+      ],
+      '/home/whitehat/Documents': [
+        { name: 'CERT-Evidence-Checklist.md', isDir: false, size: 940, mtime: '2026-12-29', fullPath: '/home/whitehat/Documents/CERT-Evidence-Checklist.md', preview: '# Lawful Cybercrime Chain-of-Custody Checklist\n1. Preserve raw WAF/Web/Reverse-Proxy logs with exact UTC timestamps.\n2. Export SHA-256 signed CERT dossier via 25 CyberTrace or 29 CyberUnmask.\n3. File urgent Data Preservation Request with RIR/ISP/VPN Abuse Desk & PNP-ACG / NBI-CCD / CERT-PH.' }
+      ],
+      '/opt/cyberdeck': [
+        { name: 'cyberconky', isDir: true, size: 0, mtime: '2026-12-29', fullPath: '/opt/cyberdeck/cyberconky' },
+        { name: 'cybertrace-osint', isDir: true, size: 0, mtime: '2026-12-29', fullPath: '/opt/cyberdeck/cybertrace-osint' },
+        { name: 'cyberdeck-unmask', isDir: true, size: 0, mtime: '2026-12-29', fullPath: '/opt/cyberdeck/cyberdeck-unmask' },
+        { name: 'cyberdeck-antiddos', isDir: true, size: 0, mtime: '2026-12-29', fullPath: '/opt/cyberdeck/cyberdeck-antiddos' },
+        { name: 'proxychains-studio', isDir: true, size: 0, mtime: '2026-12-29', fullPath: '/opt/cyberdeck/proxychains-studio' }
+      ],
+      '/etc/cyberdeckos': [
+        { name: 'MISSION-AND-PRIVACY.md', isDir: false, size: 810, mtime: '2026-12-29', fullPath: '/etc/cyberdeckos/MISSION-AND-PRIVACY.md', preview: 'CyberDeckOS PROFESSIONAL v2.4.4 — Built by FuturisticSoftwares (Team White Hat) for Cybersecurity Experts & Governments to defend citizens and lawfully trace cyber criminals.' },
+        { name: 'proxychains4.conf', isDir: false, size: 520, mtime: '2026-12-29', fullPath: '/etc/cyberdeckos/proxychains4.conf', preview: 'dynamic_chain\nquiet_mode\nproxy_dns\nremote_dns_subnet 224\n[ProxyList]\nsocks5 127.0.0.1 9050' }
+      ]
+    };
+
+    function buildLocalhostCyberdeckUrl(tabName) {
+      const t = encodeURIComponent(tabName || activeDeckTab || 'shell');
+      return `http://127.0.0.1:8765/?open=cyberdeck&tab=${t}&auth=1`;
+    }
+
+    function runSandboxShellCommand(shellName, cmdClean) {
+      const low = cmdClean.toLowerCase();
+      let stdout = '';
+      if (/^\$psversiontable$/i.test(cmdClean) || low === 'ver') {
+        stdout = 'Name                           Value\n----                           -----\nPSVersion                      7.4.6 (FS-OS CyberDeck Sandbox)\nPSEdition                      Core / WebOS\nOS                             CyberDeckOS PROFESSIONAL v2.4.4 / Browser Sandbox\nHostBridge                     Open 127.0.0.1:8765/?open=cyberdeck&auth=1 for real Windows PC shell';
+      } else if (/^(ls|dir|gci|get-childitem)(\s|$)/i.test(cmdClean)) {
+        const list = VIRTUAL_FS_TREE[virtualFsCwd] || VIRTUAL_FS_TREE['/home/whitehat'];
+        stdout = `Directory: ${virtualFsCwd}\n\nMode      LastWriteTime     Length  Name\n----      -------------     ------  ----\n` +
+          list.map((e) => `${e.isDir ? 'd-----' : '-a----'}    ${e.mtime}   ${String(e.size).padStart(8)}  ${e.name}`).join('\n');
+      } else if (/^pwd$/i.test(cmdClean) || low === 'get-location') {
+        stdout = `Path\n----\n${virtualFsCwd}`;
+      } else if (/^cd\s+(.+)$/i.test(cmdClean)) {
+        const target = cmdClean.replace(/^cd\s+/i, '').trim().replace(/['"]/g, '');
+        if (target === '..') {
+          virtualFsCwd = '/home/whitehat';
+        } else if (VIRTUAL_FS_TREE[target]) {
+          virtualFsCwd = target;
+        } else {
+          const match = (VIRTUAL_FS_TREE[virtualFsCwd] || []).find((e) => e.isDir && e.name.toLowerCase() === target.toLowerCase());
+          if (match && VIRTUAL_FS_TREE[match.fullPath]) virtualFsCwd = match.fullPath;
+        }
+        stdout = `Working Directory -> ${virtualFsCwd}`;
+      } else if (/^whoami$/i.test(cmdClean)) {
+        stdout = 'cyberdeckos\\whitehat (Role: Admin Operator — Team White Hat / PinoyUnknown)';
+      } else if (/^(get-date|date|time)$/i.test(cmdClean)) {
+        stdout = new Date().toString();
+      } else if (/^(get-process|ps|tasklist)$/i.test(cmdClean)) {
+        stdout = 'Handles  NPM(K)    PM(K)      WS(K)     CPU(s)     Id  ProcessName\n-------  ------    -----      -----     ------     --  -----------\n    412      28    48120      61240      12.40   1001  cyberdeck-hud\n    298      19    34510      48900       8.15   1042  world-3d-globe\n    184      14    22100      31400       3.20   1108  cybershield-antiddos\n    162      12    19800      26100       2.10   1145  cyberunmask-osint\n    140      10    15200      19800       1.40   1188  cyberconky-v351';
+      } else if (/^(ipconfig|ifconfig|ip\s+a)$/i.test(cmdClean)) {
+        const net = global.FS_HOLO ? global.FS_HOLO.getNetworkState() : { githubIp: '185.199.108.153' };
+        stdout = `FS-OS Zero-Leak Network Adapter:\n   Public Origin      : ${global.location.origin}\n   GitHub Edge Node   : ${net.githubIp || '185.199.108.153'}\n   Local Host Bridge  : http://127.0.0.1:8765/?open=cyberdeck&auth=1\n   Privacy Shield     : ZERO-LEAK ACTIVE (Real ISP/IP Protected)`;
+      } else if (/^(git|node|npm|python|py)(\s|$)/i.test(cmdClean)) {
+        stdout = `[FS-OS SANDBOX] "${cmdClean}"\nReal host execution of ${cmdClean.split(/\s+/)[0]} runs exclusively on your local PC server.\nClick "OPEN CYBERDECK ON LOCALHOST (127.0.0.1:8765 • AUTO-AUTH)" to run directly on your Windows machine.`;
+      } else if (/^help$/i.test(cmdClean)) {
+        stdout = 'FS-OS Interactive Sandbox Commands (Works on GitHub Pages & Localhost):\n  ls / dir | pwd | cd <folder> | whoami | Get-Date | Get-Process | ipconfig | $PSVersionTable | update | clear\nFor real Windows C:\\ drives, PowerShell 7 & Git pulls -> open http://127.0.0.1:8765/?open=cyberdeck&auth=1';
+      } else {
+        stdout = `[FS-OS SANDBOX // ${shellName.toUpperCase()}] Executed: ${cmdClean}\nType "help" for built-in commands, OR click "OPEN CYBERDECK ON LOCALHOST (AUTO-AUTH)" to run native Windows host commands on 127.0.0.1:8765.`;
+      }
+      shellExecLog.push({
+        ts: new Date().toISOString().slice(11, 19),
+        shell: shellName,
+        cwd: virtualFsCwd,
+        prompt: shellName === 'cmd' ? `${virtualFsCwd}>` : `PS ${virtualFsCwd}>`,
+        command: cmdClean,
+        exitCode: 0,
+        durationMs: 4,
+        stdout,
+        stderr: ''
+      });
+      if (shellExecLog.length > 40) shellExecLog.shift();
+      setCompanionOpen(true, 'shell');
+      renderCompanionBody();
+      renderBottomDockCards();
+      playDeckSfx('tty-exec');
+      printLine(`[FS-OS ${shellName.toUpperCase()} SANDBOX] Rendered output for "${cmdClean}".`, 'ok');
+    }
+
     async function fetchHostDirectory(dirPath) {
       if (!hostAuthState.authenticated) {
-        hostAuthState.showAuthBox = true;
+        if (dirPath && VIRTUAL_FS_TREE[dirPath]) {
+          virtualFsCwd = dirPath;
+        }
         setCompanionOpen(true, 'files');
-        printLine('[HOST BRIDGE REQUIRED] Authenticate Admin Vault session (AUTH HOST button or "auth") to browse real main-computer directories.', 'warn');
+        if (isLocalHostOrigin()) {
+          hostAuthState.showAuthBox = true;
+          renderCompanionBody();
+          printLine('[LOCALHOST AUTH] Sign in via AUTH HOST (or open /fs-command-vault) on 127.0.0.1:8765 to mount real Windows C:\\ & D:\\ drives.', 'warn');
+        } else {
+          renderCompanionBody();
+          printLine(`[FS-OS SANDBOX] Browsing CyberDeckOS virtual filesystem (${virtualFsCwd}). Click "MOUNT REAL PC DRIVES" to open localhost with auto-auth.`, 'ok');
+        }
         return;
       }
       try {
@@ -1971,6 +2237,10 @@
         return;
       }
       if (!hostAuthState.authenticated) {
+        if (terminalUnlocked) {
+          runSandboxShellCommand(shellName, cmdClean);
+          return;
+        }
         hostAuthState.showAuthBox = true;
         setCompanionOpen(true, 'shell');
         printLine(`[HOST BRIDGE LOCKED] Sign in via AUTH HOST (or /fs-command-vault) on localhost to execute real ${shellName.toUpperCase()} commands.`, 'warn');
@@ -2118,11 +2388,64 @@
     }
 
     // --- Companion HUD Panel Drawer Body Renderer ---
+    function isLocalHostOrigin() {
+      const h = String(global.location.hostname || '').toLowerCase();
+      return h === '127.0.0.1' || h === 'localhost' || h === '::1' || h === '[::1]';
+    }
+
     function renderHostAuthCard() {
+      // On public static hosts (e.g., GitHub Pages), NEVER pretend host execution is available — deep-link directly into localhost CyberDeck + Auto-Auth!
+      if (!isLocalHostOrigin()) {
+        return SEC.el('div', { className: 'cmd-host-auth-card' }, [
+          SEC.el('div', { className: 'cmd-deck-sec-lbl', text: 'ZERO-TRUST HOST BRIDGE // LOCALHOST AUTO-UNLOCK (PUBLIC STATIC PROTECTION)' }),
+          SEC.el('div', {
+            className: 'cmd-auth-msg',
+            text: 'Zero-Trust Security Active: Public GitHub Pages runs the interactive FS-OS Sandbox safely without exposing your real PC drives to visitors. Click below to jump DIRECTLY into Full-Screen CyberDeck on 127.0.0.1:8765 — if you are already signed into FS-VAULT Studio, Real PowerShell, CMD, C:\\ Drives & Programs auto-unlock instantly!'
+          }),
+          SEC.el('div', { className: 'cmd-auth-actions' }, [
+            SEC.el('a', {
+              className: 'cmd-mini-btn cmd-mini-btn--ok',
+              href: buildLocalhostCyberdeckUrl(activeDeckTab || 'shell'),
+              target: '_blank',
+              rel: 'noopener noreferrer',
+              text: '⚡ OPEN CYBERDECK ON LOCALHOST (127.0.0.1:8765 • AUTO-AUTH)'
+            }),
+            SEC.el('button', {
+              type: 'button',
+              className: 'cmd-mini-btn',
+              text: 'CLOSE',
+              onClick: () => { hostAuthState.showAuthBox = false; renderCompanionBody(); }
+            })
+          ])
+        ]);
+      }
+
       const emailIn = SEC.el('input', { type: 'email', className: 'cmd-auth-input', placeholder: 'Authorized Admin Email', autocomplete: 'username' });
-      const passIn = SEC.el('input', { type: 'password', className: 'cmd-auth-input', placeholder: 'Master Passphrase', autocomplete: 'current-password' });
-      const totpIn = SEC.el('input', { type: 'text', className: 'cmd-auth-input', placeholder: '2FA Code (if enabled)', autocomplete: 'one-time-code' });
+      const passIn = SEC.el('input', { type: 'password', className: 'cmd-auth-input', placeholder: 'Master Passphrase (10+ chars)', autocomplete: 'current-password' });
+      const totpIn = SEC.el('input', { type: 'text', className: 'cmd-auth-input', placeholder: '2FA Code (only if 2FA enabled)', autocomplete: 'one-time-code' });
       const statusMsg = SEC.el('div', { className: 'cmd-auth-msg', text: 'Zero-Trust Localhost Verification — unlocks real Host PC PowerShell, CMD, Directory Explorer & App Launcher.' });
+      const setupLink = SEC.el('a', {
+        className: 'cmd-mini-btn cmd-mini-btn--amber',
+        href: '/fs-command-vault',
+        target: '_blank',
+        rel: 'noopener noreferrer',
+        text: 'SET / RESET MASTER PASSPHRASE (/fs-command-vault)'
+      });
+      setupLink.style.display = 'none';
+
+      // Probe local vault status so first-time/reset vault immediately guides to setup!
+      fetch('/api/admin/auth/status', { credentials: 'same-origin', cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((st) => {
+          if (!st) return;
+          if (!st.initialized) {
+            statusMsg.textContent = 'Local Admin Vault is ready for fresh setup! Click the button above to create your new Master Passphrase at /fs-command-vault (100% local, zero credentials on GitHub).';
+            setupLink.style.display = 'inline-flex';
+          } else if (!st.totpEnabled) {
+            totpIn.placeholder = '2FA Code (OFF — leave blank)';
+          }
+        })
+        .catch(() => { /* ignore */ });
 
       const form = SEC.el('form', {
         className: 'cmd-host-auth-card',
@@ -2141,6 +2464,9 @@
             if (!r.ok) {
               playHudSfx('tty-deny');
               statusMsg.textContent = data.error || 'Authentication denied.';
+              if (r.status === 400 || /not initialized/i.test(String(data.error || ''))) {
+                setupLink.style.display = 'inline-flex';
+              }
               return;
             }
             playDeckSfx('tty-auth-ok');
@@ -2153,7 +2479,7 @@
             printLine(`[HOST BRIDGE UNLOCKED] Cryptographic Admin Vault verified -> Real PowerShell ${hostAuthState.pwshState?.psVersion || '5.1'}, CMD, Directory & ${hostAuthState.programsData?.total || 28} PC Programs online!`, 'ok');
             renderCompanionBody();
           } catch (_err) {
-            statusMsg.textContent = 'Localhost backend server not reachable (public static sites never allow host execution).';
+            statusMsg.textContent = 'Localhost backend server not reachable — start `node backend/server.mjs 8765` on your PC.';
           }
         }
       }, [
@@ -2161,6 +2487,7 @@
         SEC.el('div', { className: 'cmd-auth-grid' }, [emailIn, passIn, totpIn]),
         SEC.el('div', { className: 'cmd-auth-actions' }, [
           SEC.el('button', { type: 'submit', className: 'cmd-mini-btn cmd-mini-btn--ok', text: 'VERIFY & LINK HOST PC' }),
+          setupLink,
           SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: 'CANCEL', onClick: () => { hostAuthState.showAuthBox = false; renderCompanionBody(); } })
         ]),
         statusMsg
@@ -2371,12 +2698,32 @@
           ])
         );
 
-        const stockDefaultBanner = 'Windows PowerShell\nCopyright (C) Microsoft Corporation. All rights reserved.\n\nInstall the latest PowerShell for new features and improvements! https://aka.ms/PSWindows';
+        const CYBERDECK_WHD_FALLBACK = {
+          hasCustomProfile: true,
+          shellLabel: 'PowerShell 7.4 // CyberDeckOS',
+          loadMs: 38,
+          cwd: '~',
+          customBannerRaw: [
+            '██╗    ██╗██╗  ██╗██╗████████╗███████╗██╗  ██╗ █████╗ ████████╗██████╗ ███████╗██╗   ██╗',
+            '██║    ██║██║  ██║██║╚══██╔══╝██╔════╝██║  ██║██╔══██╗╚══██╔══╝██╔══██╗██╔════╝██║   ██║',
+            '██║ █╗ ██║███████║██║   ██║   █████╗  ███████║███████║   ██║   ██║  ██║█████╗  ██║   ██║',
+            '██║███╗██║██╔══██║██║   ██║   ██╔══╝  ██╔══██║██╔══██║   ██║   ██║  ██║██╔══╝  ╚██╗ ██╔╝',
+            '╚███╔███╔╝██║  ██║██║   ██║   ███████╗██║  ██║██║  ██║   ██║   ██████╔╝███████╗ ╚████╔╝ ',
+            ' ╚══╝╚══╝ ╚═╝  ╚═╝╚═╝   ╚═╝   ╚══════╝╚═╝  ╚═╝╚═╝  ╚═╝   ╚═╝   ╚═════╝ ╚══════╝  ╚═══╝  ',
+            'instagram.com/pinoyunknown',
+            '[ USER   ] whitehat',
+            '[ SYSTEM ] CYBERDECKOS',
+            '[ SHELL  ] PowerShell 7.4 // CyberDeckOS',
+            '[ STATUS ] Online'
+          ].join('\n'),
+          customPromptRaw: '┌──F*ckTh3Syst3m(whitehat@CYBERDECKOS)-[~]\n└─$'
+        };
+        const useWHDDefault = !isCmd && !hasCustomProfile;
         const bannerEl = isCmd
           ? SEC.el('div', { className: 'cmd-pwsh-banner', text: ps?.cmdBanner || 'Microsoft Windows [Version 10.0.26100]\n(c) Microsoft Corporation. All rights reserved.' })
           : hasCustomProfile
           ? buildDynamicCustomBanner()
-          : SEC.el('div', { className: 'cmd-pwsh-banner', text: ps?.stockBanner || stockDefaultBanner });
+          : renderSharedCustomBanner(CYBERDECK_WHD_FALLBACK);
 
         const screenEl = SEC.el('div', { className: 'cmd-pwsh-screen', role: 'log' }, [bannerEl]);
 
@@ -2415,7 +2762,9 @@
         });
         psDirectInput.addEventListener('focus', () => { lastFocusedInput = psDirectInput; syncKbdTargetLabel(); });
 
-        const activeCustomPrompt = hasCustomProfile ? formatCustomPromptLines(activeCwd) : null;
+        const activeCustomPrompt = hasCustomProfile
+          ? formatCustomPromptLines(activeCwd)
+          : (useWHDDefault ? formatSharedCustomPrompt(CYBERDECK_WHD_FALLBACK, activeCwd === 'C:\\Users\\Operator' ? '~' : activeCwd) : null);
         const psDirectForm = SEC.el('form', {
           className: 'cmd-pwsh-inputwrap',
           onSubmit: (e) => {
@@ -2426,7 +2775,7 @@
             runHostShellCommand(isCmd ? 'cmd' : 'powershell', val);
           }
         }, [
-          ...(hasCustomProfile && activeCustomPrompt ? activeCustomPrompt.topLines.map((tl) => renderStyledCustomTopLine(tl)) : []),
+          ...(activeCustomPrompt ? activeCustomPrompt.topLines.map((tl) => renderStyledCustomTopLine(tl)) : []),
           SEC.el('div', { className: 'cmd-pwsh-inputbar' }, [
             SEC.el('span', { className: 'cmd-pwsh-prompt' }, isCmd
               ? [document.createTextNode(liveCmdPrompt)]
@@ -2903,11 +3252,50 @@
         );
 
         if (!hostAuthState.authenticated) {
+          const vEntries = VIRTUAL_FS_TREE[virtualFsCwd] || VIRTUAL_FS_TREE['/home/whitehat'];
           deckBodyEl.appendChild(
             SEC.el('div', { className: 'cmd-deck-card' }, [
-              SEC.el('div', { className: 'cmd-deck-empty', text: 'Main-computer filesystem explorer is locked for public visitors. Authenticate via AUTH HOST on localhost to browse real PC drives & directories.' })
+              SEC.el('div', {
+                className: 'cmd-auth-msg',
+                text: isLocalHostOrigin()
+                  ? 'Sign in via AUTH HOST (or keep FS-VAULT Studio logged in) on 127.0.0.1:8765 to browse real Windows C:\\ & D:\\ drives. Interactive CyberDeckOS virtual directory is mounted below:'
+                  : 'Public GitHub Pages Sandbox Active (protects your real PC drives from visitors). Interactive CyberDeckOS filesystem mounted below — click the green button to mount your REAL Windows C:\\ drives directly on Localhost:'
+              }),
+              SEC.el('div', { className: 'cmd-auth-actions', style: 'margin-top:6px;' }, [
+                ...(isLocalHostOrigin()
+                  ? [SEC.el('button', { type: 'button', className: 'cmd-mini-btn cmd-mini-btn--ok', text: '⚡ AUTH HOST & MOUNT REAL C:\\ DRIVES', onClick: () => { hostAuthState.showAuthBox = true; checkHostVaultSession(false).then((ok) => { if (ok) fetchHostDirectory(''); else renderCompanionBody(); }); } })]
+                  : [SEC.el('a', { className: 'cmd-mini-btn cmd-mini-btn--ok', href: buildLocalhostCyberdeckUrl('files'), target: '_blank', rel: 'noopener noreferrer', text: '⚡ MOUNT REAL PC DRIVES ON LOCALHOST (127.0.0.1:8765)' })]),
+                ...(virtualFsCwd !== '/home/whitehat'
+                  ? [SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: '⬆ UP TO /home/whitehat', onClick: () => { virtualFsCwd = '/home/whitehat'; renderCompanionBody(); } })]
+                  : [])
+              ])
             ])
           );
+          const vList = SEC.el('div', { className: 'cmd-fs-list' });
+          vEntries.forEach((ent) => {
+            vList.appendChild(
+              SEC.el('button', {
+                type: 'button',
+                className: `cmd-fs-row${ent.isDir ? ' is-dir' : ''}`,
+                onClick: () => {
+                  if (ent.isDir) {
+                    if (VIRTUAL_FS_TREE[ent.fullPath]) {
+                      virtualFsCwd = ent.fullPath;
+                      renderCompanionBody();
+                    } else {
+                      printLine(`[FS-OS] ${ent.fullPath} (System module directory — open on Localhost or CyberDeckOS for full files).`, 'sys');
+                    }
+                  } else {
+                    printLine(`[FILE PREVIEW] ${ent.fullPath}:\n${ent.preview || ent.name}`, 'ok');
+                  }
+                }
+              }, [
+                SEC.el('span', { className: 'cmd-fs-name', text: `${ent.isDir ? '📁 ' : '📄 '}${ent.name}` }),
+                SEC.el('span', { className: 'cmd-fs-meta', text: `${ent.isDir ? '<DIR>' : `${ent.size} B`}  •  ${ent.mtime}` })
+              ])
+            );
+          });
+          deckBodyEl.appendChild(vList);
           return;
         }
 
@@ -3158,13 +3546,36 @@
 
       const normalized = cleaned.toLowerCase().replace(/\s+/g, ' ').trim();
 
-      // Hidden Secret Admin Terminal & WORLD Clearance Gate (SHA-256 verified, masked, never logged or exposed!)
+      // Two-Tier Role Gate: "login users fs" (Restricted Visitor View) vs Developer/Admin Full Clearance (SHA-256 verified!)
       if (normalized === 'login' || normalized.startsWith('login ')) {
         printLine(`${promptPrefixEl.textContent} ********`, 'user');
-        const verified = await verifyTerminalDirective(normalized);
-        if (!verified) {
+        const matchedRole = await verifyTerminalRole(normalized);
+        if (!matchedRole) {
           playHudSfx('tty-deny');
-          printLine('[PAM DENIED] Invalid operator credentials. Terminal Deck & WORLD OSINT remain locked.', 'warn');
+          printLine('[PAM DENIED] Invalid credentials. Use "login users fs" for Visitor 3D Earth View, or Developer/Admin clearance.', 'warn');
+          return;
+        }
+        if (matchedRole === 'user') {
+          if (terminalUnlocked) {
+            playHudSfx('tty-exec');
+            printLine('[TTY0] Developer/Admin full session is already active (higher clearance than Visitor role).', 'ok');
+            return;
+          }
+          playHudSfx('tty-auth-ok');
+          setTerminalRole('user');
+          syncTerminalLockUi();
+          streamLines([
+            ['[PAM] Verified Visitor / User session (users@fs-os) .... [ OK ]', 'sys'],
+            ['[WORLD] GOD\'S EYE 3D Earth (Visitor Restricted View) .. [ UNLOCKED ]', 'ok'],
+            ['[POLICY] Allowed: Real 3D Earth, Satellites, PH/Global Rail, Live Threat Map & Public Nav.', 'sys'],
+            ['[POLICY] Restricted: Deep OSINT Scanners, Forensics, Cyber Archives, V-Display & Host Shell remain Admin-Only.', 'warn'],
+            ['[TIP] Launching GOD\'S EYE Visitor View now (or type "world" / "nav" / "logout")...', 'ok']
+          ], 45, () => {
+            if (global.FS_WORLD && typeof global.FS_WORLD.open === 'function') {
+              closeOverlay(overlay);
+              global.FS_WORLD.open();
+            }
+          });
           return;
         }
         if (terminalUnlocked) {
@@ -3175,18 +3586,23 @@
         }
         playHudSfx('tty-auth-ok');
         terminalUnlocked = true;
-        setTerminalAuthorized(true);
+        setTerminalRole('admin');
         syncTerminalLockUi();
         streamLines([
           ['[PAM] Verifying operator cyberdeck token ............. [ OK ]', 'sys'],
-          ['[WORLD] God\'s Eye 3D Earth & Cyber OSINT Clearance ... [ UNLOCKED ]', 'ok'],
+          ['[WORLD] God\'s Eye 3D Earth & Full Cyber OSINT ......... [ ADMIN UNLOCKED ]', 'ok'],
           ['[HUD] Spawning Full-Screen 5-Panel Cyberdeck OS ...... [ OK ]', 'sys'],
           ['[SYS] Probing localhost Admin Vault & PowerShell 7 ... [ OK ]', 'sys'],
-          ['[TTY] Welcome, Team White Hat — Cyberdeck OS & WORLD Unlocked.', 'ok']
+          ['[TTY] Welcome, Team White Hat — Full Developer/Admin Clearance Active.', 'ok']
         ], 50, () => {
           introPlayedThisPage = true;
-          playCyberdeckIntro(() => {
+          playCyberdeckIntro(async () => {
             setCompanionOpen(true, 'shell');
+            const linked = await checkHostVaultSession(false);
+            if (isLocalHostOrigin() && !linked) {
+              hostAuthState.showAuthBox = true;
+              renderCompanionBody();
+            }
             runDeckUpdate(true);
           }, true);
         });
@@ -3231,21 +3647,61 @@
         return;
       }
 
+      if (cmd === 'nav' || cmd === 'navigate') {
+        playHudSfx('open');
+        closeOverlay(overlay);
+        if (global.FS_WORLD && typeof global.FS_WORLD.openNavigator === 'function') {
+          global.FS_WORLD.openNavigator('route');
+        }
+        return;
+      }
+
       if (cmd === 'help' && !terminalUnlocked) {
+        const isVisitor = getTerminalRole() === 'user';
         playHudSfx('tty-exec');
-        printLine('PUBLIC TERMINAL DIRECTIVES (RESTRICTED TTY0):', 'ok');
-        printLine('  help    — Display available public commands', 'sys');
-        printLine('  status  — Show FS-OS terminal & security status', 'sys');
-        printLine('  clear   — Clear console output buffer', 'sys');
-        printLine('  exit    — Close FS-OS Command Deck drawer', 'sys');
-        printLine('[TTY0 LOCKED] Full Agentic Cyberdeck & Host controls require operator access.', 'warn');
+        printLine(isVisitor ? 'VISITOR SESSION DIRECTIVES (users@fs-os — RESTRICTED ROLE):' : 'PUBLIC TERMINAL DIRECTIVES (TTY0):', 'ok');
+        if (!isVisitor) {
+          printLine('  login users fs — Visitor login to explore GOD\'S EYE 3D Earth (Restricted View)', 'ok');
+        } else {
+          printLine('  world          — Launch GOD\'S EYE 3D Earth (Visitor Restricted View)', 'ok');
+          printLine('  whoami         — Show current visitor clearance & restrictions', 'sys');
+          printLine('  logout         — Lock current Visitor session', 'sys');
+        }
+        printLine('  nav            — Open Free Public GPS Voice Navigator, PH/Global Rail & Live Share', 'sys');
+        printLine('  status         — Show FS-OS terminal & security status', 'sys');
+        printLine('  clear          — Clear console output buffer', 'sys');
+        printLine('  exit           — Close FS-OS Command Deck drawer', 'sys');
+        printLine('[SEPARATION POLICY] Deep OSINT Scanners, Forensics, Cyber Archives, V-Display & Host Shell are Developer/Admin-only.', 'warn');
         return;
       }
 
       if (!terminalUnlocked) {
+        const isVisitor = getTerminalRole() === 'user';
+        if (isVisitor && cmd === 'world') {
+          playHudSfx('open');
+          closeOverlay(overlay);
+          if (global.FS_WORLD && typeof global.FS_WORLD.open === 'function') global.FS_WORLD.open();
+          return;
+        }
+        if (isVisitor && cmd === 'whoami') {
+          playHudSfx('tty-exec');
+          printLine('users@fs-os (Role: VISITOR // RESTRICTED ACCESS — Public 3D Earth & Transit Only; Admin OSINT/Host Locked)', 'ok');
+          return;
+        }
+        if (isVisitor && cmd === 'logout') {
+          setTerminalRole('');
+          syncTerminalLockUi();
+          if (global.FS_WORLD && typeof global.FS_WORLD.close === 'function') global.FS_WORLD.close();
+          printLine('[PAM] Visitor session closed cleanly.', 'warn');
+          return;
+        }
         playHudSfx('tty-deny');
-        printLine(`[ACCESS RESTRICTED] Command "${cmd}" requires elevated terminal access.`, 'warn');
-        printLine('Type "help" to view public directives or authenticate your operator session.', 'dim');
+        printLine(
+          isVisitor
+            ? `[RESTRICTED // VISITOR ROLE] Command "${cmd}" is reserved for Developer/Admin clearance only.`
+            : `[ACCESS RESTRICTED] Command "${cmd}" requires login. Type "login users fs" for Visitor 3D Earth View or "help".`,
+          'warn'
+        );
         return;
       }
 
@@ -4485,8 +4941,25 @@
       }
 
       if (panelKey === 'bottom') {
-        const isTop = clientY < topY + Math.max(180, (vh - topY) * 0.42);
-        const stripH = 116;
+        const pctX = clientX / Math.max(1, vw);
+        if (pctX < 0.22) {
+          return {
+            kind: 'bottom',
+            pos: 'left',
+            rect: { left: 6, top: mainTop, width: 296, height: mainH },
+            label: '⬋ SNAP & AUTO-FIT DOCK → LEFT COLUMN'
+          };
+        }
+        if (pctX > 0.78) {
+          return {
+            kind: 'bottom',
+            pos: 'right',
+            rect: { left: vw - 302, top: mainTop, width: 296, height: mainH },
+            label: '⬋ SNAP & AUTO-FIT DOCK → RIGHT COLUMN'
+          };
+        }
+        const isTop = clientY < topY + Math.max(160, (vh - topY) * 0.38);
+        const stripH = 122;
         return {
           kind: 'bottom',
           pos: isTop ? 'top' : 'bottom',
@@ -5883,33 +6356,43 @@
       ]);
 
       if (appId === 'vpwsh') {
-        const ps = hostAuthState.pwshState;
-        const hasCustom = Boolean(ps && ps.hasCustomProfile);
-        const activeCwd = hostAuthState.cwd || ps?.cwd || 'C:\\Users\\Operator';
+        const V_WHD_PS = {
+          hasCustomProfile: true,
+          shellLabel: 'PowerShell 7.4 // CyberDeckOS',
+          loadMs: 36,
+          cwd: '~',
+          customBannerRaw: [
+            '██╗    ██╗██╗  ██╗██╗████████╗███████╗██╗  ██╗ █████╗ ████████╗██████╗ ███████╗██╗   ██╗',
+            '██║    ██║██║  ██║██║╚══██╔══╝██╔════╝██║  ██║██╔══██╗╚══██╔══╝██╔══██╗██╔════╝██║   ██║',
+            '██║ █╗ ██║███████║██║   ██║   █████╗  ███████║███████║   ██║   ██║  ██║█████╗  ██║   ██║',
+            '██║███╗██║██╔══██║██║   ██║   ██╔══╝  ██╔══██║██╔══██║   ██║   ██║  ██║██╔══╝  ╚██╗ ██╔╝',
+            '╚███╔███╔╝██║  ██║██║   ██║   ███████╗██║  ██║██║  ██║   ██║   ██████╔╝███████╗ ╚████╔╝ ',
+            ' ╚══╝╚══╝ ╚═╝  ╚═╝╚═╝   ╚═╝   ╚══════╝╚═╝  ╚═╝╚═╝  ╚═╝   ╚═╝   ╚═════╝ ╚══════╝  ╚═══╝  ',
+            'instagram.com/pinoyunknown',
+            '[ USER   ] whitehat',
+            '[ SYSTEM ] CYBERDECKOS',
+            '[ SHELL  ] PowerShell 7.4 // CyberDeckOS',
+            '[ STATUS ] Online'
+          ].join('\n'),
+          customPromptRaw: '┌──F*ckTh3Syst3m(whitehat@CYBERDECKOS)-[~]\n└─$'
+        };
+        const ps = (hostAuthState.pwshState && hostAuthState.pwshState.hasCustomProfile) ? hostAuthState.pwshState : V_WHD_PS;
+        const hasCustom = true;
+        const activeCwd = hostAuthState.cwd || ps.cwd || '~';
         const outPre = SEC.el('div', { className: 'cmd-pwsh-screen' });
         const renderLog = () => {
-          const curPs = hostAuthState.pwshState;
-          const curCustom = Boolean(curPs && curPs.hasCustomProfile);
-          const curCwd = hostAuthState.cwd || curPs?.cwd || activeCwd;
+          const curPs = (hostAuthState.pwshState && hostAuthState.pwshState.hasCustomProfile) ? hostAuthState.pwshState : V_WHD_PS;
+          const curCwd = hostAuthState.cwd || curPs.cwd || activeCwd;
           outPre.textContent = '';
-          if (curCustom) {
-            outPre.appendChild(renderSharedCustomBanner(curPs));
-          } else {
-            const stockTxt = curPs?.stockBanner || 'Windows PowerShell\nCopyright (C) Microsoft Corporation. All rights reserved.\nAuthenticate Host Bridge on localhost for real host PowerShell execution.';
-            outPre.appendChild(SEC.el('div', { className: 'cmd-pwsh-banner', text: stockTxt }));
-          }
+          outPre.appendChild(renderSharedCustomBanner(curPs));
           shellExecLog.slice(-12).forEach((ent) => {
             const entCwd = ent.cwd || curCwd;
-            if (curCustom) {
-              const pr = formatSharedCustomPrompt(curPs, entCwd);
-              pr.topLines.forEach((tl) => outPre.appendChild(renderSharedPromptTop(tl)));
-              outPre.appendChild(SEC.el('div', { className: 'cmd-pwsh-cmdline' }, [
-                ...renderSharedPromptPrefix(pr.inputPrefix),
-                SEC.el('span', { text: ` ${ent.command}` })
-              ]));
-            } else {
-              outPre.appendChild(SEC.el('div', { className: 'cmd-pwsh-cmdline', text: `PS ${entCwd}> ${ent.command}` }));
-            }
+            const pr = formatSharedCustomPrompt(curPs, entCwd);
+            pr.topLines.forEach((tl) => outPre.appendChild(renderSharedPromptTop(tl)));
+            outPre.appendChild(SEC.el('div', { className: 'cmd-pwsh-cmdline' }, [
+              ...renderSharedPromptPrefix(pr.inputPrefix),
+              SEC.el('span', { text: ` ${ent.command}` })
+            ]));
             if (ent.stdout) outPre.appendChild(SEC.el('pre', { className: 'cmd-pwsh-stdout', text: ent.stdout }));
             if (ent.stderr) outPre.appendChild(SEC.el('pre', { className: 'cmd-pwsh-stderr', text: ent.stderr }));
           });
@@ -6836,13 +7319,39 @@
       if (vDisplayFull) setVDisplayFullscreen(false);
       toggleFloatingKeyboard(false);
     };
-    overlay._onOpen = () => {
+    overlay._onOpen = (openOpts) => {
       terminalUnlocked = isTerminalAuthorized();
       applyDeckPrefsToDom();
       syncTerminalLockUi();
+      const reqTab = (openOpts && openOpts.autoOpenTab) || 'shell';
+      const wantAutoAuth = Boolean(openOpts && openOpts.autoAuth);
+      if (isLocalHostOrigin() && wantAutoAuth) {
+        checkHostVaultSession(false).then((linked) => {
+          if (linked) {
+            terminalUnlocked = true;
+            setTerminalRole('admin');
+            syncTerminalLockUi();
+            introPlayedThisPage = true;
+            setCompanionOpen(true, reqTab);
+            if (reqTab === 'files') fetchHostDirectory('');
+            printLine('[AUTO-AUTH] Local FS-VAULT Studio session detected — Host Bridge, Real PC Drives & PowerShell UNLOCKED!', 'ok');
+          } else {
+            if (!terminalUnlocked) {
+              terminalUnlocked = true;
+              setTerminalRole('admin');
+              syncTerminalLockUi();
+            }
+            hostAuthState.showAuthBox = true;
+            introPlayedThisPage = true;
+            setCompanionOpen(true, reqTab);
+            printLine('[LOCALHOST AUTH] Sign in with your local FS-VAULT Studio Admin email & passphrase below to unlock real PC drives & PowerShell.', 'warn');
+          }
+        });
+        return;
+      }
       if (terminalUnlocked) {
         const launchFullDeck = () => {
-          if (!companionVisible) setCompanionOpen(true, 'shell');
+          if (!companionVisible) setCompanionOpen(true, reqTab);
           else {
             applyDeckLayoutToDom();
             startDeckCanvasLoop();
@@ -6875,12 +7384,12 @@
     if (typeof overlay._playBoot === 'function') {
       setTimeout(() => overlay._playBoot(), 110);
     }
-    if (opts && opts.reason === 'world-gate' && !isTerminalAuthorized() && typeof overlay._printNotice === 'function') {
+    if (opts && opts.reason === 'world-gate' && !isWorldViewerAuthorized() && typeof overlay._printNotice === 'function') {
       setTimeout(() => {
-        overlay._printNotice('[FS-SHIELD] WORLD // God\'s Eye OSINT is Admin-only. Authenticate in Terminal Deck to unlock.', 'warn');
+        overlay._printNotice('[FS-SHIELD] Type "login users fs" for GOD\'S EYE 3D Earth (Visitor Restricted View), or Developer/Admin clearance for full Cyber Warfare OSINT.', 'warn');
       }, 480);
     }
-    if (typeof overlay._onOpen === 'function') overlay._onOpen();
+    if (typeof overlay._onOpen === 'function') overlay._onOpen(opts);
   }
 
   function openOverlay(overlay) {
@@ -6955,6 +7464,16 @@
   function maybeLoadMonetization(consentLevel) {
     if (!CFG || !CFG.monetization || !CFG.monetization.adsenseEnabled) return;
     if (consentLevel !== 'all') return;
+    const pubId = String(CFG.monetization.adsensePublisherId || '').trim();
+    const isRealPub = /^ca-pub-\d{16}$/.test(pubId) && pubId !== 'ca-pub-0000000000000000';
+    if (isRealPub && !document.getElementById('fs-adsense-loader')) {
+      const s = document.createElement('script');
+      s.id = 'fs-adsense-loader';
+      s.async = true;
+      s.crossOrigin = 'anonymous';
+      s.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(pubId)}`;
+      document.head.appendChild(s);
+    }
     document.querySelectorAll('.fs-monetization-slot').forEach((slot) => {
       slot.classList.add('is-active');
     });
@@ -7101,6 +7620,18 @@
     bindShellControls();
     startTelemetryClock();
     initPrivacyConsent();
+    try {
+      const qs = new URLSearchParams(global.location.search || '');
+      const openParam = String(qs.get('open') || '').toLowerCase();
+      if (openParam === 'cyberdeck' || openParam === 'terminal' || qs.get('cyberdeck') === '1') {
+        const tabParam = String(qs.get('tab') || 'shell').toLowerCase();
+        const allowedTabs = new Set(['sysmon', 'shell', 'vdisplay', 'files', 'programs', 'network', 'satellites', 'threats', 'scan', 'settings']);
+        const safeTab = allowedTabs.has(tabParam) ? tabParam : 'shell';
+        setTimeout(() => {
+          openCommandDeck({ autoOpenTab: safeTab, autoAuth: qs.get('auth') === '1' });
+        }, 120);
+      }
+    } catch (_e) { /* ignore */ }
   });
 
   global.FS_HUD = Object.freeze({
@@ -7111,6 +7642,8 @@
     showToast,
     playHudBeep,
     playHudSfx,
-    isTerminalAuthorized
+    getTerminalRole,
+    isTerminalAuthorized,
+    isWorldViewerAuthorized
   });
 })(window);

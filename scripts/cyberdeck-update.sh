@@ -548,6 +548,62 @@ PCDTP
     fi
     echo "[APPLIED] 28 ProxyChains-NG Studio & pre-configured /etc/proxychains4.conf installed!"
   fi
+  # Install 29 CyberUnmask — Lawful VPN / Proxy / Tor / Compromised Router Attribution Lab (v2.4.4)
+  if [[ -d "${src}/apps/cyberdeck-unmask" ]]; then
+    sudo mkdir -p /opt/cyberdeck/cyberdeck-unmask
+    sudo cp -rf "${src}/apps/cyberdeck-unmask/." /opt/cyberdeck/cyberdeck-unmask/
+    sudo chmod +x /opt/cyberdeck/cyberdeck-unmask/cyberdeck_unmask.py
+    sudo tee /usr/local/bin/cyberdeck-unmask >/dev/null <<'UNMBIN'
+#!/usr/bin/env bash
+exec python3 /opt/cyberdeck/cyberdeck-unmask/cyberdeck_unmask.py "$@"
+UNMBIN
+    sudo chmod +x /usr/local/bin/cyberdeck-unmask
+    sudo ln -sf /usr/local/bin/cyberdeck-unmask /usr/local/bin/cyberunmask
+    sudo tee /usr/share/applications/cyberdeck-unmask.desktop >/dev/null <<'UNMDTP'
+[Desktop Entry]
+Type=Application
+Name=29 CyberUnmask Attribution Lab
+GenericName=Lawful VPN, Proxy & Router Attribution Suite
+Comment=Zero-contact 8-registry RIR/BGP/Upstreams/Shodan/crt.sh/Onionoo pivot, WAF log timezone/VPN-drop correlator & signed CERT preservation brief
+Exec=/usr/local/bin/cyberdeck-unmask gui
+Icon=/usr/share/pixmaps/cyberdeckos-logo.png
+Terminal=false
+StartupWMClass=cyberdeck-unmask
+Categories=Network;Security;System;X-CyberDeck-NetSec;X-CyberDeck-HUD;
+UNMDTP
+    mkdir -p "${HOME}/Desktop"
+    cp -f /usr/share/applications/cyberdeck-unmask.desktop "${HOME}/Desktop/29-cyberunmask-lab.desktop"
+    chmod +x "${HOME}/Desktop/29-cyberunmask-lab.desktop"
+    echo "[APPLIED] 29 CyberUnmask Attribution Lab v1.0 installed!"
+  fi
+  # Install 30 CyberShield — Enterprise Anti-DDoS Defender & Scrubbing Suite (v2.4.4, 100% Defensive / Zero Botnets)
+  if [[ -d "${src}/apps/cyberdeck-antiddos" ]]; then
+    sudo mkdir -p /opt/cyberdeck/cyberdeck-antiddos /etc/cyberdeckos /run/cyberdeck-antiddos
+    sudo cp -rf "${src}/apps/cyberdeck-antiddos/." /opt/cyberdeck/cyberdeck-antiddos/
+    sudo chmod +x /opt/cyberdeck/cyberdeck-antiddos/cyberdeck_antiddos.py
+    sudo tee /usr/local/bin/cyberdeck-antiddos >/dev/null <<'ADDBIN'
+#!/usr/bin/env bash
+exec python3 /opt/cyberdeck/cyberdeck-antiddos/cyberdeck_antiddos.py "$@"
+ADDBIN
+    sudo chmod +x /usr/local/bin/cyberdeck-antiddos
+    sudo ln -sf /usr/local/bin/cyberdeck-antiddos /usr/local/bin/cybershield
+    sudo tee /usr/share/applications/cyberdeck-antiddos.desktop >/dev/null <<'ADDDTP'
+[Desktop Entry]
+Type=Application
+Name=30 CyberShield Anti-DDoS
+GenericName=Enterprise 4-Layer Anti-DDoS Defender & Scrubbing Proxy
+Comment=Kernel SYN-cookie & nftables flood shield, live C2 blocklist, Layer-7 scrubbing reverse proxy, Cloudflare Anycast Under-Attack API & server hardening kit
+Exec=/usr/local/bin/cyberdeck-antiddos gui
+Icon=/usr/share/pixmaps/cyberdeckos-logo.png
+Terminal=false
+StartupWMClass=cyberdeck-antiddos
+Categories=Network;Security;System;X-CyberDeck-NetSec;X-CyberDeck-HUD;
+ADDDTP
+    mkdir -p "${HOME}/Desktop"
+    cp -f /usr/share/applications/cyberdeck-antiddos.desktop "${HOME}/Desktop/30-cybershield-antiddos.desktop"
+    chmod +x "${HOME}/Desktop/30-cybershield-antiddos.desktop"
+    echo "[APPLIED] 30 CyberShield Enterprise Anti-DDoS Defender v1.0 installed!"
+  fi
   # Best-effort installation of essential Linux DFIR, OSINT, Live Tracking & Metadata Forensics tools
   if command -v apt-get >/dev/null 2>&1; then
     local _dfir_missing=()

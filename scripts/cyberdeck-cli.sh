@@ -16,8 +16,8 @@
 # =============================================================================
 set -u
 
-CD_VERSION="2.4.3"
-CD_CODENAME="CyberTrace Apex Turbo"
+CD_VERSION="2.4.4"
+CD_CODENAME="CyberShield Apex"
 CD_EDITION="CyberDeckOS PROFESSIONAL"
 CD_ORG="FuturisticSoftwares (Team White Hat / PinoyUnknown)"
 CD_REPO="https://github.com/FuturisticSoftwares/CyberDeckOS"
@@ -118,6 +118,8 @@ cmd_version() {
   printf "    %-26s : ${C_CYN}%-10s${C_RST} %s\n" "CyberTrace OSINT"         "$(get_py_version_var /opt/cyberdeck/cybertrace-osint/cybertrace.py v1.0.0)" "Zero-Contact Unmasking, PTR Decoder & 3D Map Pin"
   printf "    %-26s : ${C_CYN}%-10s${C_RST} %s\n" "CyberSentry Tracker"      "$(get_py_version_var /opt/cyberdeck/cybersentry/cybersentry.py v1.0.0)"    "Fingerprint Correlator, IP Attribution & NetWatch"
   printf "    %-26s : ${C_CYN}%-10s${C_RST} %s\n" "ProxyChains-NG Studio"    "$(get_py_version_var /opt/cyberdeck/proxychains-studio/cyberdeck_proxychains.py v1.0.0)" "Kali/Parrot Multi-Hop Proxychaining + proxy_dns"
+  printf "    %-26s : ${C_CYN}%-10s${C_RST} %s\n" "CyberUnmask Lab"          "$(get_py_version_var /opt/cyberdeck/cyberdeck-unmask/cyberdeck_unmask.py v1.0.0)"       "Lawful VPN/Proxy/Router Pivot & Log Correlator"
+  printf "    %-26s : ${C_CYN}%-10s${C_RST} %s\n" "CyberShield Anti-DDoS"    "$(get_py_version_var /opt/cyberdeck/cyberdeck-antiddos/cyberdeck_antiddos.py v1.0.0)"   "4-Layer Kernel/L7 Scrubbing & Anycast Defender"
   printf "    %-26s : ${C_CYN}%-10s${C_RST} %s\n" "CyberConky HUD"           "$(get_py_version_var /opt/cyberdeck/cyberconky/cyberconky.py v3.5.0)"     "Zero-Fork HUD, Live Logs, VPN/WARP & BTOP/HTOP"
   printf "    %-26s : ${C_CYN}%-10s${C_RST} %s\n" "CyberDeck VPN/WARP Hub"   "$(get_py_version_var /opt/cyberdeck/vpn-hub/cyberdeck_vpn_gui.py v1.0.0)" "WireGuard, CloudWARP, CF-Tunnel, OVPN & SSH"
   printf "    %-26s : ${C_CYN}%-10s${C_RST} %s\n" "CyberExplorer HUD"        "$(get_py_version_var /opt/cyberdeck/cyberexplorer/cyberdeck_explorer.py v1.2.0)" "Live Image/SVG/Video Thumbnail File Explorer"
@@ -236,6 +238,8 @@ cmd_apps() {
   app_row "26" "About CyberDeckOS & Mission" "cyberdeck about"           "cyberdeck-about"         "Lawful Cyber-Defense Mission & Privacy Policy"
   app_row "27" "CyberSentry Tracker Lab"    "cyberdeck sentry"           "cyberdeck-sentry"        "Fingerprint correlator, VPN-hop & IP attribution"
   app_row "28" "ProxyChains-NG Studio"      "cyberdeck proxychains"      "cyberdeck-proxychains"   "Kali/Parrot multi-hop proxychains4 + proxy_dns"
+  app_row "29" "CyberUnmask Attribution"    "cyberdeck unmask [ip|log]"  "cyberdeck-unmask"        "Lawful VPN/Proxy/Router pivot & CERT dossier"
+  app_row "30" "CyberShield Anti-DDoS"      "cyberdeck antiddos"         "cyberdeck-antiddos"      "4-layer kernel/L7 scrubbing & Anycast defender"
   app_row "NW" "CyberDeck NetWatch Live"    "cyberdeck netwatch"         "cyberdeck-netwatch"      "Real-time process-to-remote-IP socket monitor"
   app_row "FW" "Adaptive Firewall Engine"   "cyberdeck-firewall-auto"    "cyberdeck-firewall-auto" "4 modes: Standard/Public-WiFi/VPN-Only/Lockdown"
   app_row "SB" "Firejail Browser Sandbox"   "cyberdeck-sandbox-browser"  "cyberdeck-sandbox-browser" "Isolated browser blocking ~/.ssh & ~/.gnupg"
@@ -577,6 +581,12 @@ case "${SUB,,}" in
     ;;
   proxychains|--proxychains|proxychains4|chain|--chain)
     exec /usr/local/bin/cyberdeck-proxychains "$@"
+    ;;
+  unmask|--unmask|cyberunmask|--cyberunmask)
+    exec /usr/local/bin/cyberdeck-unmask "$@"
+    ;;
+  antiddos|--antiddos|ddos|--ddos|shield|--shield|cybershield)
+    exec /usr/local/bin/cyberdeck-antiddos "$@"
     ;;
   about|--about|mission|--mission|privacy|--privacy)
     if [[ -t 1 && "${1:-}" != "--gui" ]]; then

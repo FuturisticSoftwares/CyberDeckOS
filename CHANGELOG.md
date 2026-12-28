@@ -5,6 +5,24 @@ Format adheres to [Keep a Changelog](https://keepachangelog.com/) and [Semantic 
 
 ---
 
+## [2.4.4] — 2026-12-29 02:35:00 +08:00 (CyberDeckOS PROFESSIONAL — `29 CyberUnmask` Lawful VPN/Proxy/Router Attribution Lab + `30 CyberShield` Enterprise 4-Layer Anti-DDoS Defender & Terminal Deck Localhost Auto-Unlock Sync)
+
+### Added & Upgraded
+- **`29 CyberUnmask — Lawful VPN / Proxy / Tor / Compromised Router Attribution Lab` (`apps/cyberdeck-unmask/cyberdeck_unmask.py`, `cyberdeck-unmask`, `cyberdeck unmask`):**
+  - Built a 3-Tab PyQt6 Holographic GUI & CLI (`gui | ip <ipv4> | log <access.log> | dossier <ipv4> [target]`) with Official CyberDeckOS Logo for lawful DFIR investigation of attackers hiding behind VPNs, proxies, Tor exits, or compromised routers.
+  - **Tab 01 (`VPN & Proxy Pivot`):** Parallel 8-registry zero-contact attribution (ipwho.is, RIPEstat WHOIS/BGP/Upstreams/Abuse, Shodan InternetDB ports/CVEs, Tor Onionoo relay inspector, DNS PTR + `crt.sh` Certificate Transparency SANs, SANS ISC) + automatic classifier for Compromised Router / Botnet / Commercial VPN / Tor Exit / Bulletproof VPS.
+  - **Tab 02 (`Log & VPN-Drop Correlator`):** Parses Apache/Nginx/Cloudflare access logs to construct a 24-hour UTC activity heatmap (estimating operator working timezone) and correlate VPN-drop multi-IP fingerprint clusters.
+  - **Tab 03 (`CERT Preservation Notice`):** Generates SHA-256-sealed lawful Data Preservation & Subpoena Briefs for PNP-ACG, NBI-CCD, DICT CERT-PH, CISA, FBI IC3, and INTERPOL — 100% lawful, zero unauthorized intrusion.
+- **`30 CyberShield — Enterprise 4-Layer Anti-DDoS Defender & Scrubbing Suite` (`apps/cyberdeck-antiddos/cyberdeck_antiddos.py`, `cyberdeck-antiddos`, `cyberdeck antiddos`):**
+  - Built a 100% white-hat, **zero-botnet** 4-layer DDoS defense GUI & CLI (`gui | shield-on | shield-off | ban <ip> | sync-blocklist | export-kit <domain> <ip> <dir>`):
+    - **Layer 1 (Kernel Anti-DDoS Shield):** Enables SYN cookies (`tcp_syncookies=1`), strict `rp_filter`, malformed TCP flag drops, and `nftables`/`iptables` SYN/ICMP rate & per-IP `connlimit` protection.
+    - **Layer 2 (Live Threat-Feed Auto-Blocklist):** Syncs Feodo Tracker C2 + Blocklist.de hostile IPs and applies manual IP bans straight into kernel drop chains.
+    - **Layer 3 (Built-In Layer-7 Scrubbing Reverse Proxy):** Per-IP sliding-window flood rate-limiter, bad-bot/scanner (`sqlmap`, `nikto`, `hulk`, `loic`, `slowhttptest`) blocker, and Slowloris guard forwarding clean users to an authorized origin.
+    - **Layer 4 (Live Target Watchdog, Anycast Edge API & Deployable 4-File Server Hardening Kit):** Live 5-second availability watchdog, optional RAM-only Cloudflare Under-Attack API toggle, and 1-click generator for production origin server hardening (`01-sysctl-antiddos.conf`, `02-nftables-synproxy-shield.nft`, `03-nginx-l7-antiddos.conf`, `04-cloudflare-origin-lock.sh`).
+- **CyberWorld 3D Bundle Synced (`apps/world-3d/bundle/`):** Synced with Website `v13.15.6` featuring Terminal Deck `AUTH HOST` localhost deep-link auto-unlock + interactive public FS-OS sandbox (`DIRECTORY`, `POWERSHELL`, `update`) with zero real-PC exposure.
+
+---
+
 ## [2.4.3] — 2026-12-28 23:45:00 +08:00 (CyberDeckOS PROFESSIONAL — Global Official CyberDeckOS Logo Replacing Wayland "W" + Blazing VirtualBox & Bare-Metal Hyper-Turbo Engine)
 
 ### Added & Upgraded
