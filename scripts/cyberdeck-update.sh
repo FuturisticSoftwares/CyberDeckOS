@@ -605,8 +605,7 @@ ADDDTP
   if [[ -d "${src}/apps/cyberdeck-manual" ]]; then
     sudo mkdir -p /opt/cyberdeck/cyberdeck-manual /etc/cyberdeckos
     sudo cp -rf "${src}/apps/cyberdeck-manual/." /opt/cyberdeck/cyberdeck-manual/
-    [[ -f "${src}/docs/CYBERDECKOS-COMPLETE-GUIDE.md" ]] && sudo cp -f "${src}/docs/CYBERDECKOS-COMPLETE-GUIDE.md" /etc/cyberdeckos/CYBERDECKOS-COMPLETE-GUIDE.md
-    [[ -f "${src}/docs/CYBERDECKOS-COMPLETE-GUIDE.md" ]] && sudo cp -f "${src}/docs/CYBERDECKOS-COMPLETE-GUIDE.md" /opt/cyberdeck/cyberdeck-manual/CYBERDECKOS-COMPLETE-GUIDE.md
+    [[ -f "${src}/apps/cyberdeck-manual/handbook.md" ]] && sudo cp -f "${src}/apps/cyberdeck-manual/handbook.md" /etc/cyberdeckos/CYBERDECKOS-COMPLETE-GUIDE.md
     sudo chmod +x /opt/cyberdeck/cyberdeck-manual/cyberdeck_manual.py
     sudo tee /usr/local/bin/cyberdeck-manual >/dev/null <<'MANBIN'
 #!/usr/bin/env bash

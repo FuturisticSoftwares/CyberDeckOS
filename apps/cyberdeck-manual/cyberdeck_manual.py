@@ -19,8 +19,8 @@ from pathlib import Path
 APP_VERSION = "2.5.0"
 GUIDE_CANDIDATES = (
     Path("/etc/cyberdeckos/CYBERDECKOS-COMPLETE-GUIDE.md"),
-    Path("/opt/cyberdeck/cyberdeck-manual/CYBERDECKOS-COMPLETE-GUIDE.md"),
-    Path(__file__).resolve().parent / "CYBERDECKOS-COMPLETE-GUIDE.md",
+    Path("/opt/cyberdeck/cyberdeck-manual/handbook.md"),
+    Path(__file__).resolve().parent / "handbook.md",
 )
 
 sys.path.insert(0, "/opt/cyberdeck/lib")
