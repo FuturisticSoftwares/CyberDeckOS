@@ -176,7 +176,7 @@ def list_local_models() -> list[str]:
 
 
 def run_gui() -> int:
-    from PyQt6.QtCore import QObject, Qt, pyqtSignal
+    from PyQt6.QtCore import QObject, Qt, QTimer, pyqtSignal
     from PyQt6.QtGui import QIcon, QPixmap, QTextCursor
     from PyQt6.QtWidgets import (
         QApplication,

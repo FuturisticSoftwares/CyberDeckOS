@@ -1329,7 +1329,7 @@ Name=CyberConky HUD
 GenericName=Right-Panel Tactical System HUD
 Comment=Transparent Right-Edge SmartWatch Telemetry, Audio, Ollama & Anonymous HUD
 Exec=/usr/local/bin/cyberconky --show
-Icon=cyberdeck-world
+Icon=/usr/share/pixmaps/cyberdeckos-logo.png
 Terminal=false
 StartupWMClass=cyberconky
 Categories=System;Monitor;Utility;X-CyberDeck-HUD;X-CyberDeck-Core;
@@ -1359,7 +1359,7 @@ Type=Application
 Name=19 CyberConky HUD
 Comment=Launch / Dock CyberConky Right-Panel Live Telemetry HUD
 Exec=/usr/local/bin/cyberconky --show
-Icon=cyberdeck-world
+Icon=/usr/share/pixmaps/cyberdeckos-logo.png
 Terminal=false
 StartupWMClass=cyberconky
 Categories=System;Monitor;Utility;X-CyberDeck-HUD;X-CyberDeck-Core;
@@ -1421,7 +1421,7 @@ CCDTP
     fi
     sleep 1.4
     if pgrep -f "/opt/cyberdeck/cyberconky/cyberconky.py" >/dev/null 2>&1; then
-      echo "[APPLIED] CyberConky v2.7.0 LIVE & DOCKED on Right Panel (Lost & Found Cleared -> System/Utilities/HUD)!"
+      echo "[APPLIED] CyberConky v3.5.2 LIVE & DOCKED on Right Panel (VM-Turbo + Official Logo + Lost & Found Cleared)!"
     else
       echo "[WARN] CyberConky exited — log (${HOME}/.cache/cyberconky.log):"
       tail -n 12 "${HOME}/.cache/cyberconky.log" 2>/dev/null || true
