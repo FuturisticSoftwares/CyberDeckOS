@@ -17,6 +17,35 @@ body {
   padding-right: env(safe-area-inset-right, 0px);
 }
 
+/* Global Zero-Overlap & Anti-Horizontal-Overflow Guard Across All Website Sections */
+.container,
+.section,
+.hud-panel,
+.holo-card,
+.cards-grid,
+.cards-grid > *,
+.split-grid,
+.split-grid > *,
+.grid-2,
+.grid-2 > *,
+.grid-3,
+.grid-3 > *,
+.bio-terminal-shell,
+.bio-terminal-shell > * {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.hud-panel code,
+.hud-panel pre,
+.holo-card code,
+.holo-card pre {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-wrap: anywhere;
+}
+
 .hud-topbar,
 .hud-header,
 .hud-panel,

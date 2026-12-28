@@ -10,7 +10,16 @@ set -euo pipefail
 WORLD_DIR="/opt/cyberdeck/world-3d"
 PORT="${CYBERDECK_WORLD_PORT:-8765}"
 OS_USER="$(whoami 2>/dev/null || echo whitehat)"
-URL="http://127.0.0.1:${PORT}/index.html?osuser=${OS_USER}&world=1&cyberbrowser=1"
+EXTRA_QS=""
+if [[ "${1:-}" == "--pin" && -n "${2:-}" && -n "${3:-}" ]]; then
+  PIN_LAT="$2"
+  PIN_LON="$3"
+  PIN_LBL="${4:-Traced Target}"
+  PIN_MODE="${5:-openfreemap3d}"
+  ENC_LBL="$(python3 -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "${PIN_LBL}" 2>/dev/null || echo "Traced")"
+  EXTRA_QS="&pinlat=${PIN_LAT}&pinlon=${PIN_LON}&pinlabel=${ENC_LBL}&mapmode=${PIN_MODE}"
+fi
+URL="http://127.0.0.1:${PORT}/index.html?osuser=${OS_USER}&world=1&cyberbrowser=1${EXTRA_QS}"
 export FS_RUNTIME_DIR="${HOME}/.local/share/cyberdeck-world"
 mkdir -p "${FS_RUNTIME_DIR}"
 

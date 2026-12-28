@@ -64,13 +64,24 @@ chmod 0644 /etc/polkit-1/rules.d/49-cyberdeck-admin.rules
 chgrp sudo /etc/wireguard 2>/dev/null || true
 chmod 0750 /etc/wireguard 2>/dev/null || true
 
-# 5. Update OS branding banner (/etc/os-release supplement & MOTD)
+# 5. Official CyberDeckOS Mission & Privacy Notice + MOTD Banner (v2.4.0)
+mkdir -p /etc/cyberdeckos
+cat > /etc/cyberdeckos/MISSION-AND-PRIVACY.md <<'EOF'
+# CyberDeckOS PROFESSIONAL v2.4.0 — Lawful Cyber-Defense, OSINT & Forensic Operating System
+Built by FuturisticSoftwares (Cabin Castle / Team White Hat) for Cybersecurity Experts, CERT Teams,
+and Governments to protect citizens from cyber criminals, investigate attacks, and lawfully trace
+attacker infrastructure under strict Zero-Trace Operational Security and Privacy compliance.
+EOF
+
 cat > /etc/motd <<'EOF'
-======================================================================
-  CYBERDECK OS PROFESSIONAL v1.0.0  //  DEBIAN 13 (TRIXIE) KDE PLASMA
-  FuturisticSoftwares (Team White Hat) — Authorized Defensive & OSINT
-  CLI Quick Commands: cyberbrowser | cyberdeck-ai | cyberdeck-theme
-======================================================================
+==========================================================================
+  CYBERDECK OS PROFESSIONAL v2.4.0 // DEBIAN 13 (TRIXIE) KDE PLASMA
+  Lawful Cyber-Defense, Digital Forensics, OSINT & Zero-Trace Security OS
+  Built by FuturisticSoftwares (Team White Hat) to help Cybersecurity
+  Experts & Governments protect people and trace cyber criminals.
+  Commands: cyberdeck | cyberdeck trace <ip|domain> | cyberdeck about
+            cyber-anonymous start | cyber-anonymous wipe | cyberdeck-vpn
+==========================================================================
 EOF
 
 echo "[CyberDeckOS Hook 0100] Complete."

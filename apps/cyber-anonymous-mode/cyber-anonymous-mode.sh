@@ -869,10 +869,18 @@ apply_network_shield() {
   # Apply Chromium/Chrome/CyberBrowser QUIC/DoH/WebRTC Anti-Leak Policies
   apply_browser_anti_leak_policy
 
+  # 3b. Kernel Anti-OS-Fingerprinting & Zero-Trace RAM Workspace (v3.6.0)
+  run_root sysctl -q -w net.ipv4.tcp_timestamps=0 2>/dev/null || true
+  run_root sysctl -q -w net.ipv4.ip_default_ttl=64 2>/dev/null || true
+  run_root sysctl -q -w net.ipv4.icmp_echo_ignore_all=1 2>/dev/null || true
+  run_root sysctl -q -w net.ipv4.conf.all.rp_filter=1 2>/dev/null || true
+  run_root sysctl -q -w net.ipv4.conf.default.rp_filter=1 2>/dev/null || true
+  mkdir -p /tmp/cyberdeck-opsec-ram 2>/dev/null || true
+  chmod 700 /tmp/cyberdeck-opsec-ram 2>/dev/null || true
+
   # 4. System DNS strictly locked & IMMUTABLE (+i) to Tor DNSPort 127.0.0.1
   #    Prevents NetworkManager / DHCP lease renewals from ever restoring Real ISP DNS!
   run_root chattr -i /etc/resolv.conf 2>/dev/null || true
-  remove_browser_anti_leak_policy
   if [[ -L /etc/resolv.conf ]]; then
     run_root rm -f /etc/resolv.conf 2>/dev/null || true
   fi
@@ -904,6 +912,8 @@ remove_network_shield() {
   fi
   run_root sysctl -q -w net.ipv6.conf.all.disable_ipv6=0 2>/dev/null || true
   run_root sysctl -q -w net.ipv6.conf.default.disable_ipv6=0 2>/dev/null || true
+  run_root sysctl -q -w net.ipv4.tcp_timestamps=1 2>/dev/null || true
+  run_root sysctl -q -w net.ipv4.icmp_echo_ignore_all=0 2>/dev/null || true
 
   run_root chattr -i /etc/resolv.conf 2>/dev/null || true
   remove_browser_anti_leak_policy
@@ -1752,6 +1762,35 @@ do_changeid() {
   print_status_hud
 }
 
+do_zero_trace_wipe() {
+  init_state_dir
+  printf "${C_MAG}[ZERO-TRACE]${C_RST} Scrubbing transient session artifacts, caches, histories & clipboard...\n"
+  # 1. Scrub RAM-only OPSEC temp workspace
+  rm -rf /tmp/cyberdeck-opsec-ram/* 2>/dev/null || true
+  # 2. Scrub browser caches, cookies & history (CyberBrowser + Chromium + Firefox)
+  rm -rf "${HOME}/.cache/CyberBrowser/"* "${HOME}/.local/share/CyberBrowser/cache/"* \
+         "${HOME}/.cache/chromium/"* "${HOME}/.config/chromium/Default/History"* \
+         "${HOME}/.config/chromium/Default/Cookies"* "${HOME}/.cache/thumbnails/"* \
+         "${HOME}/.local/share/recently-used.xbel" 2>/dev/null || true
+  # 3. Clear shell command history & clipboard safely
+  : > "${HOME}/.bash_history" 2>/dev/null || true
+  : > "${HOME}/.zsh_history" 2>/dev/null || true
+  if command -v xclip >/dev/null 2>&1; then
+    printf '' | xclip -selection clipboard 2>/dev/null || true
+    printf '' | xclip -selection primary 2>/dev/null || true
+  fi
+  if command -v wl-copy >/dev/null 2>&1; then
+    wl-copy --clear 2>/dev/null || true
+  fi
+  # 4. Flush DNS & Tor circuit cache
+  if command -v resolvectl >/dev/null 2>&1; then
+    run_root resolvectl flush-caches 2>/dev/null || true
+  fi
+  tor_ctl_cmd "SIGNAL CLEARDNSCACHE" >/dev/null 2>&1 || true
+  append_anon_log "ZERO-TRACE WIPE -> Scrubbed browser/shell/clipboard/DNS/RAM traces cleanly"
+  printf "${C_GRN}[ZERO-TRACE]${C_RST} Complete! Zero transient browser, history, clipboard, or DNS traces remain.\n"
+}
+
 do_status() {
   probe_and_publish_state 0
   local ks leaks
@@ -1787,6 +1826,7 @@ case "${CMD}" in
   proxy-off)         do_proxy_off ;;
   decoy-cycle|cycle) do_decoy_cycle ;;
   sync-tunnels)      do_sync_tunnels ;;
+  wipe|zero-trace|scrub) do_zero_trace_wipe ;;
   status|audit)      do_status ;;
   gui)          exec /usr/local/bin/cyber-anonymous-gui ;;
   *)

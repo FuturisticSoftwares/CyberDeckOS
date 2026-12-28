@@ -8,10 +8,121 @@ so ALL 16 themes have their own unique dedicated high-resolution artwork!
 import math
 import random
 from pathlib import Path
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 OUT_DIR = Path(__file__).resolve().parents[1] / "desktop" / "wallpapers"
 W, H = 1920, 1080
+
+
+def _load_watermark_font(size_px: int, bold: bool = True):
+    candidates = (
+        [
+            r"C:\Windows\Fonts\consolab.ttf",
+            r"C:\Windows\Fonts\segoeuib.ttf",
+            "/usr/share/fonts/truetype/jetbrains-mono/JetBrainsMono-Bold.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf",
+            "/usr/share/fonts/truetype/liberation/LiberationMono-Bold.ttf",
+        ]
+        if bold
+        else [
+            r"C:\Windows\Fonts\consola.ttf",
+            r"C:\Windows\Fonts\segoeui.ttf",
+            "/usr/share/fonts/truetype/jetbrains-mono/JetBrainsMono-Regular.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+            "/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf",
+        ]
+    )
+    for fp in candidates:
+        if Path(fp).is_file():
+            try:
+                return ImageFont.truetype(fp, size_px)
+            except Exception:
+                pass
+    return ImageFont.load_default()
+
+
+def apply_cyberdeck_watermark(img: Image.Image, light_theme: bool | None = None) -> Image.Image:
+    """Stamp a small, crisp, clearly readable FuturisticSoftwares.dev HUD watermark
+    at bottom-center above the KDE taskbar (unobstructed by desktop icons & CyberConky)."""
+    rgba = img.convert("RGBA")
+    iw, ih = rgba.size
+    scale = iw / 1920.0
+
+    # Auto-detect background brightness under watermark safe zone if not specified
+    if light_theme is None:
+        crop_y1 = max(0, int(ih * 0.87))
+        crop_y2 = min(ih, int(ih * 0.94))
+        crop_x1 = max(0, int(iw * 0.36))
+        crop_x2 = min(iw, int(iw * 0.64))
+        sample = rgba.crop((crop_x1, crop_y1, crop_x2, crop_y2)).convert("L").resize((24, 8))
+        px = list(sample.getdata())
+        avg_luma = sum(px) / max(1, len(px))
+        light_theme = avg_luma > 152
+
+    font_main = _load_watermark_font(max(13, int(round(17 * scale))), bold=True)
+    font_sub = _load_watermark_font(max(11, int(round(13 * scale))), bold=False)
+
+    line1 = "FUTURISTICSOFTWARES.DEV"
+    line2 = "WHITE HAT DEVELOPERS  •  CABIN CASTLE"
+
+    overlay = Image.new("RGBA", (iw, ih), (0, 0, 0, 0))
+    d = ImageDraw.Draw(overlay)
+
+    b1 = d.textbbox((0, 0), line1, font=font_main)
+    b2 = d.textbbox((0, 0), line2, font=font_sub)
+    w1, h1 = b1[2] - b1[0], b1[3] - b1[1]
+    w2, h2 = b2[2] - b2[0], b2[3] - b2[1]
+
+    pad_x = max(14, int(round(20 * scale)))
+    pad_y = max(7, int(round(10 * scale)))
+    gap_y = max(4, int(round(6 * scale)))
+    dot_r = max(3, int(round(4 * scale)))
+
+    box_w = max(w1 + dot_r * 4 + 8, w2) + pad_x * 2
+    box_h = h1 + gap_y + h2 + pad_y * 2
+
+    # Position bottom-center safely above the 48px KDE taskbar (clear of left icons & right CyberConky)
+    bx1 = int((iw - box_w) / 2)
+    by2 = int(ih - max(46, int(round(66 * scale))))
+    by1 = by2 - box_h
+    bx2 = bx1 + box_w
+    rad = max(6, int(round(9 * scale)))
+
+    if light_theme:
+        bg_fill = (242, 248, 255, 198)
+        border_col = (2, 112, 168, 195)
+        dot_col = (5, 150, 105, 240)
+        c_main = (10, 34, 62, 245)
+        c_sub = (26, 62, 96, 234)
+    else:
+        bg_fill = (3, 10, 20, 180)
+        border_col = (56, 236, 255, 155)
+        dot_col = (46, 242, 164, 240)
+        c_main = (130, 246, 255, 244)
+        c_sub = (224, 244, 255, 226)
+
+    d.rounded_rectangle((bx1, by1, bx2, by2), radius=rad, fill=bg_fill, outline=border_col, width=max(1, int(round(1.5 * scale))))
+
+    # Subtle HUD corner accents
+    acc = max(7, int(round(11 * scale)))
+    d.line([(bx1 + 2, by1 + acc), (bx1 + 2, by1 + 2), (bx1 + acc, by1 + 2)], fill=dot_col, width=max(1, int(round(2 * scale))))
+    d.line([(bx2 - acc, by2 - 2), (bx2 - 2, by2 - 2), (bx2 - 2, by2 - acc)], fill=dot_col, width=max(1, int(round(2 * scale))))
+
+    # Line 1 centered with status diode
+    total_l1_w = dot_r * 2 + max(6, int(round(8 * scale))) + w1
+    l1_x = int(bx1 + (box_w - total_l1_w) / 2)
+    l1_y = by1 + pad_y - b1[1]
+    dot_cy = by1 + pad_y + h1 // 2
+    d.ellipse((l1_x, dot_cy - dot_r, l1_x + dot_r * 2, dot_cy + dot_r), fill=dot_col)
+    tx1 = l1_x + dot_r * 2 + max(6, int(round(8 * scale)))
+    d.text((tx1, l1_y), line1, font=font_main, fill=c_main)
+
+    # Line 2 centered
+    l2_x = int(bx1 + (box_w - w2) / 2)
+    l2_y = by1 + pad_y + h1 + gap_y - b2[1]
+    d.text((l2_x, l2_y), line2, font=font_sub, fill=c_sub)
+
+    return Image.alpha_composite(rgba, overlay)
 
 
 def draw_glow_layer(base: Image.Image, draw_fn, blur: float = 8.0):
@@ -128,10 +239,11 @@ def render_holo_wallpaper(filename: str, spec: dict):
             d.ellipse((cx - 26, cy - 26, cx + 26, cy + 26), outline=(*c1, 235), width=3)
 
     draw_glow_layer(img, draw_rings, blur=9.0)
+    img = apply_cyberdeck_watermark(img, light_theme=bool(spec.get("light", False)))
 
     out_path = OUT_DIR / filename
     img.convert("RGB").save(out_path, "JPEG", quality=93, optimize=True)
-    print(f"[OK] Generated 1920x1080 holographic wallpaper -> {out_path.name} ({out_path.stat().st_size // 1024} KB)")
+    print(f"[OK] Generated 1920x1080 watermarked holographic wallpaper -> {out_path.name} ({out_path.stat().st_size // 1024} KB)")
 
 
 SPECS = {
@@ -158,7 +270,28 @@ SPECS = {
 }
 
 
+def stamp_all_wallpapers():
+    """Stamp the FuturisticSoftwares.dev / White Hat Developers / Cabin Castle watermark
+    cleanly onto ALL wallpapers inside CyberDeckOS/desktop/wallpapers/ (regenerating procedural
+    ones fresh first so they are never double-stamped)."""
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    for fname, spec in SPECS.items():
+        render_holo_wallpaper(fname, spec)
+    for wp in sorted(OUT_DIR.glob("*.jpg")):
+        if wp.name in SPECS:
+            continue
+        im = Image.open(wp)
+        is_light = "light" in wp.name.lower() or "frost" in wp.name.lower()
+        stamped = apply_cyberdeck_watermark(im, light_theme=is_light)
+        stamped.convert("RGB").save(wp, "JPEG", quality=93, optimize=True)
+        print(f"[OK] Watermarked wallpaper -> {wp.name} ({im.size[0]}x{im.size[1]}, {wp.stat().st_size // 1024} KB)")
+
+
 def main():
+    import sys
+    if "--watermark-all" in sys.argv:
+        stamp_all_wallpapers()
+        return
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     for fname, spec in SPECS.items():
         render_holo_wallpaper(fname, spec)

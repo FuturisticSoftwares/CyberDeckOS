@@ -374,7 +374,78 @@ VPNDTP
     if ! command -v wgcf >/dev/null 2>&1; then
       sudo curl -fSL --connect-timeout 10 --max-time 40 "https://github.com/ViRb3/wgcf/releases/download/v2.2.22/wgcf_2.2.22_linux_amd64" -o /usr/local/bin/wgcf 2>/dev/null && sudo chmod 0755 /usr/local/bin/wgcf || true
     fi
-    echo "[APPLIED] 23 CyberDeck VPN, WireGuard, CloudWARP & Tunnel Hub v1.0 installed!"
+    echo "[APPLIED] 23 CyberDeck VPN, WireGuard, CloudWARP & Tunnel Hub v1.1 installed!"
+  fi
+  # Install 25 CyberTrace OSINT & Forensic Investigator + 26 About CyberDeckOS (Mission & Privacy) + DFIR Suite (v2.4.0)
+  if [[ -d "${src}/apps/cybertrace-osint" ]]; then
+    sudo mkdir -p /opt/cyberdeck/cybertrace-osint
+    sudo cp -rf "${src}/apps/cybertrace-osint/." /opt/cyberdeck/cybertrace-osint/
+    sudo chmod +x /opt/cyberdeck/cybertrace-osint/cybertrace.py
+    sudo tee /usr/local/bin/cyberdeck-trace >/dev/null <<'CTBIN'
+#!/usr/bin/env bash
+exec python3 /opt/cyberdeck/cybertrace-osint/cybertrace.py "$@"
+CTBIN
+    sudo chmod +x /usr/local/bin/cyberdeck-trace
+    sudo ln -sf /usr/local/bin/cyberdeck-trace /usr/local/bin/cybertrace
+    sudo tee /usr/share/applications/cyberdeck-cybertrace.desktop >/dev/null <<'CTDTP'
+[Desktop Entry]
+Type=Application
+Name=25 CyberTrace OSINT
+GenericName=Forensic Attacker Attribution & Unmasking Suite
+Comment=Lawful zero-contact passive OSINT, origin unmasking behind Cloudflare/VPN/Proxy, PTR decoder, EXIF/mat2 forensics & native 3D Map lock
+Exec=/usr/local/bin/cyberdeck-trace --gui
+Icon=system-search
+Terminal=false
+Categories=Network;Security;System;X-CyberDeck-NetSec;X-CyberDeck-HUD;
+CTDTP
+    mkdir -p "${HOME}/Desktop"
+    cp -f /usr/share/applications/cyberdeck-cybertrace.desktop "${HOME}/Desktop/25-cybertrace-osint.desktop"
+    chmod +x "${HOME}/Desktop/25-cybertrace-osint.desktop"
+    echo "[APPLIED] 25 CyberTrace OSINT & Forensic Investigator v1.0 installed!"
+  fi
+  if [[ -d "${src}/apps/cyberdeck-about" ]]; then
+    sudo mkdir -p /opt/cyberdeck/cyberdeck-about /etc/cyberdeckos
+    sudo cp -rf "${src}/apps/cyberdeck-about/." /opt/cyberdeck/cyberdeck-about/
+    sudo cp -f "${src}/apps/cyberdeck-about/MISSION-AND-PRIVACY.md" /etc/cyberdeckos/MISSION-AND-PRIVACY.md
+    sudo chmod +x /opt/cyberdeck/cyberdeck-about/cyberdeck_about_gui.py
+    sudo tee /usr/local/bin/cyberdeck-about >/dev/null <<'ABTBIN'
+#!/usr/bin/env bash
+exec python3 /opt/cyberdeck/cyberdeck-about/cyberdeck_about_gui.py "$@"
+ABTBIN
+    sudo chmod +x /usr/local/bin/cyberdeck-about
+    sudo tee /usr/share/applications/cyberdeck-about.desktop >/dev/null <<'ABTDTP'
+[Desktop Entry]
+Type=Application
+Name=26 About CyberDeckOS
+GenericName=Official Cyber-Defense Mission & Privacy Policy
+Comment=CyberDeckOS PROFESSIONAL Mission, Government Cyber-Defense Mandate & Investigator Privacy Notice
+Exec=/usr/local/bin/cyberdeck-about
+Icon=help-about
+Terminal=false
+Categories=System;Security;Documentation;X-CyberDeck-Core;X-CyberDeck-HUD;
+ABTDTP
+    mkdir -p "${HOME}/Desktop"
+    cp -f /usr/share/applications/cyberdeck-about.desktop "${HOME}/Desktop/26-about-cyberdeckos.desktop"
+    chmod +x "${HOME}/Desktop/26-about-cyberdeckos.desktop"
+    echo "[APPLIED] 26 About CyberDeckOS (Official Cyber-Defense Mission & Privacy Policy) installed!"
+  fi
+  # Best-effort installation of essential Linux DFIR, OSINT, Packet & Metadata Forensics tools
+  if command -v apt-get >/dev/null 2>&1; then
+    local _dfir_missing=()
+    for _pkg in nmap tshark tcpdump whois dnsutils mtr-tiny traceroute arp-scan netdiscover ngrep \
+                sleuthkit binwalk foremost hashdeep yara libimage-exiftool-perl mat2 radare2 \
+                dnsrecon nikto sqlmap hydra john aircrack-ng clamav chkrootkit rkhunter \
+                tor torsocks proxychains4 macchanger xclip; do
+      dpkg -s "${_pkg}" >/dev/null 2>&1 || _dfir_missing+=("${_pkg}")
+    done
+    if [[ ${#_dfir_missing[@]} -gt 0 ]]; then
+      echo "[DFIR-SUITE] Installing ${#_dfir_missing[@]} Linux Forensic, OSINT & Zero-Trace packages..."
+      sudo apt-get update -qq >/dev/null 2>&1 || true
+      for _p in "${_dfir_missing[@]}"; do
+        sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${_p}" >/dev/null 2>&1 || true
+      done
+      echo "[APPLIED] Linux DFIR, OSINT & Attacker Attribution Toolkit ready!"
+    fi
   fi
   if [[ -d "${src}/apps/webradio-app" ]]; then
     sudo mkdir -p /opt/cyberdeck/webradio-app

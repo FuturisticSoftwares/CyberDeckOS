@@ -5,6 +5,25 @@ Format adheres to [Keep a Changelog](https://keepachangelog.com/) and [Semantic 
 
 ---
 
+## [2.4.0] — 2026-12-28 22:00:00 +08:00 (CyberDeckOS PROFESSIONAL — "CyberTrace Apex" Lawful Cyber-Forensics, Attacker Unmasking, Zero-Trace Shield v3.6 & Mission Identity)
+
+### Added & Upgraded
+- **25 CyberTrace OSINT & Forensic Investigator (`apps/cybertrace-osint/cybertrace.py`, `cyberdeck-trace`, `cyberdeck trace`):**
+  - Built a dual-mode PyQt6 Holographic GUI + CLI passive attacker attribution & digital forensics investigator that routes automatically through Tor SOCKS5 (`127.0.0.1:9050`) when Anonymous Mode is active (zero direct contact with attacker IPs).
+  - Performs passive infrastructure unmasking behind Cloudflare / CDN / VPN / Proxy / Undisclosed banners using DNS-over-HTTPS (`A`/`AAAA`/`NS`/`MX`/`TXT`/`SPF ip4:`/`DMARC`/`PTR`), direct non-proxied subdomain checks, Certificate Transparency (`crt.sh`), Shodan InternetDB, RIPE/ARIN/APNIC WHOIS/BGP/Abuse Desk, Tor Onionoo relay inspection, SANS DShield, and Blocklist.de.
+  - Includes a plain-English **PTR Forensic Decoder** explaining `No Reverse PTR Record` and active PTR patterns, **File / Media Metadata Forensics (`exiftool` + SHA-256 Chain-of-Custody + IOC Extractor + `mat2` Metadata Scrubber)**, signed **CERT/Law-Enforcement Dossier Export**, and native **CyberDeckOS 3D Buildings Map (`launch-world-3d.sh --pin`)** integration (zero external Google Maps leaks).
+- **CYBER // ANONYMOUS MODE v3.6.0 ZERO-TRACE FORENSIC SHIELD (`apps/cyber-anonymous-mode/cyber-anonymous-mode.sh`):**
+  - Fixed stray `remove_browser_anti_leak_policy` inside `apply_network_shield()` so managed Chromium/Chrome/CyberBrowser QUIC/DoH/WebRTC anti-leak policies stay locked ON while Anonymous Shield runs.
+  - Added kernel anti-OS-fingerprinting sysctls (`net.ipv4.tcp_timestamps=0`, `net.ipv4.ip_default_ttl=64`, `net.ipv4.icmp_echo_ignore_all=1`, strict `rp_filter=1`), RAM-only forensic workspace (`/tmp/cyberdeck-opsec-ram`), and **`cyber-anonymous wipe`** (`cyberdeck wipe`) for 1-click zero-trace cleanup of browser history/cache/cookies, shell histories, clipboard, DNS cache, and temporary artifacts.
+- **Full Linux DFIR & OSINT Forensic Toolkit (`scripts/cyberdeck-update.sh`):**
+  - Added best-effort automated installation for curated Debian forensic, packet, OSINT & privacy tools (`nmap`, `tshark`, `tcpdump`, `whois`, `dnsutils`, `mtr-tiny`, `arp-scan`, `netdiscover`, `ngrep`, `sleuthkit`, `binwalk`, `foremost`, `hashdeep`, `yara`, `libimage-exiftool-perl`, `mat2`, `radare2`, `dnsrecon`, `nikto`, `sqlmap`, `hydra`, `john`, `aircrack-ng`, `clamav`, `chkrootkit`, `rkhunter`, `tor`, `torsocks`, `proxychains4`, `macchanger`).
+- **26 About CyberDeckOS — Official Cyber-Defense Mission & Privacy Policy (`apps/cyberdeck-about/`, `/etc/cyberdeckos/MISSION-AND-PRIVACY.md`, `cyberdeck about` / `mission` / `privacy`):**
+  - Embedded CyberDeckOS's official identity, investigator privacy guarantees, and government/CERT lawful cybercrime investigation mission directly into the OS desktop, MOTD, and CLI.
+- **Synced Bundled CyberWorld 3D (`apps/world-3d/bundle/`, `launch-world-3d.sh --pin`):**
+  - Updated bundled 3D Earth & Forensic backend to `v13.15.0` with Investigator OPSEC Shield, PTR Decoder, Passive Origin Discovery, Tor Onionoo relay intel, and 100% native 3D Buildings/Satellite pin-locking (zero external Google Maps redirects).
+
+---
+
 ## [2.3.1] — 2026-12-28 21:30:00 +08:00 (CyberDeckOS PROFESSIONAL — Debian 13 nf_tables 0-Leak Anonymous Shield v3.5, WireGuard `.conf` Paste/Import & Full Administrator Root Profile)
 
 ### Fixed & Upgraded

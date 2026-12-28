@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'self' blob:; child-src 'self' blob:; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com https://tiles.openfreemap.org; img-src 'self' data: blob: https://server.arcgisonline.com https://tile.openstreetmap.org https://tiles.openfreemap.org https://tilecache.rainviewer.com https://images.data.gov.sg; media-src 'self' blob:; connect-src 'self' https://server.arcgisonline.com https://tile.openstreetmap.org https://tiles.openfreemap.org https://api.wheretheiss.at https://nominatim.openstreetmap.org https://earthquake.usgs.gov https://eonet.gsfc.nasa.gov https://tilecache.rainviewer.com https://images.data.gov.sg https://api.data.gov.sg https://api.rainviewer.com https://celestrak.org https://isc.sans.edu https://api.ransomware.live https://feodotracker.abuse.ch https://ipwho.is https://en.wikipedia.org https://router.project-osrm.org https://dns.google https://api.open-meteo.com; object-src 'none'; base-uri 'self'; form-action 'self' mailto:;">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'self' blob:; child-src 'self' blob:; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com https://tiles.openfreemap.org; img-src 'self' data: blob: https://server.arcgisonline.com https://tile.openstreetmap.org https://tiles.openfreemap.org https://tilecache.rainviewer.com https://images.data.gov.sg; media-src 'self' blob:; connect-src 'self' https://server.arcgisonline.com https://tile.openstreetmap.org https://tiles.openfreemap.org https://api.wheretheiss.at https://nominatim.openstreetmap.org https://earthquake.usgs.gov https://eonet.gsfc.nasa.gov https://tilecache.rainviewer.com https://images.data.gov.sg https://api.data.gov.sg https://api.rainviewer.com https://celestrak.org https://isc.sans.edu https://api.ransomware.live https://feodotracker.abuse.ch https://ipwho.is https://*.workers.dev https://*.trycloudflare.com https://en.wikipedia.org https://router.project-osrm.org https://dns.google https://api.open-meteo.com; object-src 'none'; base-uri 'self'; form-action 'self' mailto:;">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>FuturisticSoftwares — White Hat Developer | Websites, Software &amp; Mobile Apps</title>
   <meta name="description" content="FuturisticSoftwares by White Hat Developer (Team White Hat x PinoyUnknown / Cabin Castle): full-package developer crafting Websites, Software Applications, Mobile Apps, Security Tools & HUD Systems.">
@@ -94,6 +94,7 @@
         <a class="hud-nav__link" href="security.html"><span class="hud-nav__code">04</span> Security</a>
         <a class="hud-nav__link" href="about.html"><span class="hud-nav__code">05</span> About</a>
         <a class="hud-nav__link" href="cyberdeckos.html"><span class="hud-nav__code">06</span> CyberDeckOS</a>
+        <button type="button" class="hud-nav__link hud-nav__link--navshare" data-open-navshare aria-label="Open GPS Voice Navigator and Live Location Share"><span class="hud-nav__code">07</span> Nav &amp; Share</button>
       </nav>
 
       <div class="hud-header__actions">
@@ -150,7 +151,7 @@
       </div>
     </section>
 
-    <!-- SECTOR 02: FEATURED CRAFTS, ARTS & COMPLETED BUILDS -->
+    <!-- SECTOR 02: MINIMAL PILE GALLERY OF FLAGSHIP BUILDS -->
     <section class="section" aria-labelledby="featured-heading">
       <div class="container">
         <div class="hud-section-head">
@@ -158,15 +159,14 @@
             <div class="hud-eyebrow" data-kinetic>Sector 02 // Completed Crafts, Builds &amp; Applications</div>
             <h2 id="featured-heading" data-kinetic>Flagship Websites, Software &amp; Mobile Builds</h2>
             <p class="hud-section-desc">
-              A curated showcase of real completed software applications, web platforms, security scanners, and
-              interactive digital crafts. Click <strong>Inspect Blueprint</strong> on any build to open its full
-              technical dossier, media gallery, and release links.
+              Minimal visual pile of flagship builds — click any card or visit
+              <a href="gallery.html">Crafts &amp; Software Gallery</a> for full specs, blueprints &amp; media.
             </p>
           </div>
-          <a href="gallery.html" class="hud-btn hud-btn--sm">Explore All Crafts →</a>
+          <a href="gallery.html" class="hud-btn hud-btn--primary hud-btn--sm">Open Full Gallery →</a>
         </div>
 
-        <div id="featured-crafts-grid" class="grid-2"></div>
+        <div id="featured-crafts-grid" class="pile-gallery" aria-label="Minimal flagship builds pile gallery"></div>
       </div>
     </section>
 
@@ -346,8 +346,10 @@
   <script src="assets/js/security-core.js" defer></script>
   <script src="assets/js/holo-engine.js" defer></script>
   <script src="assets/js/hud-shell.js" defer></script>
+  <script src="assets/js/brand-ads.js" defer></script>
   <script src="assets/js/kinetic-text.js" defer></script>
   <script src="assets/js/network-telemetry.js" defer></script>
+  <script src="assets/data/world-transit-rail.js" defer></script>
   <script src="assets/js/world-ops.js" defer></script>
   <script src="assets/js/source-guard.js" defer></script>
   <script src="assets/js/gallery-app.js" defer></script>

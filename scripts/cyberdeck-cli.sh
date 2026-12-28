@@ -16,8 +16,8 @@
 # =============================================================================
 set -u
 
-CD_VERSION="2.3.0"
-CD_CODENAME="HoloNova Apex"
+CD_VERSION="2.4.0"
+CD_CODENAME="CyberTrace Apex"
 CD_EDITION="CyberDeckOS PROFESSIONAL"
 CD_ORG="FuturisticSoftwares (Team White Hat / PinoyUnknown)"
 CD_REPO="https://github.com/FuturisticSoftwares/CyberDeckOS"
@@ -114,7 +114,8 @@ cmd_version() {
   printf "    Active Theme   : ${C_GRN}%s${C_RST}\n" "$(get_active_theme)"
 
   printf "\n${C_YLW}  [BUILT-IN CYBERDECKOS APPLICATIONS]${C_RST}\n"
-  printf "    %-26s : ${C_CYN}%-10s${C_RST} %s\n" "CyberBrowser"             "$(get_py_version_var /opt/cyberdeck/cyberbrowser/cyberbrowser.py v2.8.0)"  "WebGL2 3D Earth, Privacy Bridge & Local AI"
+  printf "    %-26s : ${C_CYN}%-10s${C_RST} %s\n" "CyberBrowser"             "$(get_py_version_var /opt/cyberdeck/cyberbrowser/cyberbrowser.py v3.0.0)"  "HYPER-TURBO 150+ Blocker, GPU Raster & Smart QUIC"
+  printf "    %-26s : ${C_CYN}%-10s${C_RST} %s\n" "CyberTrace OSINT"         "$(get_py_version_var /opt/cyberdeck/cybertrace-osint/cybertrace.py v1.0.0)" "Zero-Contact Unmasking, PTR Decoder & 3D Map Pin"
   printf "    %-26s : ${C_CYN}%-10s${C_RST} %s\n" "CyberConky HUD"           "$(get_py_version_var /opt/cyberdeck/cyberconky/cyberconky.py v3.5.0)"     "Zero-Fork HUD, Live Logs, VPN/WARP & BTOP/HTOP"
   printf "    %-26s : ${C_CYN}%-10s${C_RST} %s\n" "CyberDeck VPN/WARP Hub"   "$(get_py_version_var /opt/cyberdeck/vpn-hub/cyberdeck_vpn_gui.py v1.0.0)" "WireGuard, CloudWARP, CF-Tunnel, OVPN & SSH"
   printf "    %-26s : ${C_CYN}%-10s${C_RST} %s\n" "CyberExplorer HUD"        "$(get_py_version_var /opt/cyberdeck/cyberexplorer/cyberdeck_explorer.py v1.2.0)" "Live Image/SVG/Video Thumbnail File Explorer"
@@ -226,8 +227,11 @@ cmd_apps() {
   app_row "22" "CyberDeck Control Center"   "cyberdeck-control-center"   "cyberdeck-control-center" "Gaming, Security, Firewall, Proton & Kernel HUD"
 
   printf "\n${C_YLW}  [SECURITY, ANONYMITY, SANDBOXES & SYSTEM ENGINES]${C_RST}\n"
-  app_row "13" "CYBER // ANONYMOUS MODE"    "cyber-anonymous"            "cyber-anonymous"         "Fail-closed Tor + IPv6 block + YOUR IP log mask"
+  app_row "13" "CYBER // ANONYMOUS MODE"    "cyber-anonymous"            "cyber-anonymous"         "Fail-closed Tor v3.6 + Anti-OS-FP + Zero-Trace Wipe"
   app_row "23" "VPN, WireGuard & CloudWARP" "cyberdeck-vpn gui"          "cyberdeck-vpn"           "WireGuard, CloudWARP 1.1.1.1, CF-Tunnel & OVPN"
+  app_row "24" "Root Admin Terminal"        "cyberdeck-admin-run"        "cyberdeck-admin-run"     "Full Administrator root shell & Run-as-Root menu"
+  app_row "25" "CyberTrace OSINT & DFIR"    "cyberdeck trace <ip|dom>"   "cyberdeck-trace"         "Zero-contact unmasking, PTR decoder & 3D Map lock"
+  app_row "26" "About CyberDeckOS & Mission" "cyberdeck about"           "cyberdeck-about"         "Lawful Cyber-Defense Mission & Privacy Policy"
   app_row "FW" "Adaptive Firewall Engine"   "cyberdeck-firewall-auto"    "cyberdeck-firewall-auto" "4 modes: Standard/Public-WiFi/VPN-Only/Lockdown"
   app_row "SB" "Firejail Browser Sandbox"   "cyberdeck-sandbox-browser"  "cyberdeck-sandbox-browser" "Isolated browser blocking ~/.ssh & ~/.gnupg"
   app_row "AG" "Air-Gapped Analysis Shell"  "cyberdeck-sandbox-analysis" "cyberdeck-sandbox-analysis" "Offline --net=none malware/DFIR sandbox"
@@ -553,6 +557,19 @@ case "${SUB,,}" in
     ;;
   anon|--anon|anonymous|--anonymous)
     exec /usr/local/bin/cyber-anonymous "${@:-status}"
+    ;;
+  wipe|--wipe|zero-trace|scrub)
+    exec /usr/local/bin/cyber-anonymous wipe
+    ;;
+  trace|--trace|osint|--osint|forensics|--forensics|cybertrace)
+    exec /usr/local/bin/cyberdeck-trace "$@"
+    ;;
+  about|--about|mission|--mission|privacy|--privacy)
+    if [[ -t 1 && "${1:-}" != "--gui" ]]; then
+      exec /usr/local/bin/cyberdeck-about --cli
+    else
+      exec /usr/local/bin/cyberdeck-about "$@"
+    fi
     ;;
   vpn|--vpn|wireguard|--wireguard|warp|--warp|cloudwarp|--cloudwarp|tunnel|--tunnel)
     if [[ $# -eq 0 ]]; then
