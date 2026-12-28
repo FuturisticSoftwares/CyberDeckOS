@@ -64,6 +64,26 @@ chmod 0644 /etc/polkit-1/rules.d/49-cyberdeck-admin.rules
 chgrp sudo /etc/wireguard 2>/dev/null || true
 chmod 0750 /etc/wireguard 2>/dev/null || true
 
+# 4c. Pre-configure Kali/Parrot-Grade ProxyChains-NG (/etc/proxychains4.conf + proxychains symlink)
+cat > /etc/proxychains4.conf <<'EOF'
+# CyberDeckOS PROFESSIONAL v2.4.2 — Kali/Parrot-Grade ProxyChains-NG Config
+dynamic_chain
+quiet_mode
+proxy_dns
+remote_dns_subnet 224
+tcp_read_time_out 15000
+tcp_connect_time_out 8000
+localnet 127.0.0.0/255.0.0.0
+localnet ::1/128
+[ProxyList]
+socks5 127.0.0.1 9050
+EOF
+chmod 0644 /etc/proxychains4.conf
+ln -sf /etc/proxychains4.conf /etc/proxychains.conf
+if command -v proxychains4 >/dev/null 2>&1 && ! command -v proxychains >/dev/null 2>&1; then
+  ln -sf "$(command -v proxychains4)" /usr/local/bin/proxychains
+fi
+
 # 5. Official CyberDeckOS Mission & Privacy Notice + MOTD Banner (v2.4.0)
 mkdir -p /etc/cyberdeckos
 cat > /etc/cyberdeckos/MISSION-AND-PRIVACY.md <<'EOF'

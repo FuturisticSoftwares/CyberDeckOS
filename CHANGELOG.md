@@ -5,6 +5,16 @@ Format adheres to [Keep a Changelog](https://keepachangelog.com/) and [Semantic 
 
 ---
 
+## [2.4.2] — 2026-12-28 23:25:00 +08:00 (CyberDeckOS PROFESSIONAL — `28 ProxyChains-NG Studio` Kali/Parrot Multi-Hop Proxychaining Suite)
+
+### Added & Upgraded
+- **`28 ProxyChains-NG Studio` (`apps/cyberdeck-proxychains/cyberdeck_proxychains.py`, `cyberdeck-proxychains`, `cyberdeck proxychains`, `proxychains4` / `proxychains`):**
+  - Pre-installed and pre-configured Kali/Parrot Security-grade **ProxyChains-NG (`proxychains4` + `/usr/local/bin/proxychains` symlink + `/etc/proxychains4.conf` & `/etc/proxychains.conf`)** with **`dynamic_chain`**, **`proxy_dns`** (Zero DNS Leak), `localnet 127.0.0.0/255.0.0.0`, and default Tor SOCKS5 (`127.0.0.1:9050`) hop ready out of the box.
+  - Built PyQt6 Holographic GUI & full CLI (`cyberdeck proxychains gui | status | test | mode dynamic|strict|random|round_robin | add socks5|socks4|http <host> <port> | run <cmd> | reset`) with 1-click live exit IP verification, relay import from `CYBER // ANONYMOUS MODE`, and 1-click proxied launches for Terminal, CyberBrowser, Nmap (`-sT -Pn`), and any Linux tool.
+  - Baked directly into both live updater (`scripts/cyberdeck-update.sh`) and ISO chroot hardening hook (`live-build/hooks/0100-cyberdeck-system-hardening.hook.chroot`).
+
+---
+
 ## [2.4.1] — 2026-12-28 22:32:00 +08:00 (CyberDeckOS PROFESSIONAL — `27 CyberSentry` Visitor Fingerprint & IP Threat Attribution Lab + `CyberDeck NetWatch` & Expanded Linux Tracking Suite)
 
 ### Added & Upgraded

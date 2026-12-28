@@ -458,6 +458,42 @@ CSDTP
     chmod +x "${HOME}/Desktop/27-cybersentry-tracker.desktop"
     echo "[APPLIED] 27 CyberSentry Fingerprint/IP Tracker & CyberDeck NetWatch v1.0 installed!"
   fi
+  # Install 28 ProxyChains-NG Studio & Kali/Parrot-Grade Pre-Configured /etc/proxychains4.conf (v2.4.2)
+  if [[ -d "${src}/apps/cyberdeck-proxychains" ]]; then
+    sudo mkdir -p /opt/cyberdeck/proxychains-studio
+    sudo cp -rf "${src}/apps/cyberdeck-proxychains/." /opt/cyberdeck/proxychains-studio/
+    sudo chmod +x /opt/cyberdeck/proxychains-studio/cyberdeck_proxychains.py
+    sudo tee /usr/local/bin/cyberdeck-proxychains >/dev/null <<'PCBIN'
+#!/usr/bin/env bash
+exec python3 /opt/cyberdeck/proxychains-studio/cyberdeck_proxychains.py "$@"
+PCBIN
+    sudo chmod +x /usr/local/bin/cyberdeck-proxychains
+    sudo tee /usr/share/applications/cyberdeck-proxychains.desktop >/dev/null <<'PCDTP'
+[Desktop Entry]
+Type=Application
+Name=28 ProxyChains-NG Studio
+GenericName=Multi-Hop Proxychaining Manager (Kali/Parrot Class)
+Comment=Configure dynamic/strict/random ProxyChains-NG chains, Zero DNS Leak proxy_dns, Tor multi-hop & launch any tool proxied
+Exec=/usr/local/bin/cyberdeck-proxychains gui
+Icon=network-workgroup
+Terminal=false
+Categories=Network;Security;System;X-CyberDeck-NetSec;X-CyberDeck-HUD;
+PCDTP
+    mkdir -p "${HOME}/Desktop"
+    cp -f /usr/share/applications/cyberdeck-proxychains.desktop "${HOME}/Desktop/28-proxychains-studio.desktop"
+    chmod +x "${HOME}/Desktop/28-proxychains-studio.desktop"
+    # Guarantee proxychains4 + torsocks + tor installed & symlinked as `proxychains` just like Kali/Parrot!
+    if ! command -v proxychains4 >/dev/null 2>&1; then
+      sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends proxychains4 torsocks tor >/dev/null 2>&1 || true
+    fi
+    if command -v proxychains4 >/dev/null 2>&1 && ! command -v proxychains >/dev/null 2>&1; then
+      sudo ln -sf "$(command -v proxychains4)" /usr/local/bin/proxychains
+    fi
+    if [[ ! -f /etc/proxychains4.conf ]] || ! grep -q "CyberDeckOS" /etc/proxychains4.conf 2>/dev/null; then
+      sudo /usr/local/bin/cyberdeck-proxychains reset >/dev/null 2>&1 || true
+    fi
+    echo "[APPLIED] 28 ProxyChains-NG Studio & pre-configured /etc/proxychains4.conf installed!"
+  fi
   # Best-effort installation of essential Linux DFIR, OSINT, Live Tracking & Metadata Forensics tools
   if command -v apt-get >/dev/null 2>&1; then
     local _dfir_missing=()
