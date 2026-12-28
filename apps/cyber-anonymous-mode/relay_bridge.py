@@ -111,10 +111,36 @@ def _recv_exact(sock: socket.socket, n: int) -> bytes:
 def open_chained_tunnel(dst_host: str, dst_port: int) -> socket.socket:
     cfg = load_upstream()
     proto = str(cfg.get("proto", "socks5")).lower()
-    up_host = str(cfg.get("host", "")).strip()
+    up_host = str(cfg.get("host", "")).strip().lower()
     up_port = int(cfg.get("port", 0) or 0)
     up_user = str(cfg.get("user", "") or "")
     up_pass = str(cfg.get("password", "") or "")
+
+    # Loopback self-loop guard: Tor REFUSES to exit to 127.0.0.1/localhost!
+    # If upstream is Tor's own port (9050/9040/1088), route directly via Tor (:9050) with zero self-loop.
+    is_loopback = up_host in ("127.0.0.1", "localhost", "::1", "0.0.0.0")
+    if is_loopback and up_port in (TOR_PORT, 9040, LISTEN_PORT):
+        s = socket.create_connection((TOR_HOST, TOR_PORT), timeout=20)
+        s.settimeout(25)
+        socks5_connect(s, dst_host, dst_port)
+        return s
+
+    # If upstream is another local tunnel port (e.g. SSH SOCKS5 127.0.0.1:1080), connect locally;
+    # fall back cleanly to Tor (:9050) if that local tunnel isn't open!
+    if is_loopback and up_port > 0:
+        try:
+            s = socket.create_connection(("127.0.0.1", up_port), timeout=8)
+            s.settimeout(25)
+            if proto in ("http", "https"):
+                http_proxy_connect(s, dst_host, dst_port, up_user, up_pass)
+            else:
+                socks5_connect(s, dst_host, dst_port, up_user, up_pass)
+            return s
+        except Exception:
+            s = socket.create_connection((TOR_HOST, TOR_PORT), timeout=20)
+            s.settimeout(25)
+            socks5_connect(s, dst_host, dst_port)
+            return s
 
     # Step 1: ALWAYS connect to local Tor SOCKS5 first (Zero Real-ISP Exposure!)
     s = socket.create_connection((TOR_HOST, TOR_PORT), timeout=20)
@@ -125,7 +151,7 @@ def open_chained_tunnel(dst_host: str, dst_port: int) -> socket.socket:
         socks5_connect(s, dst_host, dst_port)
         return s
 
-    # Step 2: Connect through Tor to the upstream Residential/Public proxy!
+    # Step 2: Connect through Tor to the external Residential/Public proxy!
     socks5_connect(s, up_host, up_port)
 
     # Step 3: Ask the upstream Residential/Public proxy to connect to final target!

@@ -32,7 +32,7 @@ except Exception:
     def hex_to_rgba(h, a=235):
         return f"rgba(4,11,22,{a})"
 
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.2.0"
 STATUS_JSON = Path("/run/cyberdeck-vpn/status.json")
 VPN_CLI = "/usr/local/bin/cyberdeck-vpn"
 
@@ -318,10 +318,13 @@ def run_gui() -> int:
                 subprocess.Popen(["/usr/local/bin/cyber-anonymous-gui"], start_new_session=True)
 
         def _import_wg(self):
+            wg_home = Path.home() / "WireGuard-Configs"
+            wg_home.mkdir(parents=True, exist_ok=True)
+            start_dir = str(wg_home if any(wg_home.glob("*.conf")) else (Path.home() / "Downloads" if (Path.home() / "Downloads").exists() else Path.home()))
             fp, _ = QFileDialog.getOpenFileName(
                 self,
-                "Select WireGuard Configuration (.conf) — Full Root Admin Access",
-                str(Path.home()),
+                "Select Complete WireGuard Profile (.conf) — Drop configs in ~/WireGuard-Configs or Downloads",
+                start_dir,
                 "WireGuard Config (*.conf);;All Files (*)",
             )
             if fp:

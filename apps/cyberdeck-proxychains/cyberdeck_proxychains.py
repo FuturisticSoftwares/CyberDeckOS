@@ -20,7 +20,7 @@ import subprocess
 import sys
 import tempfile
 
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.1.0"
 CONF_PATH = "/etc/proxychains4.conf"
 CONF_LINK = "/etc/proxychains.conf"
 ANON_RELAY_POOL = "/run/cyber-anonymous/proxy_pool.json"
@@ -355,7 +355,7 @@ def launch_gui():
             b_term = QPushButton("🖥 Proxied Terminal")
             b_term.clicked.connect(lambda: self.launch_via_pc(["konsole", "-e", "bash", "-c", f"{find_proxychains_bin()} bash -l"]))
             b_cb = QPushButton("🌐 Proxied CyberBrowser")
-            b_cb.clicked.connect(lambda: self.launch_via_pc([find_proxychains_bin(), "/usr/local/bin/cyberbrowser"]))
+            b_cb.clicked.connect(self.launch_proxied_browser)
             run_row.addWidget(self.cmd_in, 1)
             run_row.addWidget(b_run)
             run_row.addWidget(b_term)
@@ -384,8 +384,32 @@ def launch_gui():
                 self.list_w.addItem(f"HOP {i:02d}  |  {p['proto'].upper():6s}  {p['host']}:{p['port']}{auth}")
 
         def quick_add(self, proto, host, port):
-            self.cfg.setdefault("proxies", []).append({"proto": proto, "host": host, "port": port, "user": "", "pass": ""})
+            existing = self.cfg.setdefault("proxies", [])
+            if any(p["proto"] == proto and p["host"] == host and int(p["port"]) == int(port) for p in existing):
+                self.out.append(f"[INFO] Hop {proto.upper()} {host}:{port} is already in [ProxyList] (duplicates skipped to prevent loops).")
+                return
+            if host == "127.0.0.1" and int(port) == 1080:
+                try:
+                    with socket.create_connection(("127.0.0.1", 1080), timeout=0.25):
+                        pass
+                except OSError:
+                    self.out.append("[TIP] No SSH SOCKS5 tunnel is listening on 127.0.0.1:1080 yet. Open one in '23 VPN Hub -> OpenVPN & SSH Tunnels' first!")
+            existing.append({"proto": proto, "host": host, "port": int(port), "user": "", "pass": ""})
             self.refresh_list()
+
+        def launch_proxied_browser(self):
+            self.save_cfg()
+            ensure_tor_if_needed(self.cfg)
+            hops = self.cfg.get("proxies") or []
+            env = os.environ.copy()
+            # Chromium/QtWebEngine breaks under LD_PRELOAD proxychains4 — pass clean native proxy flags instead!
+            if hops:
+                p0 = hops[0]
+                scheme = "socks5" if p0["proto"] == "socks5" else ("socks4" if p0["proto"] == "socks4" else "http")
+                extra = f"--proxy-server={scheme}://{p0['host']}:{p0['port']} --host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"
+                env["QTWEBENGINE_CHROMIUM_FLAGS"] = (env.get("QTWEBENGINE_CHROMIUM_FLAGS", "") + " " + extra).strip()
+            subprocess.Popen(["/usr/local/bin/cyberbrowser"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+            self.out.append("[LAUNCH] Started CyberBrowser with native Zero-DNS-Leak SOCKS5/HTTP proxy flags (zero Chromium LD_PRELOAD crash)!")
 
         def add_hop(self):
             h = self.host_in.text().strip()
@@ -422,6 +446,15 @@ def launch_gui():
             self.out.append(f"[OK] Imported {len(relays)} verified Tor-scanned relay hop(s). Click SAVE to apply.")
 
         def save_cfg(self):
+            # Deduplicate identical consecutive/duplicate hops automatically
+            dedup, seen = [], set()
+            for p in self.cfg.get("proxies") or []:
+                k = (p["proto"], p["host"], int(p["port"]))
+                if k not in seen:
+                    seen.add(k)
+                    dedup.append(p)
+            self.cfg["proxies"] = dedup or [{"proto": "socks5", "host": "127.0.0.1", "port": 9050, "user": "", "pass": ""}]
+            self.refresh_list()
             self.cfg["mode"] = self.mode_box.currentText()
             self.cfg["chain_len"] = self.len_spin.value()
             self.cfg["proxy_dns"] = self.dns_chk.isChecked()

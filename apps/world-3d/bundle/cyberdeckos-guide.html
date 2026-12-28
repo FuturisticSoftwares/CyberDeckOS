@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'self' blob:; child-src 'self' blob:; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com https://tiles.openfreemap.org; img-src 'self' data: blob: https: https://server.arcgisonline.com https://tile.openstreetmap.org https://tiles.openfreemap.org https://tilecache.rainviewer.com https://images.data.gov.sg; media-src 'self' blob:; connect-src 'self' https://server.arcgisonline.com https://tile.openstreetmap.org https://tiles.openfreemap.org https://api.wheretheiss.at https://nominatim.openstreetmap.org https://earthquake.usgs.gov https://eonet.gsfc.nasa.gov https://tilecache.rainviewer.com https://images.data.gov.sg https://api.data.gov.sg https://api.rainviewer.com https://celestrak.org https://isc.sans.edu https://api.ransomware.live https://feodotracker.abuse.ch https://ipwho.is https://*.workers.dev https://*.trycloudflare.com https://en.wikipedia.org https://router.project-osrm.org https://dns.google https://api.open-meteo.com https://stat.ripe.net https://internetdb.shodan.io https://onionoo.torproject.org https://api.llama.fi; object-src 'none'; base-uri 'self'; form-action 'self' mailto:;">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>CyberDeckOS v2.5.0 Complete Operator Field Manual — Anonymity, VPN, ProxyChains, Anti-DDoS &amp; OSINT Guide | FuturisticSoftwares</title>
+  <meta name="description" content="Official CyberDeckOS PROFESSIONAL v2.5.0 Complete Operator Field Manual: step-by-step guide to Maximum Anonymity, CYBER // ANONYMOUS MODE, WireGuard & CloudWARP VPN, ProxyChains-NG Studio, CyberShield 4-Layer Anti-DDoS Defense, CyberTrace OSINT, CyberSentry Tracker & CyberUnmask Attribution Lab.">
+  <meta name="author" content="Cabin Castle — Team White Hat">
+  <meta name="theme-color" content="#03070e">
+  <link rel="canonical" href="https://futuristicsoftwares.github.io/cyberdeckos-guide.html">
+  <link rel="icon" type="image/svg+xml" href="assets/img/favicon.svg">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Orbitron:wght@600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="assets/css/tokens.css">
+  <link rel="stylesheet" href="assets/css/base.css">
+  <link rel="stylesheet" href="assets/css/hud.css">
+  <link rel="stylesheet" href="assets/css/components.css">
+  <link rel="stylesheet" href="assets/css/pages.css">
+  <link rel="stylesheet" href="assets/css/universal-devices.css">
+  <link rel="stylesheet" href="assets/css/hud-widgets.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to CyberDeckOS Operator Manual</a>
+  <canvas id="holo-bg-canvas" aria-hidden="true"></canvas>
+
+  <div class="hud-topbar" role="region" aria-label="System telemetry status">
+    <div class="container hud-topbar__inner">
+      <div class="hud-topbar__group">
+        <button type="button" class="hud-pill hud-pill--shield" data-open-security>
+          <span class="hud-diode" aria-hidden="true"></span>
+          <span>SHIELD: ZERO-LEAK</span>
+        </button>
+        <span id="hud-stardate-clock" class="hud-topbar__hide-sm">SYS // SYNCING UTC</span>
+        <span id="hud-fps-readout" class="hud-topbar__hide-sm">60 FPS</span>
+      </div>
+      <div class="hud-topbar__group">
+        <span class="hud-topbar__hide-sm">FIELD MANUAL // CYBERDECKOS v2.5.0 CYBERSHIELD APEX</span>
+      </div>
+    </div>
+    <div id="hud-scroll-gauge" class="hud-scroll-gauge" aria-hidden="true"></div>
+  </div>
+
+  <header class="hud-header">
+    <div class="container hud-header__inner">
+      <a class="hud-brand" href="index.html">
+        <img class="hud-brand__logo" src="assets/img/logo-mark.svg" alt="FuturisticSoftwares HUD emblem" width="38" height="38">
+        <span class="hud-brand__text">
+          <span class="hud-brand__name">FuturisticSoftwares</span>
+          <span class="hud-brand__sub">White Hat Developer</span>
+        </span>
+      </a>
+      <nav id="hud-primary-nav" class="hud-nav" aria-label="Primary navigation">
+        <a class="hud-nav__link" href="index.html"><span class="hud-nav__code">01</span> Command Deck</a>
+        <a class="hud-nav__link" href="gallery.html"><span class="hud-nav__code">02</span> Crafts &amp; Gallery</a>
+        <a class="hud-nav__link" href="store.html"><span class="hud-nav__code">03</span> Store</a>
+        <a class="hud-nav__link" href="security.html"><span class="hud-nav__code">04</span> Security</a>
+        <a class="hud-nav__link" href="about.html"><span class="hud-nav__code">05</span> About</a>
+        <a class="hud-nav__link" href="cyberdeckos.html" aria-current="page"><span class="hud-nav__code">06</span> CyberDeckOS</a>
+        <button type="button" class="hud-nav__link hud-nav__link--navshare" data-open-navshare aria-label="Open GPS Voice Navigator and Live Location Share"><span class="hud-nav__code">07</span> Nav &amp; Share</button>
+      </nav>
+      <div class="hud-header__actions">
+        <button type="button" id="hud-menu-toggle" class="hud-menu-toggle" aria-expanded="false" aria-controls="hud-primary-nav" aria-label="Toggle navigation menu">≡</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="site-main">
+    <section class="page-banner">
+      <div class="container">
+        <div class="page-banner__box">
+          <div class="hud-eyebrow">Official Documentation // CyberDeckOS PROFESSIONAL v2.5.0 (CyberShield Apex)</div>
+          <h1>Complete Operator <span class="text-prism">Field Manual</span></h1>
+          <p class="hud-section-desc">
+            End-to-end operational handbook for running <strong>CyberDeckOS</strong> at full capability: layered anonymity &amp; identity masking,
+            <strong>13 CYBER // ANONYMOUS MODE v3.7</strong>, <strong>23 WireGuard &amp; CloudWARP VPN Hub</strong>,
+            <strong>28 ProxyChains-NG Studio</strong>, <strong>30 CyberShield 4-Layer Anti-DDoS Defender</strong>, and lawful attacker tracing with
+            <strong>25 CyberTrace OSINT</strong>, <strong>27 CyberSentry Tracker</strong>, and <strong>29 CyberUnmask Attribution Lab</strong>.
+          </p>
+          <div class="hud-btn-row mt-md">
+            <a class="hud-btn hud-btn--primary" href="#sec-anonymity">01 Anonymity Playbook</a>
+            <a class="hud-btn hud-btn--ghost" href="#sec-vpn">02 WireGuard &amp; CloudWARP</a>
+            <a class="hud-btn hud-btn--ghost" href="#sec-proxychains">03 ProxyChains-NG</a>
+            <a class="hud-btn hud-btn--ghost" href="#sec-antiddos">04 Anti-DDoS Defense</a>
+            <a class="hud-btn hud-btn--ghost" href="#sec-osint">05 Trace Attackers (OSINT)</a>
+            <a class="hud-btn hud-btn--ghost" href="cyberdeckos.html">← Back to CyberDeckOS</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 1: Layered Anonymity -->
+    <section id="sec-anonymity" class="section">
+      <div class="container">
+        <div class="hud-section-head">
+          <div>
+            <div class="hud-eyebrow">Chapter 01 // Multi-Layer Privacy &amp; Identity Masking</div>
+            <h2>How to Stay 100% Anonymous &amp; Avoid Tunnel Loops</h2>
+          </div>
+          <span class="hud-tag hud-tag--emerald">FAIL-CLOSED • 0 REAL-ISP LEAKS</span>
+        </div>
+
+        <div class="hud-grid hud-grid--2">
+          <article class="hud-card">
+            <div class="hud-card__kicker">SAFE SECURITY STACKING ORDER</div>
+            <h3>6-Layer CyberDeckOS Privacy Architecture</h3>
+            <ul class="hud-list">
+              <li><strong>Layer 1 (Optional Outer VPN):</strong> Connect <code>23 VPN Hub</code> (<code>1-Click Free WG-WARP</code> or ProtonVPN/Mullvad <code>.conf</code>) <em>first</em> so your ISP only sees encrypted WireGuard traffic.</li>
+              <li><strong>Layer 2 (Fail-Closed Tor Shield):</strong> Open <code>13 CYBER // ANONYMOUS MODE</code> and click <strong>[1] ENGAGE ANONYMOUS</strong>. All TCP &amp; DNS route through Tor (<code>9040</code>/<code>5353</code>); IPv6, HTTP/3 QUIC, DoT, and WebRTC UDP are dropped at the kernel.</li>
+              <li><strong>Layer 3 (Multi-Identity Persona):</strong> Pick slots <code>ID-01 CH</code>–<code>ID-05 US</code> or <strong>[3] CHANGE IDENTITY (NEW IP)</strong> to rotate Tor exit IP, hostname, timezone, locale, and User-Agent.</li>
+              <li><strong>Layer 4 (Hardened Browser):</strong> Browse in <code>01 CyberBrowser v3.1 HYPER-TURBO</code> (150+ tracker blocker + auto-synced Anonymous Shield).</li>
+              <li><strong>Layer 5 (CLI Multi-Hop):</strong> Run terminal scanners through <code>proxychains4</code> with <code>proxy_dns</code> enabled.</li>
+              <li><strong>Layer 6 (Zero-Trace Cleanup):</strong> Run <code>cyberdeck wipe</code> after every session to scrub browser cache/cookies, shell history, clipboard, DNS cache, and RAM workspace.</li>
+            </ul>
+          </article>
+
+          <article class="hud-card">
+            <div class="hud-card__kicker">CRITICAL CONFIGURATION WARNINGS</div>
+            <h3>Common Mistakes That Break Browsing (Fixed in v2.5.0)</h3>
+            <ul class="hud-list">
+              <li><strong>NEVER put <code>127.0.0.1:9050</code> in the Residential Proxy box:</strong> <code>127.0.0.1:9050</code> is Tor itself. Chaining Tor into <code>127.0.0.1:9050</code> causes Tor to reject loopback exit traffic (<code>ERR_TUNNEL_CONNECTION_FAILED</code>). Click <strong>TOR-ONLY</strong> unless you have a real <em>external</em> residential proxy IP:PORT! (v3.7+ now auto-heals this mistake automatically.)</li>
+              <li><strong>Don't register CloudWARP while Tor is already blocking UDP:</strong> Connect CloudWARP or <code>1-Click WG-WARP</code> first, then engage Anonymous Mode for <code>VPN → Tor</code> layering.</li>
+              <li><strong>Don't duplicate <code>127.0.0.1:9050</code> in ProxyChains:</strong> One Tor hop already builds a 3-hop onion circuit (Guard → Middle → Exit). v1.1+ auto-deduplicates hops cleanly.</li>
+              <li><strong>Verify zero leaks anytime:</strong> Click <strong>[4] DEEP LEAK AUDIT</strong> inside Anonymous Mode and check CyberConky <code>[01]</code> shows <code>0 REAL-ISP LEAK</code>.</li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 2: WireGuard & CloudWARP -->
+    <section id="sec-vpn" class="section">
+      <div class="container">
+        <div class="hud-section-head">
+          <div>
+            <div class="hud-eyebrow">Chapter 02 // 23 VPN, WireGuard &amp; CloudWARP Tunnel Hub v1.2</div>
+            <h2>Importing WireGuard <code>.conf</code>, CloudWARP &amp; Tunnels</h2>
+          </div>
+          <span class="hud-tag">NO ROOT FOLDER LOCKS</span>
+        </div>
+
+        <div class="hud-grid hud-grid--3">
+          <article class="hud-card">
+            <div class="hud-card__kicker">OPTION A — INSTANT FREE VPN</div>
+            <h3>1-Click Free WG-WARP Full Tunnel</h3>
+            <ol class="hud-list">
+              <li>Open <strong>23 VPN, WireGuard &amp; CloudWARP</strong> (<code>cyberdeck-vpn gui</code>).</li>
+              <li>Click <strong>1-CLICK FREE WG-WARP .CONF</strong> — builds a validated IPv4 full-tunnel profile (<code>0.0.0.0/0</code>) at <code>/etc/wireguard/wg-warp.conf</code>.</li>
+              <li>Select <code>wg-warp</code> and click <strong>▶ CONNECT WIREGUARD</strong>.</li>
+              <li>Click <strong>VERIFY LIVE IP</strong> to confirm your public exit IP changed.</li>
+            </ol>
+          </article>
+
+          <article class="hud-card">
+            <div class="hud-card__kicker">OPTION B — YOUR PROVIDER .CONF</div>
+            <h3>ProtonVPN, Mullvad, IVPN or VPS</h3>
+            <ol class="hud-list">
+              <li>Download a complete <code>.conf</code> file containing both <code>[Interface]</code> and <code>[Peer]</code> sections into <code>~/WireGuard-Configs/</code> or <code>~/Downloads/</code>.</li>
+              <li><em>Never import a bare <code>.key</code>/<code>.pub</code> file from <code>GENERATE KEYPAIR</code></em> — keypairs alone have no peer endpoint.</li>
+              <li>Click <strong>IMPORT .CONF</strong> or <strong>PASTE / CREATE .CONF</strong>, then click <strong>▶ CONNECT WIREGUARD</strong>.</li>
+              <li><code>/etc/wireguard</code> is now <code>0750 root:sudo</code> (browseable by <code>whitehat</code> without permission errors).</li>
+            </ol>
+          </article>
+
+          <article class="hud-card">
+            <div class="hud-card__kicker">OPTION C — CLOUDWARP, OVPN &amp; SSH</div>
+            <h3>CloudWARP, CF Tunnel &amp; SSH SOCKS5</h3>
+            <ul class="hud-list">
+              <li><strong>CloudWARP (1.1.1.1):</strong> Pick <code>warp</code> or <code>warp+doh</code> and click <strong>CONNECT CLOUDWARP</strong> (auto-falls back to kernel <code>wgcf</code> if <code>warp-cli</code> is blocked).</li>
+              <li><strong>Cloudflare Tunnel:</strong> Enter <code>http://127.0.0.1:8765</code> → <strong>START QUICK TUNNEL</strong> for instant HTTPS sharing.</li>
+              <li><strong>SSH SOCKS5:</strong> Enter <code>user@vps-host</code> + port <code>1080</code> → <strong>OPEN SOCKS5</strong> for encrypted dynamic tunneling.</li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 3: ProxyChains-NG -->
+    <section id="sec-proxychains" class="section">
+      <div class="container">
+        <div class="hud-section-head">
+          <div>
+            <div class="hud-eyebrow">Chapter 03 // 28 ProxyChains-NG Studio v1.1 (Kali / Parrot Class)</div>
+            <h2>Multi-Hop Proxychaining Without DNS Leaks</h2>
+          </div>
+          <span class="hud-tag">DYNAMIC_CHAIN + PROXY_DNS</span>
+        </div>
+
+        <div class="hud-card">
+          <ol class="hud-list">
+            <li>Launch Desktop <strong>28 ProxyChains-NG Studio</strong> (<code>cyberdeck proxychains</code>).</li>
+            <li>Keep <code>dynamic_chain</code> and <code>proxy_dns (Zero DNS Leak)</code> enabled with <code>HOP 01 | SOCKS5 127.0.0.1:9050</code>.</li>
+            <li>Add an additional verified external SOCKS5/HTTP hop (or click <strong>Import Verified Anon Relays</strong> after running <code>cyber-anonymous proxy-scan</code>) — duplicate hops are blocked automatically.</li>
+            <li>Click <strong>SAVE /etc/proxychains4.conf</strong>, then click <strong>⚡ TEST CHAIN &amp; LIVE EXIT IP</strong> to verify your chained exit IP and <code>Tor Verified: YES</code>.</li>
+            <li>Use <strong>🌐 Proxied CyberBrowser</strong> (launches with native Zero-DNS-Leak <code>--proxy-server</code> flags so Chromium never crashes) or run CLI tools: <code>proxychains4 curl https://ipwho.is/</code> and <code>proxychains4 nmap -sT -Pn -top-ports 100 &lt;authorized-target&gt;</code>.</li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 4: CyberShield Anti-DDoS -->
+    <section id="sec-antiddos" class="section">
+      <div class="container">
+        <div class="hud-section-head">
+          <div>
+            <div class="hud-eyebrow">Chapter 04 // 30 CyberShield Enterprise Anti-DDoS Defender v1.1</div>
+            <h2>4-Layer Real Website DDoS Defense (100% Defensive — Zero Botnets)</h2>
+          </div>
+          <span class="hud-tag hud-tag--emerald">KERNEL + L7 + ANYCAST + SERVER KIT</span>
+        </div>
+
+        <div class="hud-grid hud-grid--2">
+          <article class="hud-card">
+            <div class="hud-card__kicker">LAYERS 1 &amp; 2 — HOST &amp; SCRUBBING PROXY</div>
+            <h3>Immediate CyberDeckOS Protection</h3>
+            <ol class="hud-list">
+              <li>Open Desktop <strong>30 CyberShield Anti-DDoS</strong> (<code>cyberdeck antiddos</code>).</li>
+              <li>Click <strong>🛡 ENGAGE KERNEL ANTI-DDOS SHIELD</strong> to enable SYN cookies (<code>tcp_syncookies=1</code>), strict <code>rp_filter</code>, malformed TCP flag drops, and SYN/ICMP rate-limiting.</li>
+              <li>Click <strong>⚡ SYNC LIVE BOTNET C2 BLOCKLIST</strong> to drop live Feodo Tracker &amp; Blocklist.de botnet C2 IPs directly in kernel firewall chain <code>CYBER_ANTIDDOS_BL</code> (or ban specific hostile IPs via <strong>KERNEL DROP IP</strong>).</li>
+              <li>Enter your authorized Origin URL (e.g., <code>http://127.0.0.1:8765</code>), port <code>8088</code>, and max RPS (<code>15 req/s</code>), then click <strong>▶ START L7 SCRUBBING PROXY</strong> to filter Slowloris, HTTP floods, and hostile scanners before forwarding clean traffic.</li>
+            </ol>
+          </article>
+
+          <article class="hud-card">
+            <div class="hud-card__kicker">LAYERS 3 &amp; 4 — WATCHDOG, ANYCAST &amp; PRODUCTION SERVER KIT</div>
+            <h3>Defending Public Websites Under Active Flood</h3>
+            <ol class="hud-list">
+              <li>On <strong>02 // Live Watchdog &amp; Anycast Edge API</strong>, enter your website URL and click <strong>📡 START LIVE TARGET WATCHDOG (5s)</strong> (Tor-compatible in v1.1!).</li>
+              <li>If your site uses Cloudflare and suffers a volumetric multi-Gbps flood, paste your own Cloudflare Zone ID &amp; RAM-only API Token and click <strong>🔥 ACTIVATE CLOUDFLARE UNDER-ATTACK</strong>.</li>
+              <li>On <strong>03 // Deployable Server Hardening Kit</strong>, enter your domain &amp; Origin IP and click <strong>📦 GENERATE 4-FILE PRODUCTION ANTI-DDOS SERVER KIT</strong> — then deploy <code>01-sysctl-antiddos.conf</code>, <code>02-nftables-synproxy-shield.nft</code>, <code>03-nginx-l7-antiddos.conf</code>, and <code>04-cloudflare-origin-lock.sh</code> directly onto the web server you are protecting.</li>
+            </ol>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 5: Lawful Attacker Attribution & Forensics -->
+    <section id="sec-osint" class="section">
+      <div class="container">
+        <div class="hud-section-head">
+          <div>
+            <div class="hud-eyebrow">Chapter 05 // 25 CyberTrace • 27 CyberSentry • 29 CyberUnmask</div>
+            <h2>How to Trace Attackers Lawfully With Zero-Contact OPSEC</h2>
+          </div>
+          <span class="hud-tag">TOR-ROUTED • SHA-256 CERT DOSSIERS</span>
+        </div>
+
+        <div class="hud-grid hud-grid--3">
+          <article class="hud-card">
+            <div class="hud-card__kicker">25 CYBERTRACE OSINT</div>
+            <h3>Passive Origin &amp; PTR Forensics</h3>
+            <ul class="hud-list">
+              <li>Engage <strong>Anonymous Mode</strong> first so all probes auto-route via Tor SOCKS5 with zero direct packets to the attacker.</li>
+              <li>Enter an attacking IPv4 or domain → queries 8 authoritative registries in parallel (RIPEstat WHOIS/BGP/Upstreams/Abuse, Shodan InternetDB, Tor Onionoo, <code>crt.sh</code> CT SANs, SANS ISC, Google DoH).</li>
+              <li>Reads the plain-English <strong>PTR Forensic Decoder</strong>, checks <strong>Passive Origin Candidates</strong> (<code>SPF</code>/<code>MX</code>/<code>crt.sh</code>), runs <code>exiftool</code>/<code>mat2</code> file forensics, and locks coordinates into <strong>CyberWorld 3D Map</strong>.</li>
+            </ul>
+          </article>
+
+          <article class="hud-card">
+            <div class="hud-card__kicker">27 CYBERSENTRY TRACKER</div>
+            <h3>Fingerprint &amp; VPN-Hop Correlator</h3>
+            <ul class="hud-list">
+              <li>Load your website's <code>visitor-telemetry.json</code> log in <strong>Tab 2</strong> to cluster sessions sharing the same Digital Fingerprint (<code>FP-...</code>) across multiple rotating IPs.</li>
+              <li>Automatically flags RFC 5737 test/bogon ranges vs. real public origins and computes a <code>0–100</code> threat risk score.</li>
+              <li>Launch <strong>CyberDeck NetWatch</strong> (<code>cyberdeck netwatch</code>) to inspect real-time PID-to-remote-IP sockets on your machine.</li>
+            </ul>
+          </article>
+
+          <article class="hud-card">
+            <div class="hud-card__kicker">29 CYBERUNMASK LAB</div>
+            <h3>VPN / Proxy / Router Attribution</h3>
+            <ul class="hud-list">
+              <li>Classifies Commercial VPNs, Tor Exits, Compromised Routers (ports <code>23</code>/<code>7547</code>/<code>8291</code>), Bulletproof VPSs, and Direct ISPs automatically.</li>
+              <li>Load Apache/Nginx/Cloudflare access logs in <strong>Tab 2</strong> for a 24-hour UTC operator timezone heatmap &amp; VPN-drop multi-IP correlation.</li>
+              <li>Export a SHA-256-sealed <strong>CERT / Law-Enforcement Data Preservation &amp; Subpoena Brief</strong> in <strong>Tab 3</strong> (PNP-ACG, NBI-CCD, DICT CERT-PH, CISA, FBI IC3, INTERPOL).</li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 6: Zero-Click Auto-Sync -->
+    <section class="section">
+      <div class="container">
+        <div class="hud-card">
+          <div class="hud-card__kicker">Chapter 06 // Zero-Click Automatic Boot Sync &amp; CLI Reference</div>
+          <h3>Always Up-to-Date Without Manual Clicking</h3>
+          <p class="hud-section-desc">
+            Starting with <strong>CyberDeckOS v2.5.0 (CyberShield Apex)</strong>, <code>cyberdeck-autosync.service</code> automatically checks the latest official GitHub commit SHAs once after network-online on boot (under 1 second when already current) and syncs any new apps, boot splash animations, or security fixes automatically — no manual clicking required. You can also trigger an immediate sync anytime via <code>cyberdeck --update</code> or open this manual offline inside CyberDeckOS via Desktop <strong>31 CyberDeckOS Field Manual</strong> (<code>cyberdeck manual</code>).
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="hud-footer">
+    <div class="container hud-footer__inner">
+      <div class="hud-footer__copy">© 2026 FuturisticSoftwares (Cabin Castle / Team White Hat) — CyberDeckOS PROFESSIONAL v2.5.0 CyberShield Apex</div>
+      <div class="hud-footer__links">
+        <a href="cyberdeckos.html">CyberDeckOS</a>
+        <a href="security.html">Security</a>
+        <a href="privacy-policy.html">Privacy</a>
+        <a href="terms.html">Terms</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="assets/data/cms-published.js?v=13156"></script>
+  <script src="assets/js/hud-shell.js?v=13156"></script>
+  <script src="assets/js/network-telemetry.js"></script>
+  <script src="assets/js/world-ops.js?v=13155"></script>
+</body>
+</html>

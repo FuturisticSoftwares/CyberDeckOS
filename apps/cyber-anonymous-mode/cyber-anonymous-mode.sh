@@ -40,7 +40,7 @@
 set -euo pipefail
 
 APP_TITLE="CYBER // ANONYMOUS MODE"
-APP_VERSION="3.5.0"
+APP_VERSION="3.7.0"
 STATE_DIR="/run/cyber-anonymous"
 BACKUP_DIR="${STATE_DIR}/backup"
 CONF_DIR="/etc/cyberdeck"
@@ -848,11 +848,13 @@ apply_network_shield() {
       fi
     done < <(run_root wg show all endpoints 2>/dev/null || true)
   fi
-  # Allow Cloudflare WARP WireGuard transport ports when WARP active
+  # Allow Cloudflare WARP WireGuard transport + registration API when WARP active
   if ip link show CloudflareWARP >/dev/null 2>&1 || ip link show cloudwarp >/dev/null 2>&1 || pgrep -x warp-svc >/dev/null 2>&1; then
-    for wport in 2408 500 1701 4500; do
+    for wport in 2408 500 1701 4500 443; do
       run_root iptables -A "${FLT_CHAIN}" -p udp -d 162.159.192.0/20 --dport "${wport}" -j ACCEPT 2>/dev/null || true
     done
+    run_root iptables -A "${FLT_CHAIN}" -p tcp -d 162.159.192.0/20 --dport 443 -j ACCEPT 2>/dev/null || true
+    run_root iptables -t nat -I "${NAT_CHAIN}" 2 -d 162.159.192.0/20 -j RETURN 2>/dev/null || true
   fi
   for net in ${NON_TOR}; do
     run_root iptables -A "${FLT_CHAIN}" -d "${net}" -j ACCEPT
@@ -1149,6 +1151,18 @@ do_proxy_engage() {
   fi
   local host="${addr%%:*}"
   local port="${addr##*:}"
+  local host_lc="${host,,}"
+
+  # Prevent fatal Tor -> 127.0.0.1:9050 self-loop (Tor blocks loopback exits, causing ERR_TUNNEL_CONNECTION_FAILED in browsers!)
+  if [[ "${host_lc}" == "127.0.0.1" || "${host_lc}" == "localhost" || "${host_lc}" == "::1" || "${host_lc}" == "0.0.0.0" ]]; then
+    if [[ "${port}" == "${SOCKS_PORT}" || "${port}" == "${TRANS_PORT}" || "${port}" == "${BRIDGE_PORT}" ]]; then
+      printf "${C_YLW}[AUTO-FIXED]${C_RST} %s:%s is already your local Tor engine! Chaining Tor -> 127.0.0.1:%s creates a self-loop.\n" "${host}" "${port}" "${port}"
+      printf "             Switched cleanly to PURE TOR SHIELD so CyberBrowser & Chromium browse smoothly with 0 leaks.\n"
+      printf "             (Enter an EXTERNAL residential proxy IP:PORT only when adding a 2nd hop after Tor.)\n"
+      do_proxy_off
+      return 0
+    fi
+  fi
 
   # Always ensure Tor shield is engaged first so real ISP NEVER touches any Public or Residential proxy!
   if ! is_active; then
@@ -1579,9 +1593,22 @@ print(f"{CYN}╚═════════════════════�
 PY
 }
 
+heal_loopback_relay_if_broken() {
+  # Auto-heal any broken loopback residential self-loop (e.g. TOR -> 127.0.0.1:9050) that blocks CyberBrowser!
+  if [[ -f "${RELAY_STATE_FILE}" ]] && grep -qE '"addr":[[:space:]]*"(127\.0\.0\.1|localhost|::1):(9050|9040|1088)"' "${RELAY_STATE_FILE}" 2>/dev/null; then
+    stop_relay_bridge
+    set_profile_kv "relay_enabled" "false"
+    set_profile_kv "relay_proto" ""
+    set_profile_kv "relay_addr" ""
+    run_root rm -f "${RELAY_STATE_FILE}"
+    append_anon_log "AUTO-HEAL -> Cleared broken 127.0.0.1:9050 residential self-loop (Pure Tor browsing restored!)"
+  fi
+}
+
 do_start() {
   init_state_dir
   ensure_profile_cfg
+  heal_loopback_relay_if_broken
   capture_real_origin_if_direct
   local cc
   cc="$(get_profile_val country AUTO)"
@@ -1666,6 +1693,7 @@ do_decoy_cycle() {
 }
 
 do_sync_tunnels() {
+  heal_loopback_relay_if_broken
   if is_active; then
     apply_network_shield
     append_anon_log "TUNNEL SYNC -> VPN/WireGuard/CloudWARP rules synced inside Fail-Closed Shield"
@@ -1712,6 +1740,7 @@ do_set_policy() {
 }
 
 do_changeid() {
+  heal_loopback_relay_if_broken
   if ! is_active; then
     printf "${C_YLW}[CYBER-ANON]${C_RST} System was in STANDBY — auto-engaging ${C_MAG}${APP_TITLE}${C_RST} first so identity & IP truly change!\n"
     do_start

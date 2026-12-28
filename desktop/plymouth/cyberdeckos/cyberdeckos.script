@@ -1,8 +1,8 @@
-// CyberDeckOS PROFESSIONAL — Unified Holographic Plymouth Boot Splash
-// Visual Identity: Deep Space Black (#000014), Neon Cyan (#00f0ff), Electric Violet (#9b00ff)
+// CyberDeckOS PROFESSIONAL v2.5.0 (CyberShield Apex) — Unified Holographic Plymouth Boot Splash
+// Visual Identity: Deep Space Black (#020612), Cryo Cyan (#38ecff), Emerald (#6aff9c), Electric Violet (#9b00ff)
 
-Window.SetBackgroundTopColor(0.0, 0.0, 0.08);
-Window.SetBackgroundBottomColor(0.0, 0.02, 0.10);
+Window.SetBackgroundTopColor(0.01, 0.025, 0.07);
+Window.SetBackgroundBottomColor(0.0, 0.01, 0.04);
 
 bg_img = Image("background.png");
 bg_scaled = bg_img.Scale(Window.GetWidth(), Window.GetHeight());
@@ -10,46 +10,79 @@ bg_sprite = Sprite(bg_scaled);
 bg_sprite.SetPosition(0, 0, -100);
 
 cx = Window.GetWidth() / 2;
-cy = Window.GetHeight() / 2;
+cy = Window.GetHeight() / 2 - 20;
 
 ring_outer_img = Image("ring-outer.png");
 ring_inner_img = Image("ring-inner.png");
 logo_img = Image("logo.png");
+if (logo_img.GetWidth() > 140) {
+    logo_img = logo_img.Scale(128, 128);
+}
 
 ring_outer_sprite = Sprite();
 ring_inner_sprite = Sprite();
 logo_sprite = Sprite(logo_img);
 logo_sprite.SetPosition(cx - logo_img.GetWidth() / 2, cy - logo_img.GetHeight() / 2, 20);
 
-progress_bar_bg = Image.Text("CYBERDECK OS // INITIALIZING HARDENED KERNEL & HOLOGRAPHIC HUD", 0.0, 0.94, 1.0, 1.0, "JetBrains Mono Bold 12");
+title_img = Image.Text("CYBERDECK OS PROFESSIONAL v2.5.0", 0.22, 0.93, 1.0, 1.0, "JetBrains Mono Bold 15");
+title_sprite = Sprite(title_img);
+title_sprite.SetPosition(cx - title_img.GetWidth() / 2, cy + 146, 30);
+
+sub_img = Image.Text("CYBERSHIELD APEX  •  FUTURISTICSOFTWARES.DEV  •  WHITE HAT OS", 0.42, 1.0, 0.61, 1.0, "JetBrains Mono Bold 10");
+sub_sprite = Sprite(sub_img);
+sub_sprite.SetPosition(cx - sub_img.GetWidth() / 2, cy + 172, 30);
+
+progress_bar_bg = Image.Text("INITIALIZING HARDENED KERNEL, ZERO-LEAK TOR SHIELD & HOLOGRAPHIC HUD...", 0.55, 0.85, 0.98, 1.0, "JetBrains Mono 10");
 progress_sprite = Sprite(progress_bar_bg);
-progress_sprite.SetPosition(cx - progress_bar_bg.GetWidth() / 2, cy + 170, 30);
+progress_sprite.SetPosition(cx - progress_bar_bg.GetWidth() / 2, cy + 216, 30);
+
+// Animated Boot Progress Bar
+bar_w = 340;
+bar_h = 5;
+bar_track_img = Image("ring-inner.png").Scale(bar_w, bar_h);
+bar_fill_sprite = Sprite();
+bar_progress = 0.08;
 
 angle = 0.0;
 tick = 0;
 
 fun refresh_callback() {
     tick++;
-    angle += 0.028;
+    angle += 0.032;
 
     rot_out = ring_outer_img.Rotate(angle);
     ring_outer_sprite.SetImage(rot_out);
     ring_outer_sprite.SetPosition(cx - rot_out.GetWidth() / 2, cy - rot_out.GetHeight() / 2, 5);
 
-    rot_in = ring_inner_img.Rotate(-angle * 1.45);
+    rot_in = ring_inner_img.Rotate(-angle * 1.55);
     ring_inner_sprite.SetImage(rot_in);
     ring_inner_sprite.SetPosition(cx - rot_in.GetWidth() / 2, cy - rot_in.GetHeight() / 2, 10);
 
-    pulse = 0.78 + 0.22 * Math.Sin(tick * 0.08);
+    pulse = 0.80 + 0.20 * Math.Sin(tick * 0.09);
     logo_sprite.SetOpacity(pulse);
+
+    if (bar_progress < 0.96) {
+        bar_progress += 0.0022;
+    }
+    fill_w = Math.Int(bar_w * bar_progress);
+    if (fill_w < 12) fill_w = 12;
+    bar_spr_img = Image.Text("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━", 0.22, 0.93, 1.0, 0.95, "JetBrains Mono Bold 8").Crop(0, 0, fill_w, 12);
+    bar_fill_sprite.SetImage(bar_spr_img);
+    bar_fill_sprite.SetPosition(cx - bar_w / 2, cy + 196, 28);
 }
 
 Plymouth.SetRefreshFunction(refresh_callback);
 
-fun message_callback(text) {
-    msg_img = Image.Text(text, 0.61, 0.0, 1.0, 1.0, "JetBrains Mono 11");
-    progress_sprite.SetImage(msg_img);
-    progress_sprite.SetPosition(cx - msg_img.GetWidth() / 2, cy + 170, 30);
+fun boot_progress_callback(duration, progress) {
+    if (progress > bar_progress) {
+        bar_progress = progress;
+    }
 }
+Plymouth.SetBootProgressFunction(boot_progress_callback);
 
+fun message_callback(text) {
+    msg_img = Image.Text(text, 0.42, 1.0, 0.61, 1.0, "JetBrains Mono 10");
+    progress_sprite.SetImage(msg_img);
+    progress_sprite.SetPosition(cx - msg_img.GetWidth() / 2, cy + 216, 30);
+}
 Plymouth.SetMessageFunction(message_callback);

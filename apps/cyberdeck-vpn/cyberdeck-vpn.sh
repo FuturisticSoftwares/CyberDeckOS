@@ -16,7 +16,7 @@
 set -euo pipefail
 
 APP_TITLE="CYBERDECK VPN & TUNNEL HUB"
-APP_VERSION="1.1.0"
+APP_VERSION="1.2.0"
 STATE_DIR="/run/cyberdeck-vpn"
 STATUS_JSON="${STATE_DIR}/status.json"
 EVENTS_LOG="${STATE_DIR}/events.log"
@@ -47,7 +47,19 @@ run_root() {
 init_dirs() {
   run_root mkdir -p "${STATE_DIR}" "${WG_DIR}" "${OVPN_DIR}" "${WGCF_DIR}"
   run_root chmod 755 "${STATE_DIR}"
-  run_root chmod 700 "${WG_DIR}" "${WGCF_DIR}"
+  # Keep /etc/wireguard browseable by sudo/admin users (0750 root:sudo) while individual keys stay 0600!
+  run_root chgrp sudo "${WG_DIR}" 2>/dev/null || true
+  run_root chmod 750 "${WG_DIR}"
+  run_root chmod 700 "${WGCF_DIR}"
+  # User-accessible drop folder for easy WireGuard .conf import without root restrictions
+  local real_user="${SUDO_USER:-${USER:-whitehat}}"
+  local user_home
+  user_home="$(getent passwd "${real_user}" 2>/dev/null | cut -d: -f6 || echo "/home/${real_user}")"
+  if [[ -d "${user_home}" ]]; then
+    run_root mkdir -p "${user_home}/WireGuard-Configs"
+    run_root chown "${real_user}:${real_user}" "${user_home}/WireGuard-Configs" 2>/dev/null || true
+    run_root chmod 755 "${user_home}/WireGuard-Configs" 2>/dev/null || true
+  fi
 }
 
 REAL_ORIGIN_FILE="/run/cyber-anonymous/real_origin.json"
@@ -513,6 +525,14 @@ cmd_wg_import() {
     printf "${C_RED}[ERROR]${C_RST} WireGuard config file not found: ${src}\n" >&2
     exit 1
   fi
+  # Validate that file is a REAL WireGuard .conf ([Interface] + [Peer]) and NOT a bare .key/.pub keypair file!
+  if ! run_root grep -qi '^[[:space:]]*\[Interface\]' "${src}" || ! run_root grep -qi '^[[:space:]]*\[Peer\]' "${src}"; then
+    printf "${C_RED}[INVALID WIREGUARD FILE]${C_RST} '${src}' is NOT a complete WireGuard .conf profile (missing [Interface] or [Peer]).\n" >&2
+    printf "  • A bare key file from 'GENERATE KEYPAIR' (.key/.pub) cannot be connected directly.\n" >&2
+    printf "  • Solution 1 (Instant Free VPN): Click '1-CLICK FREE WG-WARP .CONF' to auto-generate a ready full-tunnel profile!\n" >&2
+    printf "  • Solution 2 (Your VPN Provider): Download a complete .conf from ProtonVPN, Mullvad, IVPN, or your VPS into ~/WireGuard-Configs/ and click IMPORT .CONF.\n" >&2
+    exit 1
+  fi
   if [[ -z "${name}" ]]; then
     name="$(basename "${src}" .conf)"
   fi
@@ -522,15 +542,12 @@ cmd_wg_import() {
   run_root cp -f "${src}" "${WG_DIR}/${name}.conf"
   run_root sed -i 's/\r$//' "${WG_DIR}/${name}.conf"
   run_root chmod 600 "${WG_DIR}/${name}.conf"
-  if ! run_root grep -qi '^\[Interface\]' "${WG_DIR}/${name}.conf" || ! run_root grep -qi '^\[Peer\]' "${WG_DIR}/${name}.conf"; then
-    printf "${C_YLW}[WARN]${C_RST} Imported ${WG_DIR}/${name}.conf, but check that it contains valid [Interface] and [Peer] sections!\n"
-  fi
   if ! run_root grep -qiE 'AllowedIPs.*0\.0\.0\.0/0' "${WG_DIR}/${name}.conf"; then
     printf "${C_YLW}[NOTICE]${C_RST} Profile '${name}' does not set 'AllowedIPs = 0.0.0.0/0' (split-tunnel). Websites like whatismyipaddress.com only change IP when AllowedIPs includes 0.0.0.0/0.\n"
   fi
-  append_vpn_event "WIREGUARD IMPORT -> Profile '${name}' installed (0600, root-verified)"
+  append_vpn_event "WIREGUARD IMPORT -> Profile '${name}' installed (0600, validated)"
   probe_and_publish
-  printf "${C_GRN}[OK] Imported WireGuard profile:${C_RST} ${name} -> /etc/wireguard/${name}.conf\n"
+  printf "${C_GRN}[OK] Imported validated WireGuard profile:${C_RST} ${name} -> /etc/wireguard/${name}.conf\n"
 }
 
 cmd_wg_paste() {
@@ -648,6 +665,11 @@ cmd_wg_up() {
     printf "${C_RED}[ERROR]${C_RST} Profile /etc/wireguard/${prof}.conf not found! Import one via 'IMPORT .CONF', 'PASTE .CONF', or '1-CLICK FREE WG-WARP .CONF'.\n" >&2
     exit 1
   fi
+  if ! run_root grep -qi '^[[:space:]]*\[Interface\]' "${WG_DIR}/${prof}.conf" || ! run_root grep -qi '^[[:space:]]*\[Peer\]' "${WG_DIR}/${prof}.conf"; then
+    printf "${C_RED}[INVALID PROFILE]${C_RST} /etc/wireguard/${prof}.conf does not contain valid [Interface] & [Peer] sections (looks like a raw key file).\n" >&2
+    printf "  Tip: Click '1-CLICK FREE WG-WARP .CONF' to auto-create a working full-tunnel WireGuard profile, or paste a valid provider .conf!\n" >&2
+    exit 1
+  fi
   append_vpn_event "WIREGUARD UP -> Engaging interface '${prof}'..."
   # Prevent wg-quick failures from immutable /etc/resolv.conf (from cyber-anonymous) or missing resolvconf!
   local was_immut="false"
@@ -717,53 +739,48 @@ cmd_warp_on() {
   # Path 1: Official Cloudflare WARP Client (warp-cli + warp-svc)
   if command -v warp-cli >/dev/null 2>&1; then
     run_root systemctl enable --now warp-svc 2>/dev/null || true
+    sync_with_anonymous_shield
     sleep 1
     local st
     st="$(warp-cli --accept-tos status 2>/dev/null || warp-cli status 2>/dev/null || true)"
-    if echo "${st}" | grep -qiE "registration missing|not registered|no account"; then
+    if echo "${st}" | grep -qiE "registration missing|not registered|no account|unable"; then
       printf "${C_CYN}[CLOUDWARP]${C_RST} Registering free Cloudflare WARP device license...\n"
       warp-cli --accept-tos registration new >/dev/null 2>&1 || warp-cli --accept-tos register >/dev/null 2>&1 || true
       sleep 1
     fi
     warp-cli --accept-tos mode "${mode}" >/dev/null 2>&1 || warp-cli --accept-tos set-mode "${mode}" >/dev/null 2>&1 || true
     if warp-cli --accept-tos connect >/dev/null 2>&1; then
-      sleep 2
-      sync_with_anonymous_shield
-      local ex_info ex_ip ex_loc
-      ex_info="$(probe_vpn_exit_info)"
-      ex_ip="${ex_info%%|*}"; ex_loc="$(echo "${ex_info}" | cut -d'|' -f2)"
-      [[ -n "${ex_ip}" ]] && register_vpn_shielded_ip "${ex_ip}"
-      append_vpn_event "CLOUDWARP LIVE -> warp-cli (${mode^^}) | EXIT:${ex_ip:-1.1.1.1} (${ex_loc:-Cloudflare}) | YOUR IP SHIELDED"
-      print_status
-      return 0
+      local w_ok="false"
+      for _ in 1 2 3 4 5; do
+        sleep 1
+        st="$(warp-cli --accept-tos status 2>/dev/null || true)"
+        if echo "${st}" | grep -qi "Status update: Connected"; then
+          w_ok="true"; break
+        fi
+      done
+      if [[ "${w_ok}" == "true" ]]; then
+        sync_with_anonymous_shield
+        local ex_info ex_ip ex_loc
+        ex_info="$(probe_vpn_exit_info)"
+        ex_ip="${ex_info%%|*}"; ex_loc="$(echo "${ex_info}" | cut -d'|' -f2)"
+        [[ -n "${ex_ip}" ]] && register_vpn_shielded_ip "${ex_ip}"
+        append_vpn_event "CLOUDWARP LIVE -> warp-cli (${mode^^}) | EXIT:${ex_ip:-1.1.1.1} (${ex_loc:-Cloudflare}) | YOUR IP SHIELDED"
+        print_status
+        return 0
+      else
+        printf "${C_YLW}[CLOUDWARP]${C_RST} warp-cli could not complete handshake (often happens if Tor Shield blocks WARP registration). Switching to Native Kernel WG-WARP fallback...\n"
+      fi
     fi
   fi
 
-  # Path 2: Native Kernel WireGuard-WARP via `wgcf` (100% zero-bloat kernel WireGuard!)
+  # Path 2: Native Kernel WireGuard-WARP via `wgcf` (100% zero-bloat kernel WireGuard — IPv4 VirtualBox-safe!)
   if command -v wgcf >/dev/null 2>&1 && command -v wg-quick >/dev/null 2>&1; then
     printf "${C_CYN}[CLOUDWARP]${C_RST} Engaging Native Kernel WireGuard-WARP (wgcf -> cloudwarp)...\n"
     if ! run_root test -f "${WG_DIR}/cloudwarp.conf"; then
-      (
-        cd "${WGCF_DIR}"
-        run_root wgcf register --accept-tos --config "${WGCF_DIR}/wgcf-account.toml" >/dev/null 2>&1 || true
-        run_root wgcf generate --config "${WGCF_DIR}/wgcf-account.toml" --profile "${WGCF_DIR}/wgcf-profile.conf" >/dev/null 2>&1
-      )
-      if run_root test -f "${WGCF_DIR}/wgcf-profile.conf"; then
-        # Keep IPv4 routing crisp and avoid IPv6 leaks if IPv6 disabled
-        run_root cp -f "${WGCF_DIR}/wgcf-profile.conf" "${WG_DIR}/cloudwarp.conf"
-        run_root chmod 600 "${WG_DIR}/cloudwarp.conf" "${WGCF_DIR}/wgcf-account.toml" 2>/dev/null || true
-      fi
+      cmd_wg_gen_warp "cloudwarp" || true
     fi
     if run_root test -f "${WG_DIR}/cloudwarp.conf"; then
-      run_root wg-quick down cloudwarp >/dev/null 2>&1 || true
-      run_root wg-quick up cloudwarp
-      sync_with_anonymous_shield
-      local ex_info ex_ip ex_loc
-      ex_info="$(probe_vpn_exit_info)"
-      ex_ip="${ex_info%%|*}"; ex_loc="$(echo "${ex_info}" | cut -d'|' -f2)"
-      [[ -n "${ex_ip}" ]] && register_vpn_shielded_ip "${ex_ip}"
-      append_vpn_event "CLOUDWARP LIVE -> WG-WARP (cloudwarp) | EXIT:${ex_ip:-1.1.1.1} (${ex_loc:-Cloudflare}) | YOUR IP SHIELDED"
-      print_status
+      cmd_wg_up "cloudwarp"
       return 0
     fi
   fi

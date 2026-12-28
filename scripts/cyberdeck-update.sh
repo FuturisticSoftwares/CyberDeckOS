@@ -283,12 +283,9 @@ CADTP
         sudo chmod 0644 /usr/share/tor/geoip /usr/share/tor/geoip6 2>/dev/null || true
       fi
     fi
-    # Re-apply fixed Fail-Closed Tor Shield immediately if Anonymous Mode was already active!
-    if sudo iptables -t nat -C OUTPUT -j CYBER_ANON_NAT 2>/dev/null; then
-      echo "[HOTFIX] Re-engaging CYBER // ANONYMOUS MODE v3.5 nf_tables Fail-Closed Shield (0 leaks)..."
-      sudo /usr/local/bin/cyber-anonymous sync-tunnels >/dev/null 2>&1 || true
-    fi
-    echo "[APPLIED] CYBER // ANONYMOUS MODE v3.5 (nf_tables 0-Leak Kill-Switch, QUIC/WebRTC Block & Auto-Engage Multi-ID)!"
+    # Re-apply fixed Fail-Closed Tor Shield & auto-heal any broken 127.0.0.1:9050 residential self-loop immediately!
+    sudo /usr/local/bin/cyber-anonymous sync-tunnels >/dev/null 2>&1 || true
+    echo "[APPLIED] CYBER // ANONYMOUS MODE v3.7 (nf_tables 0-Leak Kill-Switch, Loopback Self-Loop Auto-Heal & VPN/WARP Coexistence)!"
   fi
   # Install Full Administrator / Passwordless Root Privilege Profile (sudoers + polkit + Run as Administrator GUI launcher)
   local cur_user="${SUDO_USER:-${USER:-whitehat}}"
@@ -602,7 +599,68 @@ ADDDTP
     mkdir -p "${HOME}/Desktop"
     cp -f /usr/share/applications/cyberdeck-antiddos.desktop "${HOME}/Desktop/30-cybershield-antiddos.desktop"
     chmod +x "${HOME}/Desktop/30-cybershield-antiddos.desktop"
-    echo "[APPLIED] 30 CyberShield Enterprise Anti-DDoS Defender v1.0 installed!"
+    echo "[APPLIED] 30 CyberShield Enterprise Anti-DDoS Defender v1.1 installed!"
+  fi
+  # Install 31 CyberDeckOS Complete Operator Field Manual + Docs (v2.5.0)
+  if [[ -d "${src}/apps/cyberdeck-manual" ]]; then
+    sudo mkdir -p /opt/cyberdeck/cyberdeck-manual /etc/cyberdeckos
+    sudo cp -rf "${src}/apps/cyberdeck-manual/." /opt/cyberdeck/cyberdeck-manual/
+    [[ -f "${src}/docs/CYBERDECKOS-COMPLETE-GUIDE.md" ]] && sudo cp -f "${src}/docs/CYBERDECKOS-COMPLETE-GUIDE.md" /etc/cyberdeckos/CYBERDECKOS-COMPLETE-GUIDE.md
+    [[ -f "${src}/docs/CYBERDECKOS-COMPLETE-GUIDE.md" ]] && sudo cp -f "${src}/docs/CYBERDECKOS-COMPLETE-GUIDE.md" /opt/cyberdeck/cyberdeck-manual/CYBERDECKOS-COMPLETE-GUIDE.md
+    sudo chmod +x /opt/cyberdeck/cyberdeck-manual/cyberdeck_manual.py
+    sudo tee /usr/local/bin/cyberdeck-manual >/dev/null <<'MANBIN'
+#!/usr/bin/env bash
+exec python3 /opt/cyberdeck/cyberdeck-manual/cyberdeck_manual.py "$@"
+MANBIN
+    sudo chmod +x /usr/local/bin/cyberdeck-manual
+    sudo tee /usr/share/applications/cyberdeck-manual.desktop >/dev/null <<'MANDTP'
+[Desktop Entry]
+Type=Application
+Name=31 CyberDeckOS Field Manual
+GenericName=Complete Anonymity, VPN, Anti-DDoS & OSINT Handbook
+Comment=Complete step-by-step CyberDeckOS v2.5.0 Field Manual (Anonymity, WireGuard/CloudWARP, ProxyChains, Anti-DDoS, CyberTrace, CyberSentry & CyberUnmask)
+Exec=/usr/local/bin/cyberdeck-manual
+Icon=/usr/share/pixmaps/cyberdeckos-logo.png
+Terminal=false
+StartupWMClass=cyberdeck-manual
+Categories=Documentation;System;Security;X-CyberDeck-Core;X-CyberDeck-HUD;
+MANDTP
+    mkdir -p "${HOME}/Desktop" "${HOME}/WireGuard-Configs"
+    cp -f /usr/share/applications/cyberdeck-manual.desktop "${HOME}/Desktop/31-cyberdeck-manual.desktop"
+    chmod +x "${HOME}/Desktop/31-cyberdeck-manual.desktop"
+    echo "[APPLIED] 31 CyberDeckOS Complete Operator Field Manual v2.5.0 installed!"
+  fi
+  # Install Zero-Click Boot-Time GitHub Auto-Sync Daemon (cyberdeck-autosync.timer)
+  if [[ -f "${src}/scripts/cyberdeck-autosync.sh" ]]; then
+    sudo cp -f "${src}/scripts/cyberdeck-autosync.sh" /usr/local/bin/cyberdeck-autosync
+    sudo sed -i 's/\r$//' /usr/local/bin/cyberdeck-autosync
+    sudo chmod +x /usr/local/bin/cyberdeck-autosync
+    sudo tee /etc/systemd/system/cyberdeck-autosync.service >/dev/null <<'ASYNSVC'
+[Unit]
+Description=CyberDeckOS Zero-Click Boot-Time GitHub Auto-Sync
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/cyberdeck-autosync
+Nice=15
+IOSchedulingClass=idle
+ASYNSVC
+    sudo tee /etc/systemd/system/cyberdeck-autosync.timer >/dev/null <<'ASYNTMR'
+[Unit]
+Description=Auto-sync CyberDeckOS GitHub updates once after boot (zero manual clicks)
+
+[Timer]
+OnBootSec=45s
+Unit=cyberdeck-autosync.service
+
+[Install]
+WantedBy=timers.target
+ASYNTMR
+    sudo systemctl daemon-reload 2>/dev/null || true
+    sudo systemctl enable cyberdeck-autosync.timer 2>/dev/null || true
+    echo "[APPLIED] Zero-Click Boot-Time Auto-Sync (cyberdeck-autosync.timer) enabled!"
   fi
   # Best-effort installation of essential Linux DFIR, OSINT, Live Tracking & Metadata Forensics tools
   if command -v apt-get >/dev/null 2>&1; then
@@ -1008,8 +1066,9 @@ CCCDTP
   if [[ -d "${src}/desktop/plymouth/cyberdeckos" ]]; then
     sudo mkdir -p /usr/share/plymouth/themes/cyberdeckos
     sudo cp -rf "${src}/desktop/plymouth/cyberdeckos/." /usr/share/plymouth/themes/cyberdeckos/
+    [[ -f /usr/share/pixmaps/cyberdeckos-logo.png ]] && sudo cp -f /usr/share/pixmaps/cyberdeckos-logo.png /usr/share/plymouth/themes/cyberdeckos/logo.png
     if command -v plymouth-set-default-theme >/dev/null 2>&1; then
-      sudo plymouth-set-default-theme cyberdeckos 2>/dev/null || true
+      sudo plymouth-set-default-theme -R cyberdeckos >/dev/null 2>&1 || sudo plymouth-set-default-theme cyberdeckos 2>/dev/null || true
     fi
   fi
   if [[ -d "${src}/desktop/login-theme/sddm-cyberdeckos-holo" ]]; then
@@ -1487,7 +1546,7 @@ update_world() {
   local src="${SYNC_DIR}/FuturisticSoftwares.github.io"
   if [[ -f "${src}/index.html" && -d "${src}/assets/js" ]]; then
     sudo mkdir -p /opt/cyberdeck/world-3d/assets /opt/cyberdeck/world-3d/backend
-    for page in index.html gallery.html store.html about.html cyberdeckos.html contact.html security.html privacy-policy.html terms.html 404.html; do
+    for page in index.html gallery.html store.html about.html cyberdeckos.html cyberdeckos-guide.html contact.html security.html privacy-policy.html terms.html 404.html; do
       [[ -f "${src}/${page}" ]] && sudo cp -f "${src}/${page}" "/opt/cyberdeck/world-3d/${page}"
     done
     for sub in css data hud-pack img js vendor; do
@@ -1537,7 +1596,12 @@ update_apps() {
   drop_repo "CyberDeckOS-ColorScheme"
 
   sync_repo "CyberDeckOS-SplashScreen" "https://github.com/FuturisticSoftwares/CyberDeckOS-SplashScreen.git"
-  [[ -d "${SYNC_DIR}/CyberDeckOS-SplashScreen/contents" ]] && sudo mkdir -p /usr/share/plasma/look-and-feel/org.futuristicsoftwares.cyberdeckos.splash && sudo cp -rf "${SYNC_DIR}/CyberDeckOS-SplashScreen/." /usr/share/plasma/look-and-feel/org.futuristicsoftwares.cyberdeckos.splash/
+  if [[ -d "${SYNC_DIR}/CyberDeckOS-SplashScreen/contents" ]]; then
+    sudo mkdir -p /usr/share/plasma/look-and-feel/org.futuristicsoftwares.cyberdeckos.splash
+    sudo cp -rf "${SYNC_DIR}/CyberDeckOS-SplashScreen/." /usr/share/plasma/look-and-feel/org.futuristicsoftwares.cyberdeckos.splash/
+    command -v kwriteconfig6 >/dev/null 2>&1 && kwriteconfig6 --file ksplashrc --group KSplash --key Theme org.futuristicsoftwares.cyberdeckos.splash 2>/dev/null || true
+    command -v kwriteconfig6 >/dev/null 2>&1 && kwriteconfig6 --file ksplashrc --group KSplash --key Engine KSplashQML 2>/dev/null || true
+  fi
   drop_repo "CyberDeckOS-SplashScreen"
 
   sync_repo "CyberDeck-PUBLIC-CCTV" "https://github.com/FuturisticSoftwares/CyberDeck-PUBLIC-CCTV.git"

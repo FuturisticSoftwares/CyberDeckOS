@@ -36,7 +36,7 @@ from collections import defaultdict, deque
 from datetime import datetime, timezone
 from pathlib import Path
 
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.1.0"
 STATE_DIR = Path("/run/cyberdeck-antiddos")
 BAN_FILE = Path("/etc/cyberdeckos/antiddos-banned.txt")
 IPV4_RE = re.compile(r"^\d{1,3}(\.\d{1,3}){3}$")
@@ -153,14 +153,44 @@ def sync_live_threat_blocklist(limit: int = 80) -> str:
     return f"[OK] Synced & blocked {len(ips)} verified active botnet C2 IPs directly in kernel CYBER_ANTIDDOS_BL chain!"
 
 
+def _tor_active() -> bool:
+    try:
+        sf = Path("/run/cyber-anonymous/state.json")
+        return sf.exists() and bool(json.loads(sf.read_text(encoding="utf-8", errors="ignore")).get("active"))
+    except Exception:
+        return False
+
+
 def probe_target_health(target_url: str) -> dict:
     url = target_url.strip()
     if not url.startswith(("http://", "https://")):
         url = "https://" + url
     t0 = time.monotonic()
+    # Route cleanly via Tor SOCKS5 when CYBER // ANONYMOUS MODE is active so Watchdog NEVER times out!
+    if _tor_active():
+        try:
+            r = subprocess.run(
+                ["curl", "-sSIL", "--socks5-hostname", "127.0.0.1:9050", "--connect-timeout", "10", "--max-time", "14",
+                 "-A", "CyberDeckOS-HealthWatch/1.1", "-D", "-", "-o", "/dev/null", "-w", "\n__CODE__:%{http_code}", url],
+                capture_output=True, text=True, timeout=16,
+            )
+            ms = int((time.monotonic() - t0) * 1000)
+            out = r.stdout or ""
+            m_code = re.search(r"__CODE__:(\d+)", out)
+            code = int(m_code.group(1)) if m_code else 0
+            m_srv = re.findall(r"(?im)^server:\s*(.+)$", out)
+            m_cf = re.findall(r"(?im)^cf-ray:\s*(.+)$", out)
+            srv = m_srv[-1].strip() if m_srv else "Tor-Routed"
+            cf = m_cf[-1].strip() if m_cf else ""
+            if 200 <= code < 400:
+                return {"ok": True, "url": url, "status": code, "latency_ms": ms, "server": srv, "cf_ray": cf, "note": f"ONLINE HTTP {code} via TOR ({ms}ms)"}
+            if code > 0:
+                return {"ok": False, "url": url, "status": code, "latency_ms": ms, "server": srv, "cf_ray": cf, "note": f"HTTP {code} {'UNDER-ATTACK / RATE-LIMIT' if code in (403, 429, 502, 503, 504, 520, 522, 524) else 'ERROR'} via TOR ({ms}ms)"}
+        except Exception:
+            pass
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": "CyberDeckOS-HealthWatch/1.0"})
-        with urllib.request.urlopen(req, timeout=8) as resp:
+        req = urllib.request.Request(url, headers={"User-Agent": "CyberDeckOS-HealthWatch/1.1"})
+        with urllib.request.urlopen(req, timeout=10) as resp:
             ms = int((time.monotonic() - t0) * 1000)
             return {
                 "ok": True, "url": url, "status": resp.status, "latency_ms": ms,

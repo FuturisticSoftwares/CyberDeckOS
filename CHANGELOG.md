@@ -5,6 +5,28 @@ Format adheres to [Keep a Changelog](https://keepachangelog.com/) and [Semantic 
 
 ---
 
+## [2.5.0] — 2026-12-29 03:20:00 +08:00 (CyberDeckOS PROFESSIONAL — "CyberShield Apex" Browser/Tor Self-Loop Auto-Heal, WireGuard/CloudWARP Fixes, v2.5.0 Holographic Boot/SDDM/KDE Splash, Zero-Click Boot Auto-Sync & `31 CyberDeckOS Field Manual`)
+
+### Fixed & Upgraded
+- **Fixed CyberBrowser `ERR_TUNNEL_CONNECTION_FAILED` & Tor/Residential Self-Loop (`CyberBrowser v3.1.0`, `CYBER // ANONYMOUS MODE v3.7.0`, `relay_bridge.py`):**
+  - Added 3-layer loopback self-loop protection across `relay_bridge.py`, `cyber-anonymous-mode.sh`, and `CyberBrowser v3.1.0`: entering `127.0.0.1:9050` into `RESIDENTIAL PROXY` (which previously asked Tor Exit Nodes to connect back to `127.0.0.1:9050`, causing `ERR_TUNNEL_CONNECTION_FAILED` on every site) is now auto-detected and auto-healed cleanly back to Pure Tor Mode so CyberBrowser & Chromium browse smoothly with 0 leaks.
+  - Added automatic live bridge-reachability verification in `CyberBrowser v3.1.0` with transparent Tor fallback.
+- **Fixed WireGuard `/etc/wireguard/` Restricted Folder, Bare-Key Import Error & CloudWARP Handshake (`23 VPN Hub v1.2.0`):**
+  - Fixed `init_dirs()` overwriting `/etc/wireguard` to `0700` -> now keeps `/etc/wireguard` `0750 root:sudo` (browseable by `whitehat` admin) AND creates `~/WireGuard-Configs/` as the default import folder.
+  - Added strict `[Interface]` + `[Peer]` validation on `wg-import` and `wg-up` so bare `.key`/`.pub` files from `GENERATE KEYPAIR` never corrupt `wg0.conf` with `Line unrecognized` errors.
+  - Upgraded `CloudWARP (1.1.1.1)` (`warp-on`) with live `Connected` verification, Tor firewall exemption for Cloudflare WARP `162.159.192.0/20`, and automatic fallback to Native Kernel `wgcf` WireGuard-WARP (`cloudwarp.conf`).
+- **Fixed `28 ProxyChains-NG Studio v1.1.0` & `30 CyberShield Anti-DDoS v1.1.0`:**
+  - Auto-deduplicates repeated `127.0.0.1:9050` hops in ProxyChains, warns when `:1080` SSH SOCKS isn't open, and launches **`Proxied CyberBrowser`** via native Chromium `--proxy-server` + `--host-resolver-rules` flags instead of `LD_PRELOAD` (preventing Chromium crashes).
+  - Upgraded `CyberShield` Live Target Watchdog to auto-route through Tor SOCKS5 (`127.0.0.1:9050`) when Anonymous Mode is active so target monitoring never times out behind Tor.
+- **Fixed `CyberConky v3.5.2` (`QIcon` import) & `18 Ollama Local AI` (`QTimer` import).**
+- **Upgraded ALL Boot & Login Animations to `v2.5.0 CYBERSHIELD APEX`:**
+  - Updated Plymouth Boot Splash (`desktop/plymouth/cyberdeckos/cyberdeckos.script` + official `cyberdeckos-logo.png` + `plymouth-set-default-theme -R` initramfs rebuild), SDDM Holographic Login (`sddm-cyberdeckos-holo/Main.qml`), and KDE Plasma SplashScreen (`FuturisticSoftwares/CyberDeckOS-SplashScreen v2.5.0`) with official CyberDeckOS Logo, dual counter-rotating HUD rings, animated progress bar, and live 6-stage boot telemetry!
+- **Added `31 CyberDeckOS Complete Operator Field Manual` & Zero-Click Boot Auto-Sync (`cyberdeck-autosync.timer`):**
+  - Created comprehensive step-by-step documentation (`docs/CYBERDECKOS-COMPLETE-GUIDE.md` + Desktop PyQt6 reader `31 CyberDeckOS Field Manual` + `cyberdeck manual`) covering Anonymity, WireGuard/CloudWARP, ProxyChains, Anti-DDoS, CyberTrace, CyberSentry & CyberUnmask.
+  - Added `cyberdeck-autosync.service` + `cyberdeck-autosync.timer` (`45s` after boot, fast GitHub SHA check) so CyberDeckOS stays automatically updated on boot with zero manual clicks required!
+
+---
+
 ## [2.4.4] — 2026-12-29 02:35:00 +08:00 (CyberDeckOS PROFESSIONAL — `29 CyberUnmask` Lawful VPN/Proxy/Router Attribution Lab + `30 CyberShield` Enterprise 4-Layer Anti-DDoS Defender & Terminal Deck Localhost Auto-Unlock Sync)
 
 ### Added & Upgraded

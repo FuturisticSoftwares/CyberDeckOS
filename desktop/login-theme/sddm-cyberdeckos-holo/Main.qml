@@ -1,6 +1,6 @@
 import QtQuick 2.15
 
-// CyberDeckOS PROFESSIONAL v2.4.3 — Zero-Dependency Pure QtQuick SDDM Holographic Login Theme
+// CyberDeckOS PROFESSIONAL v2.5.0 (CyberShield Apex) — Zero-Dependency Pure QtQuick SDDM Holographic Login Theme
 // Works 100% natively on BOTH SDDM Qt6 (Debian 13 / Plasma 6) & SDDM Qt5 with ZERO SddmComponents/Controls conflicts!
 Rectangle {
     id: root
@@ -140,10 +140,10 @@ Rectangle {
             }
 
             Text {
-                text: "◈ CYBERDECK OS // OPERATOR AUTH"
+                text: "◈ CYBERDECK OS v2.5.0 // OPERATOR AUTH"
                 color: "#38ecff"
                 font.family: "JetBrains Mono"
-                font.pixelSize: 15
+                font.pixelSize: 14
                 font.bold: true
                 anchors.horizontalCenter: parent.horizontalCenter
             }
@@ -267,7 +267,7 @@ Rectangle {
             Text {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
-                text: root.errorText.length > 0 ? root.errorText : "FUTURISTICSOFTWARES.DEV • WHITE HAT OS"
+                text: root.errorText.length > 0 ? root.errorText : "CYBERSHIELD APEX v2.5.0 • FUTURISTICSOFTWARES.DEV"
                 color: root.errorText.length > 0 ? "#ff4d6d" : "#5d8fa6"
                 font.family: "JetBrains Mono"
                 font.pixelSize: 11
