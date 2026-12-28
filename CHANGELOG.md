@@ -17,6 +17,8 @@ Format adheres to [Keep a Changelog](https://keepachangelog.com/) and [Semantic 
   - **Immediate Live `zstd` 75% ZRAM Upgrade:** Hot-upgrades active LZ4 ZRAM to `zstd` 75% RAM with `vm.swappiness=120`, `vm.page-cluster=0`, `vm.vfs_cache_pressure=40`, `vm.compaction_proactiveness=0`, TCP BBR + FQ, MGLRU, `kernel.split_lock_mitigate=0`, disables background `apt-daily`/`man-db`/`cups-browsed`/`ModemManager` stalls, and runs a 60s interactive priority booster for `kwin_wayland`, `plasmashell`, `cyberbrowser`, `konsole`, and `pipewire`.
   - **25× Faster Parallel Passive OSINT (`CyberTrace` & `CyberSentry`):** Parallelized all 8 passive OSINT probes via `ThreadPoolExecutor(max_workers=8)` and fixed `is_tor_socks_alive()` to check active Anonymous Mode state (`state.json`) — eliminating 40-second serial standby Tor hangs (~1.5s total trace!).
   - **CyberWorld 3D Bundle Synced (`apps/world-3d/bundle/`):** Always displays real verified live **Attacker IP Address**, Attribution Basis, Vector/Group separation, clickable Live Source IPs, RIPEstat BGP/Abuse, Shodan InternetDB, Onionoo Tor check, and browser-native `CHECK TARGET`!
+- **Fixed SDDM Holographic Login Theme Crash (`desktop/login-theme/sddm-cyberdeckos-holo/Main.qml`):**
+  - Fixed `file:///usr/share/sddm/themes/cyberdeckos-holo/Main.qml:154:17: Cannot assign to non-existent property "contentItem"` (caused by `SddmComponents 2.0` shadowing `QtQuick.Controls.Button` on Debian 13 SDDM). Rebuilt `Main.qml` in **100% pure zero-dependency `QtQuick 2.15`** (`Rectangle` + `TextInput` + `MouseArea`) featuring the official CyberDeckOS Logo, Cryo Earth backdrop, live clock, Reboot/Shutdown controls, and 100% Qt5/Qt6 SDDM compatibility.
 
 ---
 
