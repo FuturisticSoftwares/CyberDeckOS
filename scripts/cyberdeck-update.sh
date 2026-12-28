@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# CyberDeckOS PROFESSIONAL — Universal 1-Click GitHub & Built-In Tools Updater
+# CyberDeckOS PROFESSIONAL â€” Universal 1-Click GitHub & Built-In Tools Updater
 # Clicking UPDATE pulls & hot-applies EVERY CyberDeckOS component from GitHub:
 #   1. FuturisticSoftwares/CyberDeckOS     (Conky HUD, 6 Themes, 4K Wallpapers,
 #                                           CyberDeck-HUD Icons, CyberDeck-Cursor,
@@ -38,7 +38,7 @@ if [[ "${REEXECED}" != "true" ]] && command -v curl >/dev/null 2>&1; then
     OLD_SELF_SHA="$(sha256sum /usr/local/bin/cyberdeck-update 2>/dev/null | awk '{print $1}' || true)"
     NEW_SELF_SHA="$(sha256sum "${TMP_SELF}" 2>/dev/null | awk '{print $1}' || true)"
     if [[ -n "${NEW_SELF_SHA}" && "${OLD_SELF_SHA}" != "${NEW_SELF_SHA}" ]]; then
-      echo "[BOOTSTRAP] Pulled newest cyberdeck-update from GitHub — auto-relaunching!"
+      echo "[BOOTSTRAP] Pulled newest cyberdeck-update from GitHub â€” auto-relaunching!"
       sudo cp -f "${TMP_SELF}" /usr/local/bin/cyberdeck-update
       sudo chmod +x /usr/local/bin/cyberdeck-update
       rm -f "${TMP_SELF}"
@@ -201,7 +201,7 @@ UPD11
     chmod +x "${HOME}/Desktop/11-update-cyberdeck.desktop"
     new_hash="$(sha256sum /usr/local/bin/cyberdeck-update | awk '{print $1}')"
     if [[ "${REEXECED}" != "true" && "${old_hash}" != "${new_hash}" ]]; then
-      echo "[UPGRADED] Newer cyberdeck-update pulled from GitHub — re-running automatically with latest installer..."
+      echo "[UPGRADED] Newer cyberdeck-update pulled from GitHub â€” re-running automatically with latest installer..."
       exec /usr/local/bin/cyberdeck-update "${ORIG_ARGS[@]}" --reexec
     fi
   fi
@@ -1074,7 +1074,7 @@ CCDTP
     if pgrep -f "/opt/cyberdeck/cyberconky/cyberconky.py" >/dev/null 2>&1; then
       echo "[APPLIED] CyberConky v2.7.0 LIVE & DOCKED on Right Panel (Lost & Found Cleared -> System/Utilities/HUD)!"
     else
-      echo "[WARN] CyberConky exited — log (${HOME}/.cache/cyberconky.log):"
+      echo "[WARN] CyberConky exited â€” log (${HOME}/.cache/cyberconky.log):"
       tail -n 12 "${HOME}/.cache/cyberconky.log" 2>/dev/null || true
     fi
   fi
@@ -1132,18 +1132,24 @@ update_world() {
   local src="${SYNC_DIR}/FuturisticSoftwares.github.io"
   if [[ -f "${src}/index.html" && -d "${src}/assets/js" ]]; then
     sudo mkdir -p /opt/cyberdeck/world-3d/assets /opt/cyberdeck/world-3d/backend
-    sudo cp -f "${src}/index.html" /opt/cyberdeck/world-3d/index.html
+    for page in index.html gallery.html store.html about.html cyberdeckos.html contact.html security.html privacy-policy.html terms.html 404.html; do
+      [[ -f "${src}/${page}" ]] && sudo cp -f "${src}/${page}" "/opt/cyberdeck/world-3d/${page}"
+    done
     for sub in css data hud-pack img js vendor; do
       [[ -d "${src}/assets/${sub}" ]] && sudo cp -rf "${src}/assets/${sub}" "/opt/cyberdeck/world-3d/assets/"
     done
     for f in server.mjs cms-store.mjs security-policy.mjs; do
       [[ -f "${src}/backend/${f}" ]] && sudo cp -f "${src}/backend/${f}" "/opt/cyberdeck/world-3d/backend/${f}"
     done
+    if [[ -d "${src}/backend/admin-ui" ]]; then
+      sudo mkdir -p /opt/cyberdeck/world-3d/backend/admin-ui
+      sudo cp -rf "${src}/backend/admin-ui/." /opt/cyberdeck/world-3d/backend/admin-ui/
+    fi
     pkill -f "/opt/cyberdeck/world-3d/backend/server.mjs" 2>/dev/null || true
     if [[ -x /usr/local/bin/cyberdeck-world ]]; then
       /usr/local/bin/cyberdeck-world --server-only || true
     fi
-    echo "[APPLIED] CyberWorld 3D Earth synced live from FuturisticSoftwares/FuturisticSoftwares.github.io & server restarted!"
+    echo "[APPLIED] CyberWorld 3D Earth (GOD'S EYE + 699 Ransomware Groups + Crypto Intel + Global Transit + FS-VAULT Studio v7.0) synced live!"
   fi
   drop_repo "FuturisticSoftwares.github.io"
 }
