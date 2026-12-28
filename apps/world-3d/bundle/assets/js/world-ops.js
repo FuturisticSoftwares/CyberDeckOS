@@ -8383,6 +8383,24 @@
     return cachedSolarEphemeris;
   }
 
+  let isMapNavigatingOrZooming = false;
+  let mapInteractSettleTimer = null;
+
+  function markMapInteracting(active) {
+    if (mapInteractSettleTimer) {
+      clearTimeout(mapInteractSettleTimer);
+      mapInteractSettleTimer = null;
+    }
+    if (active) {
+      isMapNavigatingOrZooming = true;
+    } else {
+      mapInteractSettleTimer = setTimeout(() => {
+        isMapNavigatingOrZooming = false;
+        drawSynchronizedOverlayFrame(performance.now(), true);
+      }, 500);
+    }
+  }
+
   function drawOuterSpaceSolarSystem(w, h, dpr, now, zoom) {
     const spaceCanvas = document.getElementById('world-space-bg');
     if (!spaceCanvas) return [];
@@ -8394,10 +8412,10 @@
     sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     sctx.clearRect(0, 0, w, h);
 
-    if (!layerState.spaceEnv || publicNavModeActive || navFocusActive) return [];
+    if (!layerState.spaceEnv || publicNavModeActive || navFocusActive || navState.liveNavActive || navState.simActive) return [];
 
-    // Smoothly fade deep space as camera enters Earth's atmosphere (zoom >= 6.4 -> crisp street maps!)
-    const spaceFade = zoom <= 3.6 ? 1 : (zoom >= 6.6 ? 0 : Math.max(0, 1 - (zoom - 3.6) / 3.0));
+    // Smoothly fade outer space completely as soon as user zooms into Earth (zoom >= 2.75 -> 100% pure Earth/Cyber maps!)
+    const spaceFade = zoom <= 1.75 ? 1 : (zoom >= 2.75 ? 0 : Math.max(0, 1 - (zoom - 1.75) / 1.0));
     if (spaceFade <= 0.01) return [];
 
     // Zoom factor: 1.0 at MAX ZOOM-OUT (Full Solar System!), drops smoothly toward 0 as you zoom in (planets recede far away!)
@@ -8945,10 +8963,21 @@
       nextHits.push({ x, y, r: Math.max(12, r), item });
     };
 
-    // LAYER 0: Real-Time Solar System Planet CALLOUT + LOWER-THIRD Telemetry Blocks (Strictly hidden in Public Navigator / Nav Focus!)
-    if (layerState.spaceEnv && !publicNavModeActive && !navFocusActive && solarBodies.length && zoom < 5.6) {
-      const calloutAlpha = zoom <= 3.2 ? 0.92 : Math.max(0.18, 1 - (zoom - 3.2) / 2.4);
-      const showSubDetails = zoom <= 2.35;
+    // LAYER 0: Real-Time Solar System Planet CALLOUTS — AUTOMATICALLY HIDDEN across ALL maps when zooming in (zoom >= 1.65),
+    // panning/dragging/navigating, isolating an attack, or using Public Navigator!
+    const hidePlanetCallouts = Boolean(
+      !layerState.spaceEnv ||
+      publicNavModeActive ||
+      navFocusActive ||
+      navState.liveNavActive ||
+      navState.simActive ||
+      isolatedAttackFocus ||
+      isMapNavigatingOrZooming ||
+      zoom >= 1.65
+    );
+    if (!hidePlanetCallouts && solarBodies.length) {
+      const calloutAlpha = zoom <= 1.25 ? 0.88 : Math.max(0.15, 1 - (zoom - 1.25) / 0.4);
+      const showSubDetails = zoom <= 1.15;
       solarBodies.forEach((body) => {
         const bx = body.x;
         const by = body.y;
@@ -12911,9 +12940,13 @@
         });
         // Synchronized canvas overlay on MapLibre render frames (deduplicated against rAF for crisp FPS!)
         mapInstance.on('render', () => drawSynchronizedOverlayFrame(performance.now(), false));
-        mapInstance.on('move', updateLowerThirdCoords);
-        mapInstance.on('moveend', scheduleViewportTransitPoll);
-        mapInstance.on('zoom', updateLowerThirdCoords);
+        mapInstance.on('movestart', () => markMapInteracting(true));
+        mapInstance.on('zoomstart', () => markMapInteracting(true));
+        mapInstance.on('dragstart', () => markMapInteracting(true));
+        mapInstance.on('move', () => { markMapInteracting(true); updateLowerThirdCoords(); });
+        mapInstance.on('moveend', () => { markMapInteracting(false); scheduleViewportTransitPoll(); });
+        mapInstance.on('zoom', () => { markMapInteracting(true); updateLowerThirdCoords(); });
+        mapInstance.on('zoomend', () => markMapInteracting(false));
         mapInstance.on('pitch', updateLowerThirdCoords);
       } else {
         mapInstance.setStyle(styleDef);
