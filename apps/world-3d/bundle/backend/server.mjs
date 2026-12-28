@@ -1249,8 +1249,8 @@ async function recordVisitorEntry({
     ts: isoNow
   });
   store.recentVisitors.sort((a, b) => Date.parse(b.ts || 0) - Date.parse(a.ts || 0));
-  if (store.recentVisitors.length > 600) {
-    store.recentVisitors = store.recentVisitors.slice(0, 600);
+  if (store.recentVisitors.length > 5000) {
+    store.recentVisitors = store.recentVisitors.slice(0, 5000);
   }
   writeTelemetryDb(store);
   return { store, recorded: true, geo, uaInfo };
@@ -1581,7 +1581,7 @@ function buildAdminAnalyticsPayload() {
     geoPointMap.set(gk, cur);
   });
 
-  const visitors = rows.slice(0, 400).map((v) => {
+  const visitors = rows.slice(0, 2000).map((v) => {
     const fpRec = store.footprints?.[`${v.ip}::${v.fingerprint}`] || null;
     const isBanned = Boolean(matchBanRules({ ip: v.ip, countryCode: v.countryCode, ua: v.ua }, false));
     return {
@@ -9990,6 +9990,80 @@ async function handleAdminApi(req, res, pathname) {
     writeTelemetryDb({ totalVisits: 0, uniqueIps: [], recentVisitors: [], footprints: {} });
     appendAuditLog(VAULT_DIR, 'ANALYTICS_CLEARED', 'Admin cleared local visitor telemetry log.', ip);
     return sendJson(res, 200, { ok: true });
+  }
+  if (pathname === '/api/admin/analytics/trace-visitor' && method === 'GET') {
+    const qUrl = new URL(req.url || '/', 'http://127.0.0.1');
+    const qIp = cleanStr(qUrl.searchParams.get('ip') || '', 64).trim();
+    const qFp = cleanStr(qUrl.searchParams.get('fp') || '', 48).trim();
+    const store = readTelemetryDb();
+    const allRows = (Array.isArray(store.recentVisitors) ? store.recentVisitors : []).map(normalizeVisitorRow);
+    const sameFpRows = qFp ? allRows.filter((r) => String(r.fingerprint || '').toUpperCase() === qFp.toUpperCase()) : [];
+    const sameIpRows = qIp ? allRows.filter((r) => String(r.ip || '') === qIp) : [];
+    const linkedIps = [...new Set(sameFpRows.map((r) => r.ip).filter(Boolean))];
+    const linkedPages = [...new Set([...sameFpRows, ...sameIpRows].map((r) => r.page).filter(Boolean))];
+    const linkedUas = [...new Set([...sameFpRows, ...sameIpRows].map((r) => r.ua).filter(Boolean))];
+    const linkedCountries = [...new Set([...sameFpRows, ...sameIpRows].map((r) => r.country).filter(Boolean))];
+
+    const isRfc5737Test = /^(192\.0\.2\.|198\.51\.100\.|203\.0\.113\.)/.test(qIp);
+    const isLocalOrPriv = !qIp || isLoopbackIp(qIp) || isPrivateOrBlockedIp(qIp);
+    const ipClassification = isRfc5737Test
+      ? 'RFC 5737 RESERVED DOCUMENTATION / TEST IP (NOT A REAL PUBLIC PERSON — SYNTHETIC TEST HIT)'
+      : isLoopbackIp(qIp)
+      ? 'LOCALHOST LOOPBACK DEVELOPER SESSION (YOUR OWN PC)'
+      : isPrivateOrBlockedIp(qIp)
+      ? 'PRIVATE / RFC1918 / BOGON LAN ADDRESS'
+      : 'PUBLIC ROUTABLE INTERNET IP';
+
+    let passiveIntel = null;
+    let sansInfo = null;
+    let blocklistInfo = null;
+    if (qIp && !isLocalOrPriv && !isRfc5737Test) {
+      const [gIntel, sansRaw, blRaw] = await Promise.all([
+        fetchGlobalIpForensics(qIp),
+        fetchJsonWithTimeout(`https://isc.sans.edu/api/ip/${encodeURIComponent(qIp)}?json`, {}, 3800),
+        fetchJsonWithTimeout(`https://api.blocklist.de/api.php?ip=${encodeURIComponent(qIp)}&format=json`, {}, 3600)
+      ]);
+      passiveIntel = gIntel;
+      sansInfo = sansRaw?.ip ? { attacks: Number(sansRaw.ip.attacks || 0), packets: Number(sansRaw.ip.count || 0), maxRisk: Number(sansRaw.ip.maxrisk || 0) } : null;
+      blocklistInfo = blRaw ? { attacks: Number(blRaw.attacks || 0), reports: Number(blRaw.reports || 0) } : null;
+    }
+
+    const multiIpHopDetected = linkedIps.filter((x) => !isLoopbackIp(x)).length > 1;
+    let riskScore = 10;
+    if (multiIpHopDetected) riskScore += 25;
+    if (passiveIntel?.shieldLayer?.isTorExit) riskScore += 25;
+    else if (passiveIntel?.shieldLayer?.isProxy) riskScore += 15;
+    if (passiveIntel?.ptrDecoded?.status === 'NO_PTR') riskScore += 10;
+    if ((sansInfo?.attacks || 0) > 0 || (blocklistInfo?.attacks || 0) > 0) riskScore += 35;
+    if (isRfc5737Test || isLocalOrPriv) riskScore = 0;
+    riskScore = Math.min(100, riskScore);
+
+    return sendJson(res, 200, {
+      ok: true,
+      tracedAt: new Date().toISOString(),
+      query: { ip: qIp, fingerprint: qFp },
+      ipClassification,
+      isTestOrBogon: isRfc5737Test || isLocalOrPriv,
+      riskScore,
+      riskLevel: riskScore >= 60 ? 'HIGH' : (riskScore >= 30 ? 'MODERATE' : 'LOW / BENIGN'),
+      fingerprintCorrelation: {
+        fingerprint: qFp || 'N/A',
+        totalSessionsForFp: sameFpRows.length,
+        totalSessionsForIp: sameIpRows.length,
+        multiIpHopDetected,
+        linkedIps: linkedIps.slice(0, 15),
+        linkedCountries: linkedCountries.slice(0, 10),
+        linkedPages: linkedPages.slice(0, 15),
+        linkedUserAgents: linkedUas.slice(0, 5),
+        firstSeen: sameFpRows.length ? sameFpRows[sameFpRows.length - 1].ts : (sameIpRows.length ? sameIpRows[sameIpRows.length - 1].ts : ''),
+        lastSeen: sameFpRows.length ? sameFpRows[0].ts : (sameIpRows.length ? sameIpRows[0].ts : '')
+      },
+      passiveIntel,
+      threatFeeds: { sans: sansInfo, blocklist: blocklistInfo },
+      lawfulIdentityScope: isRfc5737Test
+        ? '203.0.113.0/24 (RFC 5737 TEST-NET-3) is an IANA documentation/test address — not a real internet user. It was recorded during automated localhost security testing.'
+        : 'Digital fingerprints (FP-...) are anonymous device-trait hashes and public IPs map only to ISP/ASN infrastructure (never a private individual\'s legal name or street address). To lawfully obtain a subscriber\'s real-world identity in an actual cybercrime/intrusion case, preserve exact UTC timestamps and submit this dossier to Cybercrime Authorities (CERT-PH / PNP-ACG / NBI-CCD / FBI IC3) to serve a formal Preservation Order / Subpoena (WDCD) to the ISP/VPN custodian listed in Abuse Contacts.'
+    });
   }
 
   // 12c. Real-Time IP Banning, CIDR, Country & Bot Restriction Firewall

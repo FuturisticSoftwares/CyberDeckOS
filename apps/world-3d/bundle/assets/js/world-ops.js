@@ -1815,6 +1815,18 @@
     renderNavDrawerBody();
   }
 
+  function setNavDrawerCollapsed(collapsed) {
+    const navDr = document.getElementById('world-nav-drawer');
+    const navBtn = document.getElementById('world-nav-toggle');
+    if (navDr) navDr.classList.toggle('is-collapsed', Boolean(collapsed));
+    if (navBtn) navBtn.classList.toggle('is-active', !collapsed);
+    if (worldWin) worldWin.classList.toggle('is-nav-drawer-hidden', Boolean(collapsed));
+    if (collapsed) {
+      const insp = document.getElementById('world-click-inspector');
+      if (insp) insp.classList.remove('is-open');
+    }
+  }
+
   function updateGoogleMapsTurnBanner() {
     const banner = document.getElementById('world-gmaps-nav-banner');
     if (!banner) return;
@@ -1825,11 +1837,16 @@
     }
     banner.hidden = false;
     const steps = navState.route.steps;
+    const stepNum = Math.min(steps.length, (navState.activeStepIdx || 0) + 1);
     const curStep = steps[navState.activeStepIdx] || steps[steps.length - 1];
     const nextStep = steps[navState.activeStepIdx + 1] || null;
     const remDist = formatDistMetric(navState.route.remainingMeters ?? navState.route.distanceM);
     const remEta = formatDurationEta(navState.route.remainingSeconds ?? navState.route.durationS);
-    const spdStr = gpsState.speedKmh > 0 ? `${Math.round(gpsState.speedKmh)} km/h` : (navState.simActive ? 'LIVE PREVIEW' : 'GPS LOCK');
+    const spdStr = gpsState.speedKmh > 0 ? `${Math.round(gpsState.speedKmh)} km/h` : (navState.simActive ? 'PREVIEW' : 'GPS');
+    const destShort = String(navState.dest?.name || 'Destination').split(',')[0].slice(0, 26);
+    const navDr = document.getElementById('world-nav-drawer');
+    const isDrawerHidden = Boolean(navDr && navDr.classList.contains('is-collapsed'));
+    if (worldWin) worldWin.classList.toggle('is-nav-drawer-hidden', isDrawerHidden);
 
     let stepDistStr = formatDistMetric(curStep.distanceM || 0);
     if (Array.isArray(navState.liveCursor) && Number.isFinite(curStep.lat) && Number.isFinite(curStep.lon)) {
@@ -1842,7 +1859,10 @@
       SEC.el('div', { className: 'world-gmaps-banner__top' }, [
         SEC.el('div', { className: 'world-gmaps-banner__arrow', text: curStep.arrow || '↑' }),
         SEC.el('div', { className: 'world-gmaps-banner__main' }, [
-          SEC.el('div', { className: 'world-gmaps-banner__dist', text: stepDistStr }),
+          SEC.el('div', { className: 'world-gmaps-banner__meta' }, [
+            SEC.el('span', { className: 'world-gmaps-banner__dist', text: stepDistStr }),
+            SEC.el('span', { className: 'world-gmaps-banner__step', text: `STEP ${stepNum}/${steps.length} • → ${destShort}` })
+          ]),
           SEC.el('div', { className: 'world-gmaps-banner__text', text: curStep.text || 'Continue along route' }),
           nextStep ? SEC.el('div', { className: 'world-gmaps-banner__then', text: `THEN: ${nextStep.text}` }) : null
         ])
@@ -1850,10 +1870,18 @@
     );
     banner.appendChild(
       SEC.el('div', { className: 'world-gmaps-banner__foot' }, [
-        SEC.el('span', { text: `${remEta.durStr} (${remDist}) • ETA ${remEta.etaClock} • ${spdStr}` }),
+        SEC.el('span', { className: 'world-gmaps-banner__eta', text: `${remEta.durStr} (${remDist}) • ETA ${remEta.etaClock} • ${spdStr}` }),
         SEC.el('div', { className: 'world-gmaps-banner__btns' }, [
           SEC.el('button', {
-            type: 'button', className: 'world-mini-btn', text: 'Recenter',
+            type: 'button', className: 'world-mini-btn', text: '◀', title: 'Previous turn step',
+            onClick: () => { glideNavCursorToStep(Math.max(0, (navState.activeStepIdx || 0) - 1), true); updateGoogleMapsTurnBanner(); }
+          }),
+          SEC.el('button', {
+            type: 'button', className: 'world-mini-btn', text: '▶', title: 'Next turn step',
+            onClick: () => { glideNavCursorToStep(Math.min(steps.length - 1, (navState.activeStepIdx || 0) + 1), true); updateGoogleMapsTurnBanner(); }
+          }),
+          SEC.el('button', {
+            type: 'button', className: 'world-mini-btn', text: 'Center', title: 'Recenter 3D chase camera',
             onClick: () => {
               navState.autoFollowGps = true;
               if (Array.isArray(navState.liveCursor) && mapInstance && !offlineCanvasFallback) {
@@ -1863,15 +1891,20 @@
           }),
           SEC.el('button', {
             type: 'button', className: `world-mini-btn${navState.voiceEnabled ? ' is-active' : ''}`,
-            text: navState.voiceEnabled ? 'Voice ON' : 'Muted',
+            text: navState.voiceEnabled ? '🔊' : '🔇', title: 'Toggle voice navigation prompts',
             onClick: () => { navState.voiceEnabled = !navState.voiceEnabled; updateGoogleMapsTurnBanner(); renderNavDrawerBody(); }
           }),
           SEC.el('button', {
-            type: 'button', className: 'world-mini-btn world-mini-btn--ok', text: 'Share ETA',
-            onClick: () => { navState.tab = 'share'; startLiveLocationSharing(); renderNavDrawerBody(); }
+            type: 'button', className: `world-mini-btn${!isDrawerHidden ? ' is-active' : ''}`,
+            text: isDrawerHidden ? 'Panel' : 'Hide', title: 'Toggle left route panel',
+            onClick: () => { setNavDrawerCollapsed(!isDrawerHidden); updateGoogleMapsTurnBanner(); }
           }),
           SEC.el('button', {
-            type: 'button', className: 'world-mini-btn world-mini-btn--danger', text: 'Exit',
+            type: 'button', className: 'world-mini-btn world-mini-btn--ok', text: 'Share', title: 'Open Live Location Sharing',
+            onClick: () => { navState.tab = 'share'; setNavDrawerCollapsed(false); startLiveLocationSharing(); renderNavDrawerBody(); updateGoogleMapsTurnBanner(); }
+          }),
+          SEC.el('button', {
+            type: 'button', className: 'world-mini-btn world-mini-btn--danger', text: 'Exit', title: 'Stop navigation',
             onClick: () => stopLiveNavigation(true)
           })
         ])
@@ -1883,6 +1916,7 @@
     navState.liveNavActive = false;
     stopRouteSimulation();
     if (announce) speakNavPrompt('Navigation stopped.');
+    setNavDrawerCollapsed(false);
     if (mapInstance && !offlineCanvasFallback) {
       mapInstance.easeTo({ bearing: 0, pitch: 42, duration: 600 });
     }
@@ -1898,6 +1932,8 @@
     navState.activeStepIdx = 0;
     navState.cursorRouteIdx = 0;
     navState.spokenSteps = new Set();
+    // Auto-hide left navigation drawer for unobstructed full-screen 3D Map visualization!
+    setNavDrawerCollapsed(true);
     const eta = formatDurationEta(navState.route.durationS);
     const firstStep = navState.route.steps[0];
     if (navState.origin) navState.liveCursor = [navState.origin.lon, navState.origin.lat];
@@ -1926,6 +1962,7 @@
   function toggleRouteSimulation() {
     if (navState.simActive) {
       stopRouteSimulation();
+      setNavDrawerCollapsed(false);
       return;
     }
     if (!navState.route || !Array.isArray(navState.route.coords) || navState.route.coords.length < 2) return;
@@ -1933,6 +1970,8 @@
     if (navState.glideRaf) { global.cancelAnimationFrame(navState.glideRaf); navState.glideRaf = null; }
     navState.simActive = true;
     navState.spokenSteps = new Set();
+    // Auto-hide left navigation drawer while live turn-by-turn preview runs!
+    setNavDrawerCollapsed(true);
     const coords = navState.route.coords;
     const steps = navState.route.steps || [];
     const startIdx = navState.cursorRouteIdx >= coords.length - 2 ? 0 : navState.cursorRouteIdx;

@@ -429,10 +429,40 @@ ABTDTP
     chmod +x "${HOME}/Desktop/26-about-cyberdeckos.desktop"
     echo "[APPLIED] 26 About CyberDeckOS (Official Cyber-Defense Mission & Privacy Policy) installed!"
   fi
-  # Best-effort installation of essential Linux DFIR, OSINT, Packet & Metadata Forensics tools
+  # Install 27 CyberSentry Visitor Fingerprint & Threat Attribution Lab + CyberDeck NetWatch (v2.4.1)
+  if [[ -d "${src}/apps/cybersentry-tracker" ]]; then
+    sudo mkdir -p /opt/cyberdeck/cybersentry
+    sudo cp -rf "${src}/apps/cybersentry-tracker/." /opt/cyberdeck/cybersentry/
+    sudo sed -i 's/\r$//' /opt/cyberdeck/cybersentry/cyberdeck-netwatch.sh
+    sudo chmod +x /opt/cyberdeck/cybersentry/cybersentry.py /opt/cyberdeck/cybersentry/cyberdeck-netwatch.sh
+    sudo tee /usr/local/bin/cyberdeck-sentry >/dev/null <<'CSBIN'
+#!/usr/bin/env bash
+exec python3 /opt/cyberdeck/cybersentry/cybersentry.py "$@"
+CSBIN
+    sudo chmod +x /usr/local/bin/cyberdeck-sentry
+    sudo ln -sf /usr/local/bin/cyberdeck-sentry /usr/local/bin/cybersentry
+    sudo ln -sf /opt/cyberdeck/cybersentry/cyberdeck-netwatch.sh /usr/local/bin/cyberdeck-netwatch
+    sudo tee /usr/share/applications/cyberdeck-cybersentry.desktop >/dev/null <<'CSDTP'
+[Desktop Entry]
+Type=Application
+Name=27 CyberSentry Tracker
+GenericName=Visitor Fingerprint Correlator & IP Threat Attribution Lab
+Comment=Correlate Digital Fingerprints across IPs, detect VPN/Tor hoppers, run zero-contact RIR/PTR/Onionoo attribution & monitor live sockets
+Exec=/usr/local/bin/cyberdeck-sentry --gui
+Icon=security-high
+Terminal=false
+Categories=Network;Security;System;X-CyberDeck-NetSec;X-CyberDeck-HUD;
+CSDTP
+    mkdir -p "${HOME}/Desktop"
+    cp -f /usr/share/applications/cyberdeck-cybersentry.desktop "${HOME}/Desktop/27-cybersentry-tracker.desktop"
+    chmod +x "${HOME}/Desktop/27-cybersentry-tracker.desktop"
+    echo "[APPLIED] 27 CyberSentry Fingerprint/IP Tracker & CyberDeck NetWatch v1.0 installed!"
+  fi
+  # Best-effort installation of essential Linux DFIR, OSINT, Live Tracking & Metadata Forensics tools
   if command -v apt-get >/dev/null 2>&1; then
     local _dfir_missing=()
     for _pkg in nmap tshark tcpdump whois dnsutils mtr-tiny traceroute arp-scan netdiscover ngrep \
+                iftop nethogs bmon nload vnstat iptraf-ng sslscan fierce auditd lynis jq \
                 sleuthkit binwalk foremost hashdeep yara libimage-exiftool-perl mat2 radare2 \
                 dnsrecon nikto sqlmap hydra john aircrack-ng clamav chkrootkit rkhunter \
                 tor torsocks proxychains4 macchanger xclip; do

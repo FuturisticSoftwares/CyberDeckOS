@@ -5,6 +5,19 @@ Format adheres to [Keep a Changelog](https://keepachangelog.com/) and [Semantic 
 
 ---
 
+## [2.4.1] — 2026-12-28 22:32:00 +08:00 (CyberDeckOS PROFESSIONAL — `27 CyberSentry` Visitor Fingerprint & IP Threat Attribution Lab + `CyberDeck NetWatch` & Expanded Linux Tracking Suite)
+
+### Added & Upgraded
+- **`27 CyberSentry — Visitor Fingerprint Correlator & IP Threat Attribution Lab` (`apps/cybersentry-tracker/cybersentry.py`, `cyberdeck-sentry`, `cyberdeck sentry`):**
+  - Dual-mode PyQt6 Holographic 3-Tab GUI & CLI for lawful white-hat visitor/attacker correlation and attribution.
+  - **Tab 1 (`IP + Fingerprint Attribution`):** Instant RFC 5737 / Bogon / Private / CGNAT classifier, Tor-routed zero-contact RIR WHOIS/ASN/BGP, PTR Decoder, Tor Onionoo relay inspector, Shodan InternetDB, SANS DShield, Blocklist.de, `0–100` Risk Score, signed SHA-256 CERT Dossier export, and native **CyberDeckOS 3D Buildings Map (`launch-world-3d.sh --pin`)** lock.
+  - **Tab 2 (`Fingerprint Correlator / VPN-Hop Detector`):** Loads JSON/JSONL visitor telemetry logs (`visitor-telemetry.json`), clusters sessions by Digital Fingerprint (`FP-...`), and automatically detects devices rotating across multiple IPs (VPN/Proxy/Tor hoppers).
+  - **Tab 3 (`Live Connections & Tracking Suite`):** Built-in live socket monitor (`ss -tunap`) and 1-click launchpad for `CyberDeck NetWatch`, `CyberTrace OSINT`, `TShark`, `IFTop`, and `NetHogs`.
+- **`CyberDeck NetWatch` (`apps/cybersentry-tracker/cyberdeck-netwatch.sh`, `cyberdeck netwatch`):** Real-time process-to-remote-IP socket monitor displaying PID, local/remote endpoints, state, and Tor Shield posture.
+- **Expanded Linux Network & Threat-Tracking Toolkit (`scripts/cyberdeck-update.sh`):** Added `iftop`, `nethogs`, `bmon`, `nload`, `vnstat`, `iptraf-ng`, `sslscan`, `fierce`, `auditd`, `lynis`, and `jq` to the automated DFIR/OSINT package installer.
+
+---
+
 ## [2.4.0] — 2026-12-28 22:00:00 +08:00 (CyberDeckOS PROFESSIONAL — "CyberTrace Apex" Lawful Cyber-Forensics, Attacker Unmasking, Zero-Trace Shield v3.6 & Mission Identity)
 
 ### Added & Upgraded

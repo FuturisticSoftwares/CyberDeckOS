@@ -16,7 +16,7 @@
 # =============================================================================
 set -u
 
-CD_VERSION="2.4.0"
+CD_VERSION="2.4.1"
 CD_CODENAME="CyberTrace Apex"
 CD_EDITION="CyberDeckOS PROFESSIONAL"
 CD_ORG="FuturisticSoftwares (Team White Hat / PinoyUnknown)"
@@ -116,6 +116,7 @@ cmd_version() {
   printf "\n${C_YLW}  [BUILT-IN CYBERDECKOS APPLICATIONS]${C_RST}\n"
   printf "    %-26s : ${C_CYN}%-10s${C_RST} %s\n" "CyberBrowser"             "$(get_py_version_var /opt/cyberdeck/cyberbrowser/cyberbrowser.py v3.0.0)"  "HYPER-TURBO 150+ Blocker, GPU Raster & Smart QUIC"
   printf "    %-26s : ${C_CYN}%-10s${C_RST} %s\n" "CyberTrace OSINT"         "$(get_py_version_var /opt/cyberdeck/cybertrace-osint/cybertrace.py v1.0.0)" "Zero-Contact Unmasking, PTR Decoder & 3D Map Pin"
+  printf "    %-26s : ${C_CYN}%-10s${C_RST} %s\n" "CyberSentry Tracker"      "$(get_py_version_var /opt/cyberdeck/cybersentry/cybersentry.py v1.0.0)"    "Fingerprint Correlator, IP Attribution & NetWatch"
   printf "    %-26s : ${C_CYN}%-10s${C_RST} %s\n" "CyberConky HUD"           "$(get_py_version_var /opt/cyberdeck/cyberconky/cyberconky.py v3.5.0)"     "Zero-Fork HUD, Live Logs, VPN/WARP & BTOP/HTOP"
   printf "    %-26s : ${C_CYN}%-10s${C_RST} %s\n" "CyberDeck VPN/WARP Hub"   "$(get_py_version_var /opt/cyberdeck/vpn-hub/cyberdeck_vpn_gui.py v1.0.0)" "WireGuard, CloudWARP, CF-Tunnel, OVPN & SSH"
   printf "    %-26s : ${C_CYN}%-10s${C_RST} %s\n" "CyberExplorer HUD"        "$(get_py_version_var /opt/cyberdeck/cyberexplorer/cyberdeck_explorer.py v1.2.0)" "Live Image/SVG/Video Thumbnail File Explorer"
@@ -232,6 +233,8 @@ cmd_apps() {
   app_row "24" "Root Admin Terminal"        "cyberdeck-admin-run"        "cyberdeck-admin-run"     "Full Administrator root shell & Run-as-Root menu"
   app_row "25" "CyberTrace OSINT & DFIR"    "cyberdeck trace <ip|dom>"   "cyberdeck-trace"         "Zero-contact unmasking, PTR decoder & 3D Map lock"
   app_row "26" "About CyberDeckOS & Mission" "cyberdeck about"           "cyberdeck-about"         "Lawful Cyber-Defense Mission & Privacy Policy"
+  app_row "27" "CyberSentry Tracker Lab"    "cyberdeck sentry"           "cyberdeck-sentry"        "Fingerprint correlator, VPN-hop & IP attribution"
+  app_row "NW" "CyberDeck NetWatch Live"    "cyberdeck netwatch"         "cyberdeck-netwatch"      "Real-time process-to-remote-IP socket monitor"
   app_row "FW" "Adaptive Firewall Engine"   "cyberdeck-firewall-auto"    "cyberdeck-firewall-auto" "4 modes: Standard/Public-WiFi/VPN-Only/Lockdown"
   app_row "SB" "Firejail Browser Sandbox"   "cyberdeck-sandbox-browser"  "cyberdeck-sandbox-browser" "Isolated browser blocking ~/.ssh & ~/.gnupg"
   app_row "AG" "Air-Gapped Analysis Shell"  "cyberdeck-sandbox-analysis" "cyberdeck-sandbox-analysis" "Offline --net=none malware/DFIR sandbox"
@@ -563,6 +566,12 @@ case "${SUB,,}" in
     ;;
   trace|--trace|osint|--osint|forensics|--forensics|cybertrace)
     exec /usr/local/bin/cyberdeck-trace "$@"
+    ;;
+  sentry|--sentry|tracker|--tracker|cybersentry)
+    exec /usr/local/bin/cyberdeck-sentry "$@"
+    ;;
+  netwatch|--netwatch|sockets|--sockets)
+    exec /usr/local/bin/cyberdeck-netwatch "$@"
     ;;
   about|--about|mission|--mission|privacy|--privacy)
     if [[ -t 1 && "${1:-}" != "--gui" ]]; then
