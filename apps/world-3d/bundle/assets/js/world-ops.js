@@ -5388,7 +5388,7 @@
   let staticCyberSnapshotPromise = null;
   function loadStaticCyberSnapshotOnce() {
     if (staticCyberSnapshotPromise) return staticCyberSnapshotPromise;
-    staticCyberSnapshotPromise = fetch('assets/data/live-cyber-snapshot.json', { cache: 'no-store' })
+    staticCyberSnapshotPromise = fetch('assets/data/live-cyber-snapshot.json?v=13155', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .catch(() => null);
     return staticCyberSnapshotPromise;
@@ -7222,7 +7222,79 @@
       }
     }
 
-    const [tGeo, aGeo, tPtrRes, aPtrRes, tRipeNet, aRipeNet, tRipeAbuse, aRipeAbuse, tShodan, aShodan, aOnionoo] = await Promise.all([
+    const parseRipeWhois = (wJson, fallbackIsp, fallbackCountry) => {
+      const rir = Array.isArray(wJson?.data?.authorities) && wJson.data.authorities.length
+        ? String(wJson.data.authorities[0]).toUpperCase()
+        : 'GLOBAL RIR';
+      const vals = { netname: '', org: '', descr: [], addr: [], country: '', phone: '', emails: [], mnt: [] };
+      const groups = [
+        ...(Array.isArray(wJson?.data?.records) ? wJson.data.records : []),
+        ...(Array.isArray(wJson?.data?.irr_records) ? wJson.data.irr_records : [])
+      ];
+      groups.forEach((rec) => {
+        if (!Array.isArray(rec)) return;
+        rec.forEach((kv) => {
+          const k = String(kv?.key || '').toLowerCase();
+          const v = String(kv?.value || '').trim();
+          if (!v) return;
+          if (!vals.netname && (k === 'netname' || k === 'net-name')) vals.netname = v;
+          else if (!vals.org && (k === 'org-name' || k === 'orgname' || k === 'organization')) vals.org = v;
+          else if (k === 'descr' && vals.descr.length < 3 && !vals.descr.includes(v)) vals.descr.push(v);
+          else if ((k === 'address' || k === 'city' || k === 'stateprov') && vals.addr.length < 4 && !vals.addr.includes(v)) vals.addr.push(v);
+          else if (!vals.country && k === 'country') vals.country = v.toUpperCase();
+          else if (!vals.phone && (k === 'phone' || k === 'orgabusephone')) vals.phone = v;
+          else if ((k === 'abuse-mailbox' || k === 'orgabuseemail' || k === 'e-mail') && !vals.emails.includes(v)) vals.emails.push(v);
+          else if (k === 'mnt-by' && vals.mnt.length < 3 && !vals.mnt.includes(v)) vals.mnt.push(v);
+        });
+      });
+      const orgName = vals.org || vals.descr[0] || fallbackIsp || 'Registered Network Operator';
+      const addrStr = vals.addr.length
+        ? vals.addr.join(', ')
+        : [vals.descr[1] || '', vals.country || fallbackCountry || ''].filter(Boolean).join(' • ') || (fallbackCountry || 'Registered via ' + rir);
+      return {
+        rir,
+        orgName,
+        netName: vals.netname || 'Registered CIDR Block',
+        corporateAddress: addrStr + (vals.mnt.length ? ` • Maintainer: ${vals.mnt.join(', ')}` : ''),
+        abusePhone: vals.phone || `Escalate via ${rir} Abuse Email`,
+        nocEmail: vals.emails[1] || 'Not published in RIR',
+        emails: vals.emails,
+        maintainers: vals.mnt
+      };
+    };
+
+    const inferHostOsFromShodan = (sh, ptrVal, ispStr) => {
+      const ports = Array.isArray(sh?.ports) ? sh.ports : [];
+      const cpes = Array.isArray(sh?.cpes) ? sh.cpes : [];
+      const tags = Array.isArray(sh?.tags) ? sh.tags : [];
+      const lowAll = `${cpes.join(' ')} ${tags.join(' ')} ${ptrVal} ${ispStr}`.toLowerCase();
+      if (/windows|microsoft|iis|rdp/.test(lowAll) || ports.includes(3389) || ports.includes(445)) {
+        return { os: `Windows Server / Host (Ports: ${ports.slice(0, 6).join(', ') || 'RDP/SMB'})`, srv: cpes[0] || 'Windows Network Stack' };
+      }
+      if (/mikrotik|routeros|cisco|huawei|ubiquiti|fortinet/.test(lowAll)) {
+        return { os: `Network Router / Edge Appliance (${cpes[0] || 'Embedded OS'})`, srv: tags.join(', ') || 'Edge Router / Gateway' };
+      }
+      if (ports.length) {
+        const svcHints = [];
+        if (ports.includes(22)) svcHints.push('SSH:22');
+        if (ports.includes(80)) svcHints.push('HTTP:80');
+        if (ports.includes(443)) svcHints.push('HTTPS:443');
+        if (ports.includes(8080) || ports.includes(8443)) svcHints.push('Proxy/Web:8080');
+        if (ports.includes(53)) svcHints.push('DNS:53');
+        return {
+          os: cpes[0] ? `Linux / Unix (${cpes[0]})` : `Linux / Unix Host (${svcHints.join(', ') || `Ports ${ports.slice(0, 5).join(', ')}`})`,
+          srv: tags.length ? tags.join(', ') : (svcHints.join(' / ') || 'Active Network Services')
+        };
+      }
+      return {
+        os: 'Firewalled / Egress-Only Attack Node (0 public listening ports)',
+        srv: /cloud|vps|hosting|digitalocean|aws|ovh|hetzner|tamatiya|datacenter/i.test(ispStr)
+          ? 'Cloud VPS / Dedicated Server (Outbound Traffic)'
+          : 'NAT / Broadband / Botnet Egress Node'
+      };
+    };
+
+    const [tGeo, aGeo, tPtrRes, aPtrRes, tRipeNet, aRipeNet, tRipeAbuse, aRipeAbuse, tRipeWhois, aRipeWhois, tShodan, aShodan, aOnionoo, aSansRaw] = await Promise.all([
       resolvedTargetIp ? fetchJsonSafe(`https://ipwho.is/${encodeURIComponent(resolvedTargetIp)}`) : Promise.resolve(null),
       attackerIp ? fetchJsonSafe(`https://ipwho.is/${encodeURIComponent(attackerIp)}`) : Promise.resolve(null),
       resolvedTargetIp ? fetchJsonSafe(`https://dns.google/resolve?name=${encodeURIComponent(reverseIpv4Arpa(resolvedTargetIp))}&type=PTR`) : Promise.resolve(null),
@@ -7231,14 +7303,33 @@
       attackerIp ? fetchJsonSafe(`https://stat.ripe.net/data/network-info/data.json?resource=${encodeURIComponent(attackerIp)}`) : Promise.resolve(null),
       resolvedTargetIp ? fetchJsonSafe(`https://stat.ripe.net/data/abuse-contact-finder/data.json?resource=${encodeURIComponent(resolvedTargetIp)}`) : Promise.resolve(null),
       attackerIp ? fetchJsonSafe(`https://stat.ripe.net/data/abuse-contact-finder/data.json?resource=${encodeURIComponent(attackerIp)}`) : Promise.resolve(null),
+      resolvedTargetIp ? fetchJsonSafe(`https://stat.ripe.net/data/whois/data.json?resource=${encodeURIComponent(resolvedTargetIp)}`) : Promise.resolve(null),
+      attackerIp ? fetchJsonSafe(`https://stat.ripe.net/data/whois/data.json?resource=${encodeURIComponent(attackerIp)}`) : Promise.resolve(null),
       resolvedTargetIp ? fetchJsonSafe(`https://internetdb.shodan.io/${encodeURIComponent(resolvedTargetIp)}`) : Promise.resolve(null),
       attackerIp ? fetchJsonSafe(`https://internetdb.shodan.io/${encodeURIComponent(attackerIp)}`) : Promise.resolve(null),
-      attackerIp ? fetchJsonSafe(`https://onionoo.torproject.org/summary?search=${encodeURIComponent(attackerIp)}`) : Promise.resolve(null)
+      attackerIp ? fetchJsonSafe(`https://onionoo.torproject.org/summary?search=${encodeURIComponent(attackerIp)}`) : Promise.resolve(null),
+      attackerIp ? fetchJsonSafe(`https://isc.sans.edu/api/ip/${encodeURIComponent(attackerIp)}?json`) : Promise.resolve(null)
     ]);
+
+    const aAsnNum = aGeo?.connection?.asn || aRipeNet?.data?.asns?.[0] || '';
+    const aAsnNeigh = aAsnNum ? await fetchJsonSafe(`https://stat.ripe.net/data/asn-neighbours/data.json?resource=AS${encodeURIComponent(aAsnNum)}`) : null;
+    const aUpstreams = Array.isArray(aAsnNeigh?.data?.neighbours)
+      ? aAsnNeigh.data.neighbours.filter((n) => n.type === 'left').slice(0, 4).map((n) => `AS${n.asn}`)
+      : [];
+
     const tPtrVal = (tPtrRes?.Answer?.find((x) => x.type === 12)?.data || '').replace(/\.$/, '') || 'No Reverse PTR Record';
     const aPtrVal = (aPtrRes?.Answer?.find((x) => x.type === 12)?.data || '').replace(/\.$/, '') || 'No Reverse PTR Record';
     const tIspStr = tGeo?.connection?.isp || tGeo?.connection?.org || atk.targetServer || 'Public Web Host';
-    const aIspStr = aGeo?.connection?.isp || aGeo?.connection?.org || resolvedSrc.isp || atk.srcIsp || 'External Attack Network';
+    const aIspStr = aGeo?.connection?.isp || aGeo?.connection?.org || aSansRaw?.ip?.asname || resolvedSrc.isp || atk.srcIsp || 'External Attack Network';
+    const tWhois = parseRipeWhois(tRipeWhois, tIspStr, tGeo?.country || atk.dstCountry);
+    const aWhois = parseRipeWhois(aRipeWhois, aIspStr, aGeo?.country || resolvedSrc.country || atk.srcCountry);
+    const aOsInfer = inferHostOsFromShodan(aShodan, aPtrVal, aIspStr);
+    const aSansObj = aSansRaw?.ip || null;
+    const aSansAttacks = Math.max(Number(aSansObj?.attacks || 0), Number(resolvedSrc.attacks || atk.attacks || 0));
+    const aSansPackets = Math.max(Number(aSansObj?.count || 0), Number(resolvedSrc.packets || atk.packets || 0));
+    const aSansFeeds = aSansObj?.threatfeeds && typeof aSansObj.threatfeeds === 'object' ? Object.keys(aSansObj.threatfeeds).slice(0, 6) : [];
+    const aIsBlocklist = /blocklist\.de/i.test(String(resolvedSrc.sourceFeed || atk.sourceFeed || ''));
+
     const tIsCf = /cloudflare/i.test(`${tIspStr} ${dnsNs.join(' ')}`);
     const aTorRelay = Array.isArray(aOnionoo?.relays) && aOnionoo.relays.length ? aOnionoo.relays[0] : null;
     const aIsTor = Boolean(atk.isTorExit || aTorRelay);
@@ -7249,6 +7340,7 @@
       isProxy: aIsProxy,
       isCloudflare: /cloudflare/i.test(aIspStr),
       maskedOriginDetected: Boolean(aIsTor || aIsProxy),
+      legalEscalationPath: `Registered network custodian: ${aWhois.orgName} [${aWhois.netName}] under ${aWhois.rir} (BGP ${aRipeNet?.data?.prefix || 'Routed CIDR'}). Authorities serve a Lawful Data Preservation Request & Subpoena to ${(Array.isArray(aRipeAbuse?.data?.abuse_contacts) && aRipeAbuse.data.abuse_contacts[0]) || aWhois.emails[0] || `${aWhois.rir} Abuse Desk`} citing UTC ${atk.lastSeen || 'LIVE'} to obtain subscriber KYC, payment billing, and CGNAT/VPS login IP logs.`,
       ...(aTorRelay ? { onionoo: { nickname: aTorRelay.n || 'TorRelay', fingerprint: aTorRelay.f || '', contact: 'Tor Project Onionoo', flags: aTorRelay.r ? ['Running', 'Exit'] : ['Relay'] } } : {})
     };
     const directSpfLeads = dnsSpfIps
@@ -7276,12 +7368,17 @@
       : (typeof resolvedSrc.lon === 'number' ? resolvedSrc.lon : (Array.isArray(atk.src) ? Number(atk.src[0]) : null));
     const tBgp = tRipeNet?.data?.prefix || 'Public BGP Route';
     const aBgp = aRipeNet?.data?.prefix || 'Routed Source Prefix';
-    const tAbuse = Array.isArray(tRipeAbuse?.data?.abuse_contacts) && tRipeAbuse.data.abuse_contacts.length ? tRipeAbuse.data.abuse_contacts : ['Query RIR WHOIS Abuse Desk'];
-    const aAbuse = Array.isArray(aRipeAbuse?.data?.abuse_contacts) && aRipeAbuse.data.abuse_contacts.length ? aRipeAbuse.data.abuse_contacts : ['Escalate via ARIN/RIPE/APNIC WHOIS Abuse Desk'];
+    const tAbuse = [...new Set([...(Array.isArray(tRipeAbuse?.data?.abuse_contacts) ? tRipeAbuse.data.abuse_contacts : []), ...tWhois.emails])];
+    const aAbuse = [...new Set([...(Array.isArray(aRipeAbuse?.data?.abuse_contacts) ? aRipeAbuse.data.abuse_contacts : []), ...aWhois.emails])];
+    if (!tAbuse.length) tAbuse.push(`Query ${tWhois.rir} WHOIS Abuse Desk`);
+    if (!aAbuse.length) aAbuse.push(`Escalate via ${aWhois.rir} WHOIS Abuse Desk`);
 
     const defAndAuth = buildClientDefenseAndAuthorityGuide(atk, cleanHost || atk.dstName, resolvedTargetIp, tGeo, attackerIp || originalNonIpDescriptor, aGeo);
     const defanged = (cleanHost || atk.dstWebsite || 'Not Disclosed').replace(/\./g, '[.]');
-    const grpName = atk.ransomwareGroup || atk.hackingGroup || originalNonIpDescriptor || '';
+    const isNonGroupProbeText = (s) => /unreachable|timeout|http\s*\d{3}|active ddos|under-attack|challenge|active external|bot mitigation|operational|disruption|waf/i.test(String(s || ''));
+    const rawGroupCandidate = atk.ransomwareGroup || atk.hackingGroup || originalNonIpDescriptor || '';
+    const realThreatGroupName = isNonGroupProbeText(rawGroupCandidate) ? '' : rawGroupCandidate;
+    const vectorLabel = rawGroupCandidate || atk.vector || 'Live Network / Web Intrusion';
 
     return {
       investigatedAt: new Date().toISOString(),
@@ -7322,7 +7419,8 @@
         org: tGeo?.connection?.org || '',
         asn: tGeo?.connection?.asn ? `AS${tGeo.connection.asn}` : (tRipeNet?.data?.asns?.[0] ? `AS${tRipeNet.data.asns[0]}` : 'Public ASN'),
         bgpPrefix: tBgp,
-        rir: 'RIPEstat / Global RIR',
+        rir: tWhois.rir,
+        rirWhois: tWhois,
         abuseContacts: tAbuse,
         networkClass: tIsCf ? 'Cloudflare Anycast Reverse-Proxy / WAF Shield' : 'Public Web Infrastructure',
         location: {
@@ -7366,29 +7464,35 @@
         attributionBasis: resolvedSrc.basis || (attackerIp ? 'DIRECT LIVE SOURCE IP' : 'ATTRIBUTION PENDING'),
         isCorrelatedIp: Boolean(resolvedSrc.isCorrelated),
         relatedAttackerIps: resolvedSrc.related || [],
-        groupName: grpName,
+        groupName: realThreatGroupName || vectorLabel,
         isRoutableIp: Boolean(attackerIp),
         ptr: aPtrVal,
         ptrDecoded: decodeClientPtrForensics(aPtrVal, { ports: Array.isArray(aShodan?.ports) ? aShodan.ports : (resolvedSrc.ports || []) }, aShield, aIspStr),
         shieldLayer: aShield,
         isp: aIspStr,
-        org: aGeo?.connection?.org || resolvedSrc.isp || '',
-        asn: aGeo?.connection?.asn ? `AS${aGeo.connection.asn}` : (aRipeNet?.data?.asns?.[0] ? `AS${aRipeNet.data.asns[0]}` : (resolvedSrc.asn || atk.srcAsn || 'ASN Pending')),
+        org: aWhois.orgName || aGeo?.connection?.org || resolvedSrc.isp || '',
+        asn: aAsnNum ? `AS${aAsnNum}` : (resolvedSrc.asn || atk.srcAsn || 'ASN Pending'),
         bgpPrefix: aBgp,
-        rir: 'RIPEstat / Global RIR',
+        upstreamTransits: aUpstreams,
+        rir: aWhois.rir,
+        rirWhois: aWhois,
         abuseContacts: aAbuse,
-        networkClass: atk.infraClass || (aIsTor ? 'Tor Anonymizer Exit Relay' : (aIsProxy ? 'VPN / Proxy / Anonymizer Exit Node' : (attackerIp ? 'Public Routed Attack Source' : 'Cyber Hacking / Extortion Group'))),
+        networkClass: atk.infraClass || (aIsTor ? 'Tor Anonymizer Exit Relay' : (aIsProxy ? 'VPN / Proxy / Anonymizer Exit Node' : (/cloud|vps|hosting|digitalocean|aws|ovh|hetzner|tamatiya|datacenter/i.test(aIspStr) ? 'Cloud VPS / Datacenter Attack Infrastructure' : 'Commercial / Residential Routed Network'))),
         flags: { hosting: /cloud|vps|hosting|digitalocean|aws|ovh|hetzner|tamatiya|datacenter/i.test(aIspStr), proxy: aIsProxy, tor: aIsTor },
         location: {
           city: aGeo?.city || resolvedSrc.city || atk.srcCity || '',
           region: aGeo?.region || '',
           country: aGeo?.country || resolvedSrc.country || atk.srcCountry || 'Global Origin',
           countryCode: aGeo?.country_code || resolvedSrc.code || atk.srcCode || '',
+          timezone: aGeo?.timezone?.id || '',
           lat: Number.isFinite(aLat) ? aLat : null,
           lon: Number.isFinite(aLon) ? aLon : null,
-          label: aGeo?.success ? [aGeo.city, aGeo.region, aGeo.country].filter(Boolean).join(', ') : [resolvedSrc.city || atk.srcCity, resolvedSrc.country || atk.srcCountry].filter(Boolean).join(', ') || 'Attacker Network Origin'
+          label: aGeo?.success ? [aGeo.city, aGeo.region, aGeo.country].filter(Boolean).join(', ') + (aGeo?.timezone?.id ? ` (${aGeo.timezone.id})` : '') : [resolvedSrc.city || atk.srcCity, resolvedSrc.country || atk.srcCountry].filter(Boolean).join(', ') || 'Attacker Network Origin'
         },
-        fingerprint: { operatingSystem: atk.srcOsServer || (Array.isArray(aShodan?.cpes) && aShodan.cpes.length ? aShodan.cpes[0] : 'Passive OS Masked'), webServer: Array.isArray(aShodan?.tags) && aShodan.tags.length ? aShodan.tags.join(', ') : 'Attack Infrastructure' },
+        fingerprint: {
+          operatingSystem: (atk.srcOsServer && !/no public shodan/i.test(atk.srcOsServer)) ? atk.srcOsServer : aOsInfer.os,
+          webServer: aOsInfer.srv
+        },
         shodan: {
           ports: Array.isArray(aShodan?.ports) ? aShodan.ports : (resolvedSrc.ports || []),
           vulns: Array.isArray(aShodan?.vulns) ? aShodan.vulns : (resolvedSrc.vulns || []),
@@ -7396,7 +7500,17 @@
           tags: Array.isArray(aShodan?.tags) ? aShodan.tags : [],
           hostnames: Array.isArray(aShodan?.hostnames) ? aShodan.hostnames : []
         },
-        threatCounts: { sansAttacks: Number(resolvedSrc.attacks || atk.attacks || 0), sansPackets: Number(resolvedSrc.packets || atk.packets || 0), blocklistAttacks: 0, blocklistReports: 0 }
+        sansProfile: {
+          cloudProvider: aSansObj?.asname || '',
+          weblogHits: Number(aSansObj?.weblogs || 0),
+          threatFeeds: aSansFeeds.length ? aSansFeeds : (resolvedSrc.sourceFeed ? [resolvedSrc.sourceFeed] : [])
+        },
+        threatCounts: {
+          sansAttacks: aSansAttacks,
+          sansPackets: aSansPackets,
+          blocklistAttacks: aIsBlocklist ? Math.max(1, aSansAttacks || 1) : 0,
+          blocklistReports: aIsBlocklist ? 1 : 0
+        }
       },
       attackMethods: {
         classification: String(atk.attackType || 'CYBERATTACK').toUpperCase(),
@@ -7412,24 +7526,35 @@
         ]
       },
       attackPurpose: {
-        strategicMotive: grpName ? `Attributed to Threat Group: ${grpName}` : 'Unauthorized Access / Service Disruption / Data Compromise',
+        strategicMotive: realThreatGroupName ? `Attributed to Threat Group: ${realThreatGroupName}` : 'Unauthorized Access / Service Disruption / Data Compromise',
         primaryObjective: atk.methodology || `Compromise, disrupt, deface, or exfiltrate data from ${cleanHost || atk.dstName}.`,
         targetImpact: 'Website availability degradation, potential defacement, credential harvesting, or unauthorized data exposure.',
-        actorProfile: grpName ? `Active Cyber Threat Group (${grpName})` : (atk.infraClass || 'External Threat Operator'),
+        actorProfile: realThreatGroupName ? `Active Cyber Threat Group (${realThreatGroupName})` : `${aWhois.orgName} (${aAsnNum ? `AS${aAsnNum}` : aWhois.rir} — ${aGeo?.country || resolvedSrc.country || 'External Network'})`,
         certRecommendations: defAndAuth.defensePlaybook.immediateSteps
       },
-      threatActorProfile: grpName ? {
-        identifiedName: grpName,
+      threatActorProfile: realThreatGroupName ? {
+        identifiedName: realThreatGroupName,
         mitreId: atk.mitreId || 'T1190 / T1486',
         kind: atk.attackType === 'ransomware' ? 'Ransomware / Double-Extortion Group' : 'Cyber Hacking / Hacktivist Group',
-        aliases: [grpName],
+        aliases: [realThreatGroupName],
         activeSince: 'Active in Live 2026 Feeds',
         operationalModel: `Observed conducting live ${atk.attackType || 'cyber'} operations against ${atk.dstSector || 'public web targets'} (${atk.sourceFeed || 'Live Feed'}).`,
         primaryTtps: [atk.mitreId || 'T1190', 'T1498', 'T1491.002'],
         targetedSectors: [atk.dstSector || 'Public Web / Government / Enterprise'],
         advisoryRef: 'CISA / CERT / MITRE ATT&CK',
         source: 'LIVE THREAT TELEMETRY'
-      } : null,
+      } : {
+        identifiedName: `${attackerIp || 'Live Threat Source'} (${aWhois.orgName})`,
+        mitreId: atk.mitreId || 'T1498 / T1190',
+        kind: aIsTor ? 'Tor Anonymized Attack Node' : 'Active Network Intrusion / Volumetric Attack Source',
+        aliases: [aWhois.netName, aAsnNum ? `AS${aAsnNum}` : aWhois.rir].filter(Boolean),
+        activeSince: `Live Feed (${resolvedSrc.sourceFeed || atk.sourceFeed || 'Global OSINT'})`,
+        operationalModel: `Publicly routed host ${attackerIp} operated under ${aWhois.orgName} [${aWhois.netName}] in ${aGeo?.country || resolvedSrc.country || 'Global Origin'} (${aWhois.rir} BGP ${aBgp}). Correlated with live ${vectorLabel} activity targeting ${cleanHost || atk.dstName}.`,
+        primaryTtps: [atk.mitreId || 'T1498', 'T1190', 'T1595'],
+        targetedSectors: [atk.dstSector || 'Government / Public Web Infrastructure'],
+        advisoryRef: `${aWhois.rir} Abuse Desk: ${aAbuse[0]}`,
+        source: 'LIVE RIR WHOIS + BGP + SANS TELEMETRY'
+      },
       defensePlaybook: defAndAuth.defensePlaybook,
       authorityTracingGuide: defAndAuth.authorityTracingGuide
     };

@@ -1318,45 +1318,51 @@ async function buildPublicTelemetryResponse(req, res, { ip, uaInfo, geo, store }
   const corsHeaders = buildPublicTelemetryCorsHeaders(req);
   const viewerGeo = geo || await resolveVisitorGeo(ip, req);
 
-  // ZERO-LEAK PRIVACY GUARD: External / proxied / tunneled callers NEVER receive other visitors' IPs,
-  // cities, ISPs, or local 127.0.0.1 developer logs! Full forensic visitor history stays STRICTLY in
-  // local loopback-only /fs-command-vault (/api/admin/analytics).
-  const safeRecent = isLocalDirect
-    ? store.recentVisitors.slice(0, 60).map((rawRow) => {
-        const v = normalizeVisitorRow(rawRow);
-        return {
-          ip: db.settings?.publicIpDisplay === 'masked' ? maskIpAddress(v.ip) : v.ip,
-          country: v.country,
-          countryCode: v.countryCode,
-          city: v.city,
-          isp: v.isp,
-          device: v.device,
-          browser: v.browser,
-          page: v.page,
-          sourceHost: v.sourceHost,
-          ts: v.ts
-        };
-      })
-    : [
-        {
-          ip: maskIpAddress(ip),
-          country: viewerGeo?.country || 'Global',
-          countryCode: viewerGeo?.countryCode || 'UN',
-          city: viewerGeo?.city || '',
-          isp: viewerGeo?.isp || '',
-          device: uaInfo.device,
-          browser: uaInfo.browser,
-          page: '/',
-          sourceHost: 'futuristicsoftwares.github.io',
-          ts: new Date().toISOString()
-        }
-      ];
+  // STRICT ZERO-LEAK PUBLIC RESPONSE: NEVER expose real IP, real ISP, City, Country, or visitor list on
+  // /api/public/visit-beacon or external/tunneled requests! Full real visitor forensics stay strictly inside
+  // your local loopback-only FS-VAULT Studio (/fs-command-vault -> /api/admin/analytics).
+  const isBeaconPath = String(req.url || '').split('?')[0] === '/api/public/visit-beacon';
+  if (!isLocalDirect || isBeaconPath) {
+    return sendJson(res, 200, {
+      ok: true,
+      status: 'ZERO-LEAK SHIELD ACTIVE',
+      githubHost: 'FuturisticSoftwares.github.io',
+      githubIps,
+      viewerIp: 'PROTECTED // ZERO-LEAK',
+      viewerCountry: 'PROTECTED',
+      viewerCountryCode: 'XX',
+      viewerCity: 'PROTECTED',
+      viewerIsp: 'PROTECTED // MASKED',
+      viewerDevice: 'PROTECTED',
+      serverUtc: new Date().toISOString(),
+      totalVisits: store.totalVisits,
+      uniqueVisitors: store.uniqueIps.length,
+      ipDisplayMode: 'zero-leak-shielded',
+      recentVisitors: []
+    }, corsHeaders);
+  }
+
+  const safeRecent = store.recentVisitors.slice(0, 60).map((rawRow) => {
+    const v = normalizeVisitorRow(rawRow);
+    return {
+      ip: db.settings?.publicIpDisplay === 'masked' ? maskIpAddress(v.ip) : v.ip,
+      country: v.country,
+      countryCode: v.countryCode,
+      city: v.city,
+      isp: v.isp,
+      device: v.device,
+      browser: v.browser,
+      page: v.page,
+      sourceHost: v.sourceHost,
+      ts: v.ts
+    };
+  });
 
   return sendJson(res, 200, {
     ok: true,
     githubHost: 'FuturisticSoftwares.github.io',
     githubIps,
-    viewerIp: isLocalDirect ? (db.settings?.publicIpDisplay === 'masked' ? maskIpAddress(ip) : ip) : ip,
+    viewerIp: db.settings?.publicIpDisplay === 'masked' ? maskIpAddress(ip) : ip,
     viewerCountry: viewerGeo?.country || 'Unknown',
     viewerCountryCode: viewerGeo?.countryCode || 'UN',
     viewerCity: viewerGeo?.city || '',
@@ -1365,7 +1371,7 @@ async function buildPublicTelemetryResponse(req, res, { ip, uaInfo, geo, store }
     serverUtc: new Date().toISOString(),
     totalVisits: store.totalVisits,
     uniqueVisitors: store.uniqueIps.length,
-    ipDisplayMode: isLocalDirect ? (db.settings?.publicIpDisplay === 'masked' ? 'masked' : 'full') : 'self-only-privacy',
+    ipDisplayMode: db.settings?.publicIpDisplay === 'masked' ? 'masked' : 'full',
     recentVisitors: safeRecent
   }, corsHeaders);
 }
@@ -11362,30 +11368,25 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  // Route -0.8: STRICT TUNNEL ISOLATION (*.trycloudflare.com & Named Telemetry Subdomains)
-  // Prevents your website from ever being browsed/mirrored on a random trycloudflare.com subdomain,
-  // and keeps /fs-command-vault & /api/admin/* 100% inaccessible (404) via any tunnel!
+  // Route -0.8: TUNNEL ADMIN LOCKDOWN (*.trycloudflare.com & Named Custom Subdomains)
+  // Serves the full public FuturisticSoftwares website & zero-leak /api/public/* over tunnels,
+  // while keeping /fs-command-vault, /api/admin/*, /api/host/*, and /backend/* strictly 404 Not Found!
   const reqHostLower = String(req.headers.host || '').toLowerCase().split(':')[0].trim();
   const bridgeCfgTunnel = readTelemetryBridgeConfig();
   const customTunHost = String(bridgeCfgTunnel.customTunnelHostname || '').toLowerCase().trim();
-  const isTelemetryOnlyTunnelHost = Boolean(
+  const isExternalTunnelHost = Boolean(
     reqHostLower.endsWith('.trycloudflare.com') ||
     (customTunHost && reqHostLower === customTunHost)
   );
-  if (isTelemetryOnlyTunnelHost) {
-    if (pathname.startsWith('/fs-command-vault') || pathname.startsWith('/api/admin/')) {
+  if (isExternalTunnelHost) {
+    if (
+      pathname.startsWith('/fs-command-vault') ||
+      pathname.startsWith('/api/admin/') ||
+      pathname.startsWith('/api/host/') ||
+      pathname.startsWith('/backend/')
+    ) {
       res.writeHead(404, { ...BASE_SECURITY_HEADERS, 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
       res.end('404 Not Found');
-      return;
-    }
-    const allowedBeaconPath = pathname === '/api/public/visit-beacon' || pathname === '/api/public/telemetry' || pathname === '/api/public/ad-event';
-    if (!allowedBeaconPath) {
-      res.writeHead(302, {
-        ...BASE_SECURITY_HEADERS,
-        Location: 'https://futuristicsoftwares.github.io/',
-        'Cache-Control': 'no-store'
-      });
-      res.end('Redirecting to official FuturisticSoftwares website...');
       return;
     }
   }
