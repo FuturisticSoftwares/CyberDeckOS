@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# CyberDeckOS PROFESSIONAL â€” Universal 1-Click GitHub & Built-In Tools Updater
+# CyberDeckOS PROFESSIONAL — Universal 1-Click GitHub & Built-In Tools Updater
 # Clicking UPDATE pulls & hot-applies EVERY CyberDeckOS component from GitHub:
 #   1. FuturisticSoftwares/CyberDeckOS     (Conky HUD, 6 Themes, 4K Wallpapers,
 #                                           CyberDeck-HUD Icons, CyberDeck-Cursor,
@@ -38,7 +38,7 @@ if [[ "${REEXECED}" != "true" ]] && command -v curl >/dev/null 2>&1; then
     OLD_SELF_SHA="$(sha256sum /usr/local/bin/cyberdeck-update 2>/dev/null | awk '{print $1}' || true)"
     NEW_SELF_SHA="$(sha256sum "${TMP_SELF}" 2>/dev/null | awk '{print $1}' || true)"
     if [[ -n "${NEW_SELF_SHA}" && "${OLD_SELF_SHA}" != "${NEW_SELF_SHA}" ]]; then
-      echo "[BOOTSTRAP] Pulled newest cyberdeck-update from GitHub â€” auto-relaunching!"
+      echo "[BOOTSTRAP] Pulled newest cyberdeck-update from GitHub — auto-relaunching!"
       sudo cp -f "${TMP_SELF}" /usr/local/bin/cyberdeck-update
       sudo chmod +x /usr/local/bin/cyberdeck-update
       rm -f "${TMP_SELF}"
@@ -201,7 +201,7 @@ UPD11
     chmod +x "${HOME}/Desktop/11-update-cyberdeck.desktop"
     new_hash="$(sha256sum /usr/local/bin/cyberdeck-update | awk '{print $1}')"
     if [[ "${REEXECED}" != "true" && "${old_hash}" != "${new_hash}" ]]; then
-      echo "[UPGRADED] Newer cyberdeck-update pulled from GitHub â€” re-running automatically with latest installer..."
+      echo "[UPGRADED] Newer cyberdeck-update pulled from GitHub — re-running automatically with latest installer..."
       exec /usr/local/bin/cyberdeck-update "${ORIG_ARGS[@]}" --reexec
     fi
   fi
@@ -233,8 +233,110 @@ CAGUIBIN
         sudo chmod 0644 /usr/share/tor/geoip /usr/share/tor/geoip6 2>/dev/null || true
       fi
     fi
-    echo "[APPLIED] CYBER // ANONYMOUS MODE v3.4 (Tor Circuits, Residential/Public Proxies, VPN Coexist & Selective YOUR IP/ISP Mask)!"
+    # Re-apply fixed Fail-Closed Tor Shield immediately if Anonymous Mode was already active!
+    if sudo iptables -t nat -C OUTPUT -j CYBER_ANON_NAT 2>/dev/null; then
+      echo "[HOTFIX] Re-engaging CYBER // ANONYMOUS MODE v3.5 nf_tables Fail-Closed Shield (0 leaks)..."
+      sudo /usr/local/bin/cyber-anonymous sync-tunnels >/dev/null 2>&1 || true
+    fi
+    echo "[APPLIED] CYBER // ANONYMOUS MODE v3.5 (nf_tables 0-Leak Kill-Switch, QUIC/WebRTC Block & Auto-Engage Multi-ID)!"
   fi
+  # Install Full Administrator / Passwordless Root Privilege Profile (sudoers + polkit + Run as Administrator GUI launcher)
+  local cur_user="${SUDO_USER:-${USER:-whitehat}}"
+  for grp in sudo adm netdev wireshark dialout plugdev video render; do
+    getent group "${grp}" >/dev/null 2>&1 && sudo usermod -aG "${grp}" "${cur_user}" 2>/dev/null || true
+  done
+  sudo tee /etc/sudoers.d/99-cyberdeck-admin >/dev/null <<ADMSUDO
+# CyberDeckOS Full Administrator Profile — Passwordless Root & GUI Display Preservation
+Defaults env_keep += "DISPLAY XAUTHORITY WAYLAND_DISPLAY XDG_RUNTIME_DIR QT_QPA_PLATFORM DBUS_SESSION_BUS_ADDRESS"
+${cur_user} ALL=(ALL:ALL) NOPASSWD: ALL
+whitehat ALL=(ALL:ALL) NOPASSWD: ALL
+cyberdeck ALL=(ALL:ALL) NOPASSWD: ALL
+%sudo ALL=(ALL:ALL) NOPASSWD: ALL
+%wheel ALL=(ALL:ALL) NOPASSWD: ALL
+ADMSUDO
+  sudo chmod 0440 /etc/sudoers.d/99-cyberdeck-admin
+  if command -v visudo >/dev/null 2>&1 && ! sudo visudo -cf /etc/sudoers.d/99-cyberdeck-admin >/dev/null 2>&1; then
+    sudo rm -f /etc/sudoers.d/99-cyberdeck-admin
+  fi
+  sudo mkdir -p /etc/polkit-1/rules.d
+  sudo tee /etc/polkit-1/rules.d/49-cyberdeck-admin.rules >/dev/null <<'ADMPOL'
+polkit.addRule(function(action, subject) {
+    if (subject.isInGroup("sudo") || subject.isInGroup("wheel") || subject.user === "whitehat" || subject.user === "cyberdeck") {
+        return polkit.Result.YES;
+    }
+});
+ADMPOL
+  sudo chmod 0644 /etc/polkit-1/rules.d/49-cyberdeck-admin.rules
+  sudo tee /usr/local/bin/cyberdeck-admin-run >/dev/null <<'ADMRUN'
+#!/usr/bin/env bash
+# CyberDeckOS Full Administrator Root Launcher (GUI & CLI Safe)
+set -e
+if [[ $# -eq 0 ]]; then
+  exec sudo -E konsole --profile CyberDeckOS.profile -p "tabtitle=ROOT ADMINISTRATOR SHELL" -e bash -l
+fi
+command -v xhost >/dev/null 2>&1 && xhost +SI:localuser:root >/dev/null 2>&1 || true
+APP="$1"
+shift
+case "$(basename "${APP}")" in
+  chromium|chromium-browser|google-chrome|google-chrome-stable|brave-browser|code)
+    exec sudo -E "${APP}" --no-sandbox --user-data-dir=/root/.config/cyberdeck-root-browser "$@"
+    ;;
+  *)
+    exec sudo -E "${APP}" "$@"
+    ;;
+esac
+ADMRUN
+  sudo chmod +x /usr/local/bin/cyberdeck-admin-run
+  sudo ln -sf /usr/local/bin/cyberdeck-admin-run /usr/local/bin/run-as-root
+  sudo ln -sf /usr/local/bin/cyberdeck-admin-run /usr/local/bin/cyberdeck-root
+  # Allow WireGuard directory browse for admin users while keeping keys 0600
+  sudo mkdir -p /etc/wireguard
+  sudo chgrp sudo /etc/wireguard 2>/dev/null || true
+  sudo chmod 0750 /etc/wireguard 2>/dev/null || true
+  # KDE Right-Click Context Menu: "Run as Administrator (Root)"
+  sudo mkdir -p /usr/share/kio/servicemenus
+  sudo tee /usr/share/kio/servicemenus/cyberdeck-run-as-admin.desktop >/dev/null <<'KIOADM'
+[Desktop Entry]
+Type=Service
+MimeType=application/x-executable;application/x-shellscript;application/x-desktop;inode/directory;text/plain;
+Actions=runAsRoot;openRootExplorer;
+
+[Desktop Action runAsRoot]
+Name=Run as Administrator (Root)
+Icon=security-high
+Exec=/usr/local/bin/cyberdeck-admin-run %f
+
+[Desktop Action openRootExplorer]
+Name=Open in CyberExplorer (Root Administrator)
+Icon=system-file-manager
+Exec=/usr/local/bin/cyberdeck-admin-run /usr/local/bin/cyberdeck-explorer %f
+KIOADM
+  sudo tee /usr/share/applications/cyberdeck-root-terminal.desktop >/dev/null <<'ROOTTERM'
+[Desktop Entry]
+Type=Application
+Name=24 Root Admin Terminal
+GenericName=Full Administrator Root Shell
+Comment=Launch Konsole directly with full Administrator (root) privileges
+Exec=/usr/local/bin/cyberdeck-admin-run konsole --profile CyberDeckOS.profile -p "tabtitle=ROOT ADMINISTRATOR SHELL" -e bash -l
+Icon=utilities-terminal
+Terminal=false
+Categories=System;Security;X-CyberDeck-Core;X-CyberDeck-HUD;
+ROOTTERM
+  sudo tee /usr/share/applications/cyberdeck-explorer-root.desktop >/dev/null <<'ROOTEXP'
+[Desktop Entry]
+Type=Application
+Name=CyberExplorer (Root Admin)
+GenericName=Administrator File Manager
+Comment=Browse, edit & import WireGuard .conf and system files with full root privileges
+Exec=/usr/local/bin/cyberdeck-admin-run /usr/local/bin/cyberdeck-explorer /etc/wireguard
+Icon=system-file-manager
+Terminal=false
+Categories=System;FileManager;X-CyberDeck-Core;X-CyberDeck-HUD;
+ROOTEXP
+  mkdir -p "${HOME}/Desktop"
+  cp -f /usr/share/applications/cyberdeck-root-terminal.desktop "${HOME}/Desktop/24-root-admin-terminal.desktop"
+  chmod +x "${HOME}/Desktop/24-root-admin-terminal.desktop"
+  echo "[APPLIED] Full Administrator Root Profile (NOPASSWD sudo, Polkit Admin, Run-as-Root & 24 Root Admin Terminal)!"
   if [[ -d "${src}/apps/cyberdeck-vpn" ]]; then
     sudo mkdir -p /opt/cyberdeck/vpn-hub
     sudo cp -rf "${src}/apps/cyberdeck-vpn/." /opt/cyberdeck/vpn-hub/
@@ -1074,7 +1176,7 @@ CCDTP
     if pgrep -f "/opt/cyberdeck/cyberconky/cyberconky.py" >/dev/null 2>&1; then
       echo "[APPLIED] CyberConky v2.7.0 LIVE & DOCKED on Right Panel (Lost & Found Cleared -> System/Utilities/HUD)!"
     else
-      echo "[WARN] CyberConky exited â€” log (${HOME}/.cache/cyberconky.log):"
+      echo "[WARN] CyberConky exited — log (${HOME}/.cache/cyberconky.log):"
       tail -n 12 "${HOME}/.cache/cyberconky.log" 2>/dev/null || true
     fi
   fi
@@ -1149,7 +1251,7 @@ update_world() {
     if [[ -x /usr/local/bin/cyberdeck-world ]]; then
       /usr/local/bin/cyberdeck-world --server-only || true
     fi
-    echo "[APPLIED] CyberWorld 3D Earth (GOD'S EYE + 699 Ransomware Groups + Crypto Intel + Global Transit + FS-VAULT Studio v7.0) synced live!"
+    echo "[APPLIED] CyberWorld 3D Earth (GOD'S EYE + Public Free GPS Voice Navigator + Full PH LRT/MRT/PNR & Global UrbanRail Transit + Live Location Share) synced live!"
   fi
   drop_repo "FuturisticSoftwares.github.io"
 }

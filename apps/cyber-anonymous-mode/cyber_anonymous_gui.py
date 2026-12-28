@@ -218,7 +218,7 @@ def run_gui() -> int:
             self.sig = Signals()
             self.sig.done.connect(self._on_cmd_done)
 
-            self.setWindowTitle("CYBER // ANONYMOUS MODE v3.4 — Fail-Closed Tor, Residential Proxies, VPN Coexist & Multi-ID Shield")
+            self.setWindowTitle("CYBER // ANONYMOUS MODE v3.5 — Fail-Closed Tor, QUIC/WebRTC Block, Multi-ID & VPN Coexist")
             self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
             self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.Window)
             self.resize(880, 700)
@@ -237,7 +237,7 @@ def run_gui() -> int:
             self.title_bar.setObjectName("titleBar")
             hdr = QHBoxLayout(self.title_bar)
             hdr.setContentsMargins(8, 4, 6, 4)
-            self.title_lbl = QLabel("◈ CYBER // ANONYMOUS MODE v3.4  [TOR CIRCUITS • RESIDENTIAL/PUBLIC PROXIES • VPN COEXIST • MULTI-ID]")
+            self.title_lbl = QLabel("◈ CYBER // ANONYMOUS MODE v3.5  [NF_TABLES 0-LEAK • QUIC/WEBRTC BLOCK • MULTI-ID • VPN COEXIST]")
             hdr.addWidget(self.title_lbl, 1)
             btn_min = QPushButton("—")
             btn_min.setFixedSize(26, 22)
@@ -571,6 +571,11 @@ def run_gui() -> int:
                     sb.setStyleSheet(f"border:1.5px solid {p2};color:{p2};font-weight:800;")
                 else:
                     sb.setStyleSheet("")
+            pref_cc = str(st.get("exit_country_pref", "") or "").upper()
+            if pref_cc and not self.cc_box.view().isVisible():
+                idx_cc = self.cc_box.findData(pref_cc)
+                if idx_cc >= 0 and self.cc_box.currentIndex() != idx_cc:
+                    self.cc_box.setCurrentIndex(idx_cc)
 
         def _set_busy(self, flag: bool):
             self._busy = flag

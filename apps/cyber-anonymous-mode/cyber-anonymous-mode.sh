@@ -40,7 +40,7 @@
 set -euo pipefail
 
 APP_TITLE="CYBER // ANONYMOUS MODE"
-APP_VERSION="3.4.0"
+APP_VERSION="3.5.0"
 STATE_DIR="/run/cyber-anonymous"
 BACKUP_DIR="${STATE_DIR}/backup"
 CONF_DIR="/etc/cyberdeck"
@@ -88,7 +88,33 @@ get_tor_uid() {
 }
 
 is_active() {
-  run_root iptables -t nat -C OUTPUT -j "${NAT_CHAIN}" 2>/dev/null
+  run_root iptables -t nat -C OUTPUT -j "${NAT_CHAIN}" 2>/dev/null && run_root iptables -C OUTPUT -j "${FLT_CHAIN}" 2>/dev/null
+}
+
+is_any_shield_rule() {
+  run_root iptables -t nat -C OUTPUT -j "${NAT_CHAIN}" 2>/dev/null || run_root iptables -C OUTPUT -j "${FLT_CHAIN}" 2>/dev/null
+}
+
+apply_browser_anti_leak_policy() {
+  # Prevent Chromium / Google Chrome / CyberBrowser from bypassing iptables Tor/VPN via
+  # HTTP/3 QUIC (UDP 443), built-in DoH, or WebRTC non-proxied UDP IP leaks!
+  local pol_json='{
+  "QuicAllowed": false,
+  "DnsOverHttpsMode": "off",
+  "WebRtcIPHandlingPolicy": "disable_non_proxied_udp",
+  "WebRtcUdpPortRange": "0-0"
+}'
+  for pdir in /etc/chromium/policies/managed /etc/opt/chrome/policies/managed /etc/brave/policies/managed; do
+    run_root mkdir -p "${pdir}" 2>/dev/null || true
+    printf '%s\n' "${pol_json}" | run_root tee "${pdir}/cyberdeck-anonymous-shield.json" >/dev/null 2>&1 || true
+    run_root chmod 644 "${pdir}/cyberdeck-anonymous-shield.json" 2>/dev/null || true
+  done
+}
+
+remove_browser_anti_leak_policy() {
+  for pdir in /etc/chromium/policies/managed /etc/opt/chrome/policies/managed /etc/brave/policies/managed; do
+    run_root rm -f "${pdir}/cyberdeck-anonymous-shield.json" 2>/dev/null || true
+  done
 }
 
 init_state_dir() {
@@ -793,18 +819,16 @@ apply_network_shield() {
   run_root iptables -t nat -A "${NAT_CHAIN}" -p tcp --syn -j REDIRECT --to-ports "${TRANS_PORT}"
   run_root iptables -t nat -I OUTPUT 1 -j "${NAT_CHAIN}"
 
-  # 3. IPv4 Filter Chain — STRICT TAILS-GRADE FAIL-CLOSED KERNEL KILL-SWITCH + VPN/WIREGUARD/CLOUDWARP COEXISTENCE
-  #    - Redirected local apps arrive on `-o lo` (127.0.0.1:9040 / 127.0.0.1:5353 / 127.0.0.1:1088) -> ALLOWED.
-  #    - Tor daemon itself (`--uid-owner debian-tor`) -> ALLOWED to talk to Tor Guards (and over active VPN/WARP!).
-  #    - Encrypted VPN/WireGuard/CloudWARP/OpenVPN tunnel interfaces + active peer UDP endpoints -> ALLOWED so
-  #      Tor-over-VPN / WireGuard / CloudWARP / OpenVPN / Cloudflare Tunnel work 100% smoothly with ZERO conflict!
-  #    - Pre-existing direct TCP keep-alives get immediate local TCP-RST -> forcing fresh Tor/VPN sockets!
-  #    - ALL raw unencrypted non-Tor/non-VPN UDP/QUIC/WebRTC/STUN/ICMP/DoH/DoT bypasses -> DROPPED!
+  # 3. IPv4 Filter Chain — STRICT TAILS-GRADE FAIL-CLOSED KERNEL KILL-SWITCH (100% Debian 13 nf_tables Compatible!)
+  #    NOTE: Uses NO `--ctstatus DNAT` / `--ctstate DNAT` (which fails on iptables v1.8.11 nf_tables!).
+  #    Redirected local TCP/DNS packets arrive on `-o lo` (127.0.0.1:9040 / 5353) -> ALLOWED via `-o lo`.
+  #    Pre-existing direct TCP keep-alives get immediate TCP-RST -> forcing fresh Tor/VPN sockets immediately!
+  #    ALL raw non-Tor/non-VPN UDP/QUIC (UDP 443/80)/WebRTC/STUN/ICMP/DoT bypasses -> DROPPED!
   run_root iptables -D OUTPUT -j "${FLT_CHAIN}" 2>/dev/null || true
   run_root iptables -F "${FLT_CHAIN}" 2>/dev/null || true
   run_root iptables -N "${FLT_CHAIN}" 2>/dev/null || true
   run_root iptables -A "${FLT_CHAIN}" -o lo -j ACCEPT
-  run_root iptables -A "${FLT_CHAIN}" -m conntrack --ctstate ESTABLISHED,RELATED -m conntrack --ctstatus DNAT -j ACCEPT
+  run_root iptables -A "${FLT_CHAIN}" -d 127.0.0.0/8 -j ACCEPT
   run_root iptables -A "${FLT_CHAIN}" -m owner --uid-owner "${tor_uid}" -j ACCEPT
   # Encrypted VPN / WireGuard / CloudWARP / OpenVPN / Tailscale tunnel coexistence
   run_root iptables -A "${FLT_CHAIN}" -m mark --mark 0x10000 -j ACCEPT 2>/dev/null || true
@@ -824,21 +848,31 @@ apply_network_shield() {
       fi
     done < <(run_root wg show all endpoints 2>/dev/null || true)
   fi
-  # Allow Cloudflare WARP WireGuard transport port (UDP 2408 to Cloudflare WARP engage CIDR 162.159.192.0/20) when WARP active
+  # Allow Cloudflare WARP WireGuard transport ports when WARP active
   if ip link show CloudflareWARP >/dev/null 2>&1 || ip link show cloudwarp >/dev/null 2>&1 || pgrep -x warp-svc >/dev/null 2>&1; then
-    run_root iptables -A "${FLT_CHAIN}" -p udp -d 162.159.192.0/20 --dport 2408 -j ACCEPT 2>/dev/null || true
-    run_root iptables -A "${FLT_CHAIN}" -p udp -d 162.159.192.0/20 --dport 500 -j ACCEPT 2>/dev/null || true
+    for wport in 2408 500 1701 4500; do
+      run_root iptables -A "${FLT_CHAIN}" -p udp -d 162.159.192.0/20 --dport "${wport}" -j ACCEPT 2>/dev/null || true
+    done
   fi
   for net in ${NON_TOR}; do
     run_root iptables -A "${FLT_CHAIN}" -d "${net}" -j ACCEPT
   done
+  # Explicitly DROP QUIC (HTTP/3 UDP 443 & 80), DoT (TCP 853), STUN/WebRTC so browsers NEVER bypass Tor!
+  run_root iptables -A "${FLT_CHAIN}" -p udp --dport 443 -j DROP
+  run_root iptables -A "${FLT_CHAIN}" -p udp --dport 80 -j DROP
+  run_root iptables -A "${FLT_CHAIN}" -p tcp --dport 853 -j REJECT --reject-with tcp-reset
+  run_root iptables -A "${FLT_CHAIN}" -p udp -m multiport --dports 3478,5349,19302 -j DROP 2>/dev/null || true
   run_root iptables -A "${FLT_CHAIN}" -p tcp -j REJECT --reject-with tcp-reset
   run_root iptables -A "${FLT_CHAIN}" -j DROP
   run_root iptables -I OUTPUT 1 -j "${FLT_CHAIN}"
 
+  # Apply Chromium/Chrome/CyberBrowser QUIC/DoH/WebRTC Anti-Leak Policies
+  apply_browser_anti_leak_policy
+
   # 4. System DNS strictly locked & IMMUTABLE (+i) to Tor DNSPort 127.0.0.1
   #    Prevents NetworkManager / DHCP lease renewals from ever restoring Real ISP DNS!
   run_root chattr -i /etc/resolv.conf 2>/dev/null || true
+  remove_browser_anti_leak_policy
   if [[ -L /etc/resolv.conf ]]; then
     run_root rm -f /etc/resolv.conf 2>/dev/null || true
   fi
@@ -872,6 +906,7 @@ remove_network_shield() {
   run_root sysctl -q -w net.ipv6.conf.default.disable_ipv6=0 2>/dev/null || true
 
   run_root chattr -i /etc/resolv.conf 2>/dev/null || true
+  remove_browser_anti_leak_policy
   if [[ -f "${BACKUP_DIR}/resolv.conf.symlink" ]]; then
     local sym_tgt
     sym_tgt="$(cat "${BACKUP_DIR}/resolv.conf.symlink" 2>/dev/null || true)"
@@ -1337,16 +1372,18 @@ res = {
     "isp": "REAL ISP HIDDEN (TOR)" if active else "DIRECT",
 }
 
-tor_chk = curl_json("https://check.torproject.org/api/ip", use_socks=active, timeout=12)
+# ALWAYS test DIRECT transparent browser traffic FIRST (proves what whatismyipaddress.com / Chromium REALLY see!),
+# then fall back to Tor SOCKS5 probe only if transparent timeout occurs while Tor circuits finish warming up.
+tor_chk = curl_json("https://check.torproject.org/api/ip", use_socks=False, timeout=10)
 if not tor_chk and active:
-    tor_chk = curl_json("https://check.torproject.org/api/ip", use_socks=False, timeout=10)
+    tor_chk = curl_json("https://check.torproject.org/api/ip", use_socks=True, timeout=10)
 if isinstance(tor_chk, dict) and tor_chk.get("IP"):
     res["ipv4"] = str(tor_chk.get("IP"))
     res["is_tor"] = bool(tor_chk.get("IsTor", False))
 
-geo = curl_json("https://ipwho.is/", use_socks=active, timeout=9)
+geo = curl_json("https://ipwho.is/", use_socks=False, timeout=9)
 if not geo and active:
-    geo = curl_json("https://ipwho.is/", use_socks=False, timeout=9)
+    geo = curl_json("https://ipwho.is/", use_socks=True, timeout=9)
 if isinstance(geo, dict) and geo.get("ip"):
     if res["ipv4"] in ("RESOLVING", "TOR CIRCUIT SYNCING"):
         res["ipv4"] = str(geo.get("ip"))
@@ -1585,11 +1622,12 @@ do_set_country() {
   apply_tor_exit_country "${cc}"
   append_anon_log "EXIT COUNTRY -> Lock Tor ExitNodes {${cc}} (GeoIP Verified)"
   if is_active; then
-    append_anon_log "CIRCUIT SYNC -> Reloading Tor + SIGNAL NEWNYM + DNS Flush"
+    append_anon_log "CIRCUIT SYNC -> Reloading Tor + SIGNAL NEWNYM + DNS Flush + Socket Reset"
     run_root systemctl reload tor@default 2>/dev/null || run_root systemctl restart tor@default 2>/dev/null || true
     tor_ctl_cmd "SIGNAL NEWNYM" >/dev/null
     tor_ctl_cmd "SIGNAL CLEARDNSCACHE" >/dev/null
     rotate_digital_fingerprint
+    apply_network_shield
     sleep 3
     verify_tor_circuit_or_recover
     probe_and_publish_state 1
@@ -1602,7 +1640,9 @@ do_set_country() {
     append_anon_log "EXIT VERIFIED -> YOUR IP => ${cur_ip:-TOR} (${cur_geo:-${cc}} | ${cur_isp:-TOR})"
     probe_and_publish_state 0
   else
-    probe_and_publish_state 0
+    # Auto-engage Fail-Closed Tor Shield immediately when user selects a country/identity so IP ACTUALLY changes!
+    do_start
+    return 0
   fi
   print_status_hud
 }

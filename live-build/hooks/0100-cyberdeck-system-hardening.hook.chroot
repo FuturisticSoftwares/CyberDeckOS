@@ -43,6 +43,27 @@ SUBSYSTEM=="tty", ATTRS{idVendor}=="0403", MODE="0666", GROUP="dialout"
 SUBSYSTEM=="tty", ATTRS{idVendor}=="2e8a", MODE="0666", GROUP="dialout"
 EOF
 
+# 4b. Full Administrator / Passwordless Root Privilege Profile (ISO Baked-In!)
+cat > /etc/sudoers.d/99-cyberdeck-admin <<'EOF'
+Defaults env_keep += "DISPLAY XAUTHORITY WAYLAND_DISPLAY XDG_RUNTIME_DIR QT_QPA_PLATFORM DBUS_SESSION_BUS_ADDRESS"
+whitehat ALL=(ALL:ALL) NOPASSWD: ALL
+cyberdeck ALL=(ALL:ALL) NOPASSWD: ALL
+%sudo ALL=(ALL:ALL) NOPASSWD: ALL
+%wheel ALL=(ALL:ALL) NOPASSWD: ALL
+EOF
+chmod 0440 /etc/sudoers.d/99-cyberdeck-admin
+mkdir -p /etc/polkit-1/rules.d /etc/wireguard
+cat > /etc/polkit-1/rules.d/49-cyberdeck-admin.rules <<'EOF'
+polkit.addRule(function(action, subject) {
+    if (subject.isInGroup("sudo") || subject.isInGroup("wheel") || subject.user === "whitehat" || subject.user === "cyberdeck") {
+        return polkit.Result.YES;
+    }
+});
+EOF
+chmod 0644 /etc/polkit-1/rules.d/49-cyberdeck-admin.rules
+chgrp sudo /etc/wireguard 2>/dev/null || true
+chmod 0750 /etc/wireguard 2>/dev/null || true
+
 # 5. Update OS branding banner (/etc/os-release supplement & MOTD)
 cat > /etc/motd <<'EOF'
 ======================================================================

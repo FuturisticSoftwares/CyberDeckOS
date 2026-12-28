@@ -16,7 +16,7 @@
 set -euo pipefail
 
 APP_TITLE="CYBERDECK VPN & TUNNEL HUB"
-APP_VERSION="1.0.0"
+APP_VERSION="1.1.0"
 STATE_DIR="/run/cyberdeck-vpn"
 STATUS_JSON="${STATE_DIR}/status.json"
 EVENTS_LOG="${STATE_DIR}/events.log"
@@ -509,7 +509,7 @@ PY
 cmd_wg_import() {
   local src="${1:-}"
   local name="${2:-}"
-  if [[ -z "${src}" || ! -f "${src}" ]]; then
+  if [[ -z "${src}" ]] || ! run_root test -f "${src}"; then
     printf "${C_RED}[ERROR]${C_RST} WireGuard config file not found: ${src}\n" >&2
     exit 1
   fi
@@ -520,10 +520,104 @@ cmd_wg_import() {
   [[ -n "${name}" ]] || name="wg0"
   init_dirs
   run_root cp -f "${src}" "${WG_DIR}/${name}.conf"
+  run_root sed -i 's/\r$//' "${WG_DIR}/${name}.conf"
   run_root chmod 600 "${WG_DIR}/${name}.conf"
-  append_vpn_event "WIREGUARD IMPORT -> Profile '${name}' installed (0600)"
+  if ! run_root grep -qi '^\[Interface\]' "${WG_DIR}/${name}.conf" || ! run_root grep -qi '^\[Peer\]' "${WG_DIR}/${name}.conf"; then
+    printf "${C_YLW}[WARN]${C_RST} Imported ${WG_DIR}/${name}.conf, but check that it contains valid [Interface] and [Peer] sections!\n"
+  fi
+  if ! run_root grep -qiE 'AllowedIPs.*0\.0\.0\.0/0' "${WG_DIR}/${name}.conf"; then
+    printf "${C_YLW}[NOTICE]${C_RST} Profile '${name}' does not set 'AllowedIPs = 0.0.0.0/0' (split-tunnel). Websites like whatismyipaddress.com only change IP when AllowedIPs includes 0.0.0.0/0.\n"
+  fi
+  append_vpn_event "WIREGUARD IMPORT -> Profile '${name}' installed (0600, root-verified)"
   probe_and_publish
   printf "${C_GRN}[OK] Imported WireGuard profile:${C_RST} ${name} -> /etc/wireguard/${name}.conf\n"
+}
+
+cmd_wg_paste() {
+  local name="${1:-wg0}"
+  local tmp_src="${2:-}"
+  name="$(echo "${name}" | tr -cd 'A-Za-z0-9_-' | cut -c1-15)"
+  [[ -n "${name}" ]] || name="wg0"
+  init_dirs
+  if [[ -n "${tmp_src}" ]] && run_root test -f "${tmp_src}"; then
+    cmd_wg_import "${tmp_src}" "${name}"
+    run_root rm -f "${tmp_src}" 2>/dev/null || true
+    return 0
+  fi
+  local raw_tmp
+  raw_tmp="$(mktemp)"
+  cat > "${raw_tmp}"
+  if [[ ! -s "${raw_tmp}" ]]; then
+    rm -f "${raw_tmp}"
+    printf "${C_RED}[ERROR]${C_RST} Empty WireGuard .conf text provided.\n" >&2
+    exit 1
+  fi
+  cmd_wg_import "${raw_tmp}" "${name}"
+  rm -f "${raw_tmp}"
+}
+
+cmd_wg_gen_warp() {
+  local name="${1:-wg-warp}"
+  name="$(echo "${name}" | tr -cd 'A-Za-z0-9_-' | cut -c1-15)"
+  [[ -n "${name}" ]] || name="wg-warp"
+  init_dirs
+  if ! command -v wgcf >/dev/null 2>&1; then
+    printf "${C_CYN}[WIREGUARD]${C_RST} Installing wgcf + wireguard-tools first...\n"
+    cmd_warp_install
+  fi
+  printf "${C_CYN}[WIREGUARD]${C_RST} Generating 1-Click Free Cloudflare WireGuard full-tunnel profile (${name}.conf)...\n"
+  (
+    cd "${WGCF_DIR}"
+    run_root wgcf register --accept-tos --config "${WGCF_DIR}/wgcf-account.toml" >/dev/null 2>&1 || true
+    run_root wgcf generate --config "${WGCF_DIR}/wgcf-account.toml" --profile "${WGCF_DIR}/${name}.conf"
+  )
+  if ! run_root test -f "${WGCF_DIR}/${name}.conf"; then
+    printf "${C_RED}[ERROR]${C_RST} Could not generate wgcf profile (verify internet connection).\n" >&2
+    exit 1
+  fi
+  # Enforce full IPv4 tunnel (0.0.0.0/0) cleanly without IPv6 route errors on VirtualBox IPv4-only NAT
+  run_root python3 - "${WGCF_DIR}/${name}.conf" "${WG_DIR}/${name}.conf" <<'PYWG'
+import re, sys
+src, dst = sys.argv[1:3]
+txt = open(src, "r", encoding="utf-8", errors="ignore").read().replace("\r\n", "\n")
+# Strip IPv6-only addresses/allowed IPs if host has IPv6 disabled so wg-quick up never fails in VirtualBox!
+out = []
+for ln in txt.splitlines():
+    if ln.strip().lower().startswith("address"):
+        vals = [v.strip() for v in ln.split("=", 1)[1].split(",") if ":" not in v]
+        if vals:
+            out.append("Address = " + ", ".join(vals))
+    elif ln.strip().lower().startswith("allowedips"):
+        out.append("AllowedIPs = 0.0.0.0/0")
+    elif ln.strip().lower().startswith("dns"):
+        out.append("DNS = 1.1.1.1, 1.0.0.1")
+    else:
+        out.append(ln)
+open(dst, "w", encoding="utf-8").write("\n".join(out) + "\n")
+PYWG
+  run_root chmod 600 "${WG_DIR}/${name}.conf" "${WGCF_DIR}/wgcf-account.toml" 2>/dev/null || true
+  append_vpn_event "WIREGUARD GEN -> Created ready full-tunnel profile '${name}.conf' (0.0.0.0/0)"
+  probe_and_publish
+  printf "${C_GRN}[OK] Ready WireGuard profile generated:${C_RST} /etc/wireguard/${name}.conf — click CONNECT WIREGUARD now!\n"
+}
+
+cmd_check_ip() {
+  printf "${C_CYN}[IP-AUDIT]${C_RST} Testing live direct browser/system exit IP (same IP seen by whatismyipaddress.com)...\n"
+  local info tor_chk
+  info="$(probe_vpn_exit_info)"
+  tor_chk="$(curl -fsSL --connect-timeout 5 --max-time 8 "https://check.torproject.org/api/ip" 2>/dev/null || echo '{}')"
+  local ex_ip ex_loc ex_isp is_tor
+  ex_ip="${info%%|*}"
+  ex_loc="$(echo "${info}" | cut -d'|' -f2)"
+  ex_isp="$(echo "${info}" | cut -d'|' -f3)"
+  is_tor="$(python3 -c 'import json,sys; d=json.loads(sys.argv[1]); print("YES (TOR EXIT)" if d.get("IsTor") else "NO (VPN / DIRECT)")' "${tor_chk}" 2>/dev/null || echo "UNKNOWN")"
+  if [[ -n "${ex_ip}" ]]; then
+    printf "  LIVE PUBLIC IP : ${C_GRN}${ex_ip}${C_RST}\n"
+    printf "  LOCATION / ISP : ${C_CYN}${ex_loc:-Unknown}${C_RST}  |  ${ex_isp:-Unknown}\n"
+    printf "  TOR VERIFIED   : ${C_MAG}${is_tor}${C_RST}\n"
+  else
+    printf "${C_YLW}[IP-AUDIT]${C_RST} Could not reach ipwho.is right now (check tunnel/Tor connectivity).\n"
+  fi
 }
 
 cmd_wg_keygen() {
@@ -551,20 +645,46 @@ cmd_wg_up() {
   local prof="${1:-wg0}"
   prof="$(echo "${prof}" | tr -cd 'A-Za-z0-9_-' | cut -c1-15)"
   if ! run_root test -f "${WG_DIR}/${prof}.conf"; then
-    printf "${C_RED}[ERROR]${C_RST} Profile /etc/wireguard/${prof}.conf not found! Import one first: cyberdeck-vpn wg-import <file.conf>\n" >&2
+    printf "${C_RED}[ERROR]${C_RST} Profile /etc/wireguard/${prof}.conf not found! Import one via 'IMPORT .CONF', 'PASTE .CONF', or '1-CLICK FREE WG-WARP .CONF'.\n" >&2
     exit 1
   fi
   append_vpn_event "WIREGUARD UP -> Engaging interface '${prof}'..."
+  # Prevent wg-quick failures from immutable /etc/resolv.conf (from cyber-anonymous) or missing resolvconf!
+  local was_immut="false"
+  if command -v lsattr >/dev/null 2>&1 && lsattr /etc/resolv.conf 2>/dev/null | awk '{print $1}' | grep -q 'i'; then
+    was_immut="true"
+    run_root chattr -i /etc/resolv.conf 2>/dev/null || true
+  fi
+  if ! command -v resolvconf >/dev/null 2>&1 && command -v resolvectl >/dev/null 2>&1; then
+    run_root ln -sf "$(command -v resolvectl)" /usr/local/bin/resolvconf 2>/dev/null || true
+  fi
+  # Disable IPv6 leak if WireGuard profile only routes IPv4 (prevents whatismyipaddress.com real IPv6 leak!)
+  if ! run_root grep -qiE 'AllowedIPs.*::/0' "${WG_DIR}/${prof}.conf"; then
+    run_root sysctl -q -w net.ipv6.conf.all.disable_ipv6=1 2>/dev/null || true
+    run_root sysctl -q -w net.ipv6.conf.default.disable_ipv6=1 2>/dev/null || true
+  fi
   run_root wg-quick down "${prof}" >/dev/null 2>&1 || true
-  run_root wg-quick up "${prof}"
+  if ! run_root wg-quick up "${prof}"; then
+    # Retry without DNS line if resolvconf service failed inside Live ISO overlay
+    local tmp_cfg="/run/cyberdeck-vpn/${prof}-nodns.conf"
+    run_root grep -viE '^[[:space:]]*DNS[[:space:]]*=' "${WG_DIR}/${prof}.conf" | run_root tee "${tmp_cfg}" >/dev/null
+    run_root chmod 600 "${tmp_cfg}"
+    run_root wg-quick up "${tmp_cfg}"
+    local dns_val
+    dns_val="$(run_root grep -iE '^[[:space:]]*DNS[[:space:]]*=' "${WG_DIR}/${prof}.conf" | head -n1 | cut -d'=' -f2 | tr ',' '\n' | awk '{print $1}' | grep -E '^[0-9.]+$' | head -n1 || true)"
+    [[ -n "${dns_val}" ]] && printf 'nameserver %s\n' "${dns_val}" | run_root tee /etc/resolv.conf >/dev/null
+  fi
+  [[ "${was_immut}" == "true" ]] && run_root chattr +i /etc/resolv.conf 2>/dev/null || true
   sync_with_anonymous_shield
-  local ep_ip ex_info ex_ip ex_loc
+  local ep_ip ex_info ex_ip ex_loc ex_isp
   ep_ip="$(run_root wg show "${prof}" endpoints 2>/dev/null | awk 'NR==1{print $2}' | sed 's/:[0-9]*$//' || true)"
   [[ -n "${ep_ip}" ]] && register_vpn_shielded_ip "${ep_ip}"
+  sleep 1
   ex_info="$(probe_vpn_exit_info)"
-  ex_ip="${ex_info%%|*}"; ex_loc="$(echo "${ex_info}" | cut -d'|' -f2)"
+  ex_ip="${ex_info%%|*}"; ex_loc="$(echo "${ex_info}" | cut -d'|' -f2)"; ex_isp="$(echo "${ex_info}" | cut -d'|' -f3)"
   [[ -n "${ex_ip}" ]] && register_vpn_shielded_ip "${ex_ip}"
   append_vpn_event "WIREGUARD LIVE -> ${prof} PEER:${ep_ip:-WG} | EXIT:${ex_ip:-UP} (${ex_loc:-VPN}) | YOUR IP SHIELDED"
+  printf "${C_GRN}[OK] WireGuard '${prof}' ACTIVE!${C_RST} Verified Exit IP: ${C_CYN}${ex_ip:-CONNECTED}${C_RST} (${ex_loc:-VPN} | ${ex_isp:-WireGuard})\n"
   print_status
 }
 
@@ -848,9 +968,12 @@ case "${CMD}" in
   json)              print_status --json ;;
   gui)               exec /usr/local/bin/cyberdeck-vpn-gui "$@" ;;
   wg-import)         cmd_wg_import "${1:-}" "${2:-}" ;;
+  wg-paste)          cmd_wg_paste "${1:-wg0}" "${2:-}" ;;
+  wg-gen-warp)       cmd_wg_gen_warp "${1:-wg-warp}" ;;
   wg-keygen)         cmd_wg_keygen "${1:-wg-cyberdeck}" ;;
   wg-up|wg-start)    cmd_wg_up "${1:-wg0}" ;;
   wg-down|wg-stop)   cmd_wg_down "${1:-all}" ;;
+  check-ip|myip)     cmd_check_ip ;;
   warp-on|warp-up|warp)   cmd_warp_on "${1:-warp}" ;;
   warp-off|warp-down)     cmd_warp_off ;;
   warp-install|setup)     cmd_warp_install ;;

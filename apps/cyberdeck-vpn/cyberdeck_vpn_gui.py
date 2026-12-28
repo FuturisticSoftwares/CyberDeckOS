@@ -32,7 +32,7 @@ except Exception:
     def hex_to_rgba(h, a=235):
         return f"rgba(4,11,22,{a})"
 
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.1.0"
 STATUS_JSON = Path("/run/cyberdeck-vpn/status.json")
 VPN_CLI = "/usr/local/bin/cyberdeck-vpn"
 
@@ -42,11 +42,14 @@ def run_gui() -> int:
     from PyQt6.QtWidgets import (
         QApplication,
         QComboBox,
+        QDialog,
+        QDialogButtonBox,
         QFileDialog,
         QFrame,
         QHBoxLayout,
         QLabel,
         QLineEdit,
+        QPlainTextEdit,
         QPushButton,
         QTabWidget,
         QTextEdit,
@@ -125,13 +128,19 @@ def run_gui() -> int:
             wg_row1 = QHBoxLayout()
             wg_row1.addWidget(QLabel("WireGuard Profile:"))
             self.wg_combo = QComboBox()
-            self.wg_combo.setMinimumWidth(220)
-            btn_wg_imp = QPushButton("📂 IMPORT .CONF")
+            self.wg_combo.setMinimumWidth(190)
+            btn_wg_imp = QPushButton("IMPORT .CONF")
             btn_wg_imp.clicked.connect(self._import_wg)
-            btn_wg_key = QPushButton("🔑 GENERATE KEYPAIR")
+            btn_wg_paste = QPushButton("PASTE / CREATE .CONF")
+            btn_wg_paste.clicked.connect(self._paste_wg_conf)
+            btn_wg_warp = QPushButton("1-CLICK FREE WG-WARP .CONF")
+            btn_wg_warp.clicked.connect(lambda: self._run_cli(["wg-gen-warp", "wg-warp"], timeout=60))
+            btn_wg_key = QPushButton("GENERATE KEYPAIR")
             btn_wg_key.clicked.connect(lambda: self._run_cli(["wg-keygen", "wg-cyberdeck"]))
             wg_row1.addWidget(self.wg_combo, 1)
             wg_row1.addWidget(btn_wg_imp)
+            wg_row1.addWidget(btn_wg_paste)
+            wg_row1.addWidget(btn_wg_warp)
             wg_row1.addWidget(btn_wg_key)
             wg_l.addLayout(wg_row1)
 
@@ -142,10 +151,13 @@ def run_gui() -> int:
             btn_wg_dn = QPushButton("⏹ DISCONNECT WIREGUARD")
             btn_wg_dn.setObjectName("dangerBtn")
             btn_wg_dn.clicked.connect(lambda: self._run_cli(["wg-down", "all"]))
-            wg_row2.addWidget(btn_wg_up, 1)
-            wg_row2.addWidget(btn_wg_dn, 1)
+            btn_wg_ip = QPushButton("VERIFY LIVE IP")
+            btn_wg_ip.clicked.connect(lambda: self._run_cli(["check-ip"], timeout=20))
+            wg_row2.addWidget(btn_wg_up, 2)
+            wg_row2.addWidget(btn_wg_dn, 2)
+            wg_row2.addWidget(btn_wg_ip, 1)
             wg_l.addLayout(wg_row2)
-            self.wg_info = QLabel("Import any standard WireGuard .conf file (ProtonVPN, Mullvad, IVPN, self-hosted VPS) and connect with 1 click. Live handshake & RX/TX sync directly into CyberConky.")
+            self.wg_info = QLabel("Import or paste ANY WireGuard .conf file (ProtonVPN, Mullvad, IVPN, self-hosted VPS) OR click '1-CLICK FREE WG-WARP .CONF' to auto-create a real full-tunnel WireGuard profile (0.0.0.0/0), then click CONNECT WIREGUARD.")
             self.wg_info.setWordWrap(True)
             wg_l.addWidget(self.wg_info)
             wg_l.addStretch(1)
@@ -306,9 +318,45 @@ def run_gui() -> int:
                 subprocess.Popen(["/usr/local/bin/cyber-anonymous-gui"], start_new_session=True)
 
         def _import_wg(self):
-            fp, _ = QFileDialog.getOpenFileName(self, "Select WireGuard Configuration (.conf)", str(Path.home()), "WireGuard Config (*.conf);;All Files (*)")
+            fp, _ = QFileDialog.getOpenFileName(
+                self,
+                "Select WireGuard Configuration (.conf) — Full Root Admin Access",
+                str(Path.home()),
+                "WireGuard Config (*.conf);;All Files (*)",
+            )
             if fp:
                 self._run_cli(["wg-import", fp])
+
+        def _paste_wg_conf(self):
+            dlg = QDialog(self)
+            dlg.setWindowTitle("Paste / Create WireGuard .conf (Root Protected 0600)")
+            dlg.resize(620, 420)
+            lay = QVBoxLayout(dlg)
+            name_row = QHBoxLayout()
+            name_row.addWidget(QLabel("Profile Name (no .conf):"))
+            name_in = QLineEdit("wg0")
+            name_row.addWidget(name_in, 1)
+            lay.addLayout(name_row)
+            lay.addWidget(QLabel("Paste full WireGuard [Interface] & [Peer] configuration below:"))
+            ed = QPlainTextEdit()
+            ed.setPlaceholderText(
+                "[Interface]\nPrivateKey = <your-private-key>\nAddress = 10.2.0.2/32\nDNS = 1.1.1.1\n\n"
+                "[Peer]\nPublicKey = <server-public-key>\nAllowedIPs = 0.0.0.0/0\nEndpoint = vpn.example.com:51820\nPersistentKeepalive = 25"
+            )
+            lay.addWidget(ed, 1)
+            btns = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
+            btns.accepted.connect(dlg.accept)
+            btns.rejected.connect(dlg.reject)
+            lay.addWidget(btns)
+            if dlg.exec() == QDialog.DialogCode.Accepted:
+                raw = ed.toPlainText().strip()
+                prof = (name_in.text().strip() or "wg0").replace(".conf", "")
+                if raw:
+                    import tempfile
+                    tmp = tempfile.NamedTemporaryFile("w", suffix=".conf", delete=False, encoding="utf-8")
+                    tmp.write(raw + "\n")
+                    tmp.close()
+                    self._run_cli(["wg-paste", prof, tmp.name])
 
         def _import_ovpn(self):
             fp, _ = QFileDialog.getOpenFileName(self, "Select OpenVPN Profile (.ovpn/.conf)", str(Path.home()), "OpenVPN Profile (*.ovpn *.conf);;All Files (*)")

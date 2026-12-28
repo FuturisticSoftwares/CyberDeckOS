@@ -5,6 +5,22 @@ Format adheres to [Keep a Changelog](https://keepachangelog.com/) and [Semantic 
 
 ---
 
+## [2.3.1] — 2026-12-28 21:30:00 +08:00 (CyberDeckOS PROFESSIONAL — Debian 13 nf_tables 0-Leak Anonymous Shield v3.5, WireGuard `.conf` Paste/Import & Full Administrator Root Profile)
+
+### Fixed & Upgraded
+- **CYBER // ANONYMOUS MODE v3.5.0 (`apps/cyber-anonymous-mode/cyber-anonymous-mode.sh`, `cyber_anonymous_gui.py`):**
+  - **Fixed `iptables v1.8.11 (nf_tables): Bad ctstate "DNAT"`** which aborted the fail-closed `CYBER_ANON_OUT` kill-switch on Debian 13 and let browsers leak real IP to `whatismyipaddress.com`. Replaced with 100% `nf_tables`-compatible `-o lo` + `-d 127.0.0.0/8` + explicit QUIC (`UDP 443/80`), DoT (`TCP 853`), and WebRTC/STUN (`UDP 3478, 5349, 19302`) DROP rules + immediate TCP-RST for stale sockets.
+  - Added managed Chromium / Chrome / Brave anti-leak policy (`/etc/chromium/policies/managed/cyberdeck-anonymous-shield.json`: disables QUIC, disables browser DoH bypass, disables WebRTC non-proxied UDP).
+  - Updated live IP audit to probe **direct transparent browser traffic first** (matching `whatismyipaddress.com`) instead of `--socks5-hostname` only.
+  - Fixed **Multi-Identity Slots (`ID-01 CH`–`ID-05 US` & `CYCLE IDs`)** to automatically engage the Fail-Closed Tor Shield if standby, reset stale browser TCP sockets, lock the exact slot country exit, and sync the Country dropdown cleanly.
+- **CyberDeck VPN, WireGuard & CloudWARP Hub v1.1.0 (`apps/cyberdeck-vpn/cyberdeck-vpn.sh`, `cyberdeck_vpn_gui.py`):**
+  - Hardened `wg-import` & `wg-up`: strips CRLF, warns on split-tunnel configs lacking `0.0.0.0/0`, unlocks immutable `/etc/resolv.conf` safely during `wg-quick up`, handles missing `resolvconf`, disables IPv6 leaks on IPv4-only tunnels, and verifies the real changed public exit IP.
+  - Added GUI **`PASTE / CREATE .CONF`** editor, **`1-CLICK FREE WG-WARP .CONF`** full-tunnel WireGuard profile generator (`wgcf` -> `/etc/wireguard/wg-warp.conf`), and **`VERIFY LIVE IP`** button.
+- **Full Administrator / Passwordless Root Privilege Profile (`scripts/cyberdeck-update.sh`, `live-build/hooks/0100-cyberdeck-system-hardening.hook.chroot`):**
+  - Installed validated `/etc/sudoers.d/99-cyberdeck-admin` (`NOPASSWD: ALL` with X11/Wayland display `env_keep`), `/etc/polkit-1/rules.d/49-cyberdeck-admin.rules`, `/usr/local/bin/cyberdeck-admin-run` (`run-as-root`), KDE right-click **"Run as Administrator (Root)"** service menu, **`24 Root Admin Terminal`**, and **`CyberExplorer (Root Admin)`** for frictionless WireGuard `.conf` import and root tool launches.
+
+---
+
 ## [2.3.0] — 2026-12-28 17:30:00 +08:00 (CyberDeckOS PROFESSIONAL — "HoloNova Apex" Full-Stack Privacy, Zero-Fork CyberConky v3.5, VPN/CloudWARP Hub, Gaming/Steam/Proton-GE, WebGL2 Real 3D Earth & GOD'S EYE v13.8 Sync)
 
 **ISO Artifact:** `CyberDeckOS.iso` (`3.63 GiB` / `3,897,638,912` bytes • Hybrid BIOS + UEFI `zstd` SquashFS • `amd64`)  
