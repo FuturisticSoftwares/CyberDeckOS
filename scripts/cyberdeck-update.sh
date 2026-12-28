@@ -1194,29 +1194,35 @@ update_browser() {
 #!/usr/bin/env bash
 export OLLAMA_HOST="http://127.0.0.1:11434"
 export OLLAMA_MODELS="/var/lib/ollama/models"
-WEBGL_FLAGS="--enable-webgl --ignore-gpu-blocklist --enable-unsafe-swiftshader --enable-accelerated-2d-canvas"
+TURBO_FLAGS="--enable-webgl --ignore-gpu-blocklist --enable-unsafe-swiftshader --enable-accelerated-2d-canvas --enable-gpu-rasterization --num-raster-threads=4 --enable-smooth-scrolling --disable-background-networking --disable-component-update --disable-sync --disable-breakpad --no-pings --disable-renderer-backgrounding --no-sandbox"
 if grep -qiE "virtualbox|vmware|qemu|kvm|bochs|innotek|oracle" /sys/class/dmi/id/product_name /sys/class/dmi/id/sys_vendor 2>/dev/null || grep -qiE "vmwgfx|virtio|bochs|qxl" /sys/class/drm/card*/device/uevent 2>/dev/null; then
-  WEBGL_FLAGS="${WEBGL_FLAGS} --use-gl=angle --use-angle=swiftshader"
+  TURBO_FLAGS="${TURBO_FLAGS} --use-gl=angle --use-angle=swiftshader"
+else
+  TURBO_FLAGS="${TURBO_FLAGS} --enable-zero-copy --enable-native-gpu-memory-buffers"
 fi
-export QTWEBENGINE_CHROMIUM_FLAGS="--force-webrtc-ip-handling-policy=disable_non_proxied_udp --disable-quic --disable-features=AsyncDns --disable-background-networking --no-sandbox ${WEBGL_FLAGS}"
+if grep -q '"active": true' /run/cyber-anonymous/state.json 2>/dev/null; then
+  NET_FLAGS="--disable-quic --disable-features=AsyncDns"
+else
+  NET_FLAGS="--enable-quic --enable-features=ParallelDownloading,BackForwardCache,CanvasOopRasterization,VaapiVideoDecodeLinuxGL,VaapiVideoDecoder"
+fi
+export QTWEBENGINE_CHROMIUM_FLAGS="--force-webrtc-ip-handling-policy=disable_non_proxied_udp ${NET_FLAGS} ${TURBO_FLAGS}"
 exec python3 /opt/cyberdeck/cyberbrowser/cyberbrowser.py "$@"
 CBBIN
     sudo chmod +x /usr/local/bin/cyberbrowser
     sudo tee /etc/chromium.d/99-cyberdeck-privacy >/dev/null <<'CHRPRIV'
-# CyberDeckOS Zero-Real-ISP / Zero-WebRTC / Zero-QUIC / Fast Tor Browsing Flags for Built-In Chromium
-export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --force-webrtc-ip-handling-policy=disable_non_proxied_udp --disable-quic --disable-features=AsyncDns --no-first-run"
+# CyberDeckOS Hyper-Turbo + Zero-WebRTC / Smart-QUIC Flags for Built-In Chromium
+export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --force-webrtc-ip-handling-policy=disable_non_proxied_udp --enable-gpu-rasterization --enable-smooth-scrolling --num-raster-threads=4 --disable-background-networking --no-first-run"
 CHRPRIV
     sudo tee /etc/chromium/policies/managed/cyberdeck-privacy.json >/dev/null <<'CHRPOL'
 {
   "DefaultGeolocationSetting": 2,
   "WebRtcIPHandling": "disable_non_proxied_udp",
   "DnsOverHttpsMode": "off",
-  "QuicAllowed": false,
   "NetworkPredictionOptions": 2
 }
 CHRPOL
     sudo chmod 0644 /etc/chromium.d/99-cyberdeck-privacy /etc/chromium/policies/managed/cyberdeck-privacy.json
-    echo "[APPLIED] CyberBrowser v2.6 + Chromium Zero-Real-ISP / Zero-WebRTC / Zero-QUIC / Zero-Geolocation Policies synced!"
+    echo "[APPLIED] CyberBrowser v3.0.0 HYPER-TURBO (O(1) 150+ Ad/Tracker Blocker, 256MB Cache, GPU Rasterization & Smart HTTP/3 QUIC) synced!"
   fi
   drop_repo "CyberBrowser"
 

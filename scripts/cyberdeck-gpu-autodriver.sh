@@ -266,11 +266,27 @@ install_optimal_drivers() {
   has_nv=$(python3 -c "import json,sys; print('1' if json.loads(sys.argv[1])['has_nvidia'] else '0')" "$json_data")
   is_vm=$(python3 -c "import json,sys; print('1' if json.loads(sys.argv[1])['is_vm'] else '0')" "$json_data")
 
-  # 1. Universal Base Graphics, OpenGL, Vulkan, VA-API & Steam 32-bit Accel
+  # 1. Universal Base Graphics, OpenGL, Vulkan, VA-API, Steam 32-bit Accel & ALL Hardware Firmware
+  #    (Intel/AMD/NVIDIA GPU + Intel/Realtek/Broadcom/Atheros/MediaTek Wi-Fi & 2.5GbE + Bluetooth + SOF Audio + CPU Microcode!)
   install_avail \
     libgl1-mesa-dri mesa-vulkan-drivers mesa-va-drivers mesa-vdpau-drivers \
-    mesa-utils vulkan-tools vainfo firmware-linux-free firmware-misc-nonfree \
-    libgl1-mesa-dri:i386 mesa-vulkan-drivers:i386
+    mesa-utils vulkan-tools vainfo firmware-linux firmware-linux-free firmware-misc-nonfree \
+    firmware-iwlwifi firmware-realtek firmware-atheros firmware-brcm80211 firmware-mediatek \
+    firmware-sof-signed bluez-firmware alsa-ucm-conf alsa-topology-conf \
+    pipewire pipewire-pulse pipewire-alsa wireplumber \
+    nvme-cli smartmontools irqbalance xserver-xorg-input-libinput \
+    libgl1-mesa-dri:i386 mesa-vulkan-drivers:i386 libvulkan1:i386
+
+  # CPU Vendor Microcode + Thermal & Frequency Scaling Drivers
+  local cpu_vendor
+  cpu_vendor="$(awk -F: '/vendor_id/{gsub(/^[ \t]+/,"",$2); print $2; exit}' /proc/cpuinfo 2>/dev/null || echo Unknown)"
+  if [[ "${cpu_vendor}" == "GenuineIntel" ]]; then
+    install_avail intel-microcode thermald linux-cpupower
+    systemctl enable --now thermald >/dev/null 2>&1 || true
+  else
+    install_avail amd64-microcode linux-cpupower
+  fi
+  systemctl enable --now irqbalance >/dev/null 2>&1 || true
 
   # 2. Intel Integrated & Arc GPUs
   if [[ "${has_intel}" == "1" ]]; then
@@ -295,10 +311,11 @@ install_optimal_drivers() {
     fi
   fi
 
-  # 5. Virtual Machines (VirtualBox / QEMU / VMware)
+  # 5. Virtual Machines (VirtualBox / QEMU / VMware Guest Drivers & 3D VMSVGA)
   if [[ "${is_vm}" == "1" ]]; then
-    echo "[DETECTED] Virtual Machine GPU — ensuring VMSVGA/VirtIO Mesa 3D acceleration..."
-    install_avail xserver-xorg-video-vmware mesa-vulkan-drivers libgl1-mesa-dri
+    echo "[DETECTED] Virtual Machine GPU — ensuring VMSVGA/VirtIO Mesa 3D & Guest Additions drivers..."
+    install_avail xserver-xorg-video-vmware mesa-vulkan-drivers libgl1-mesa-dri \
+      virtualbox-guest-utils virtualbox-guest-x11 qemu-guest-agent open-vm-tools-desktop
   fi
 
   # Refresh state after installation
