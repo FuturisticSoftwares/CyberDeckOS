@@ -1,11 +1,61 @@
 # Changelog — CyberDeckOS PROFESSIONAL
 
-All notable versions of **CyberDeckOS** are tracked here and archived under `versions/`.
+All notable versions and timestamped builds of **CyberDeckOS** are tracked here and archived under `versions/`.
 Format adheres to [Keep a Changelog](https://keepachangelog.com/) and [Semantic Versioning](https://semver.org/).
 
 ---
 
-## [2.2.0] — 2026-12-22 (CyberDeckOS PROFESSIONAL — "HoloNova Ultimate" Local Ollama AI, Tier-1 Kali/Parrot/Arch/CachyOS/Fedora SecOps & DFIR, MPV WebRadio Audio, Public CCTV v2.1 Global IPs & CyberConky v2.5.2)
+## [2.3.0] — 2026-12-28 17:30:00 +08:00 (CyberDeckOS PROFESSIONAL — "HoloNova Apex" Full-Stack Privacy, Zero-Fork CyberConky v3.5, VPN/CloudWARP Hub, Gaming/Steam/Proton-GE, WebGL2 Real 3D Earth & GOD'S EYE v13.8 Sync)
+
+**ISO Artifact:** `CyberDeckOS.iso` (`3.63 GiB` / `3,897,638,912` bytes • Hybrid BIOS + UEFI `zstd` SquashFS • `amd64`)  
+**Verified SHA-256:** `c0800165c22c6f7b8e05764d70200bd763f6b1f55ed41767c3b501168a1b85a0`
+
+### Build-by-Build Timestamped Progression
+
+#### `v2.3.0-rev9` — `2026-12-28 17:30:00 +08:00` (GOD'S EYE v13.8 Bundle Sync, Razor-Thin Cyber Lines & Public Navigator Sync)
+- Synchronized bundled `apps/world-3d/bundle/` with **GOD'S EYE v13.8**: minimal tactical HUD, 693 Ransomware groups, Crypto/DeFi cyberattack feeds, isolated bidirectional razor-thin (`0.8–1.35px`) red attack trace lines, live `DEFACE/HACK` feed, 6-section forensic dossiers (with Defense & Legal Trace protocols), precision animated thin red crosshair, Public Free GPS Voice Navigator with Philippines LRT/MRT/PNR + Global UrbanRail alignments, 5-tier Expressways/Highways, `[STD]/[NVG]/[FLIR]/[CRT]` optics, and transparent HUD glass `AdHere` stylesheet sync.
+
+#### `v2.3.0-rev8` — `2026-12-27 22:03:30 +08:00` (CyberBrowser v2.8.0 WebGL2 Real 3D Earth Fix)
+- Fixed **GOD'S EYE Real 3D Earth** inside `CyberBrowser v2.8.0` on VirtualBox/VM GPU environments: enabled WebGL2 SwiftShader acceleration, full-viewport unobstructed 3D globe sizing, 0ms local GeoJSON Earth underlay beneath live Esri Satellite/Road tiles, adaptive frame pacing, and transparent routing through the local Proxy Bridge.
+
+#### `v2.3.0-rev7` — `2026-12-24 21:19:42 +08:00` (CyberConky v3.5.0 Zero-Fork `[01]`–`[08]` HUD)
+- Re-engineered **CyberConky v3.5.0** with a zero-fork `2.25ms` pure-Python `/proc` telemetry engine (zero freezing, zero CPU spikes) and exact categorized `[01]`–`[08]` layout:
+  - `[01] CYBER // ANONYMOUS SHIELD` (live identity, exit country, Tor circuit & protection state)
+  - `[02] TERMINAL LOGS (LIVE)` locked directly underneath `[01]` across 1C/2C/3C multi-column auto-reflow modes (strictly masks real machine IP/ISP as `YOUR IP` while logging proxified exit IPs & identity rotations)
+  - `[03] VPN WIREGUARD CLOUDWARP [WARP+TOR]`
+  - `[04] NETWORK, WLAN, BT & AI` (Wi-Fi SSID/link, Bluetooth connection status, local Ollama AI status)
+  - `[05] HARDWARE, GPU VRAM & FPS` (live FPS meter, GPU VRAM/DRAM, compact high-contrast CPU/RAM bars)
+  - `[06] REAL-TIME CRYPTO & FOREX` (live BTC/ETH/SOL & global currency exchanges)
+  - `[07] BTOP // HTOP LIVE MONITOR — LIVE`
+  - `[08] LIVE DIRECTORY TREE`
+- Added draggable & resizable multi-column auto-reflow panel, up to `20px` font scaling, background/border transparency toggles, and minimal theme/color/font settings panel.
+
+#### `v2.3.0-rev6` — `2026-12-24 20:06:59 +08:00` (CYBER // ANONYMOUS MODE v3.4.0 Residential/Public Proxy Bridge & Zero-Real-ISP Masking)
+- Upgraded **CYBER // ANONYMOUS MODE v3.4.0** with Tor-chained Residential & Public Proxy Bridge (`127.0.0.1:1088`), selectable Tor Exit Country, 5 Multi-ID Decoy Slots, `Change Identity (NEW IP)` circuit rotation, full browser connectivity in Chromium & CyberBrowser while protected, and strict real IP/ISP/location masking.
+
+#### `v2.3.0-rev5` — `2026-12-24 03:48:19 +08:00` (23 CyberDeck VPN, WireGuard & CloudWARP Hub v1.0.1)
+- Added native **VPN, WireGuard, OpenVPN & CloudWARP/Cloudflare Tunnel Hub** with full coexistence alongside Tor/Anonymous Mode and live telemetry sync into CyberConky `[03]`.
+
+#### `v2.3.0-rev4` — `2026-12-24 02:17:32 +08:00` (60 FPS Offline Minecraft/Luanti & Browser/Steam Performance Fix)
+- Fixed **Minecraft / Luanti** graphics rendering, UI buttons, and full **Offline Mode** smooth 60 FPS execution; repaired Chromium & CyberBrowser launch flags, sandbox compatibility, and Steam white-screen rendering.
+
+#### `v2.3.0-rev3` — `2026-12-23 22:21:23 +08:00` (KDE Application Launcher Menu Fix, UID-1000 CyberConky Right-Edge Auto-Dock & Media Thumbnails)
+- Fixed KDE Application Launcher visibility across all categories (eliminated `Lost & Found` misplacement for CyberConky), restored automatic right-edge monitor docking on boot, and enabled automatic image/video media thumbnail previews in the file manager.
+
+#### `v2.3.0-rev2` — `2026-12-23 21:07:10 +08:00` (`cyberdeck` Master CLI, Auto-Update Disk-Space Guard & Futuristic File Explorer)
+- Added built-in **`cyberdeck`** terminal CLI (`cyberdeck`, `cyberdeck help`, `cyberdeck --version`, `cyberdeck info`, `cyberdeck --update`, `cyberdeck --upgrade`) printing full installed tool catalogs & usages, plus automatic CLI usage banners when launching terminal security/network/Wi-Fi scanners.
+- Added automated `cyberdeck-update` GitHub sync & VirtualBox disk-space / temp cleanup guard preventing `no space left on device` update errors.
+- Added modernized holographic **Futuristic HUD File Explorer** and **Holographic Live Wallpapers + Counter-Rotating Circular Gauge Screensavers**.
+
+#### `v2.3.0-rev1` — `2026-12-23 17:29:11 +08:00` (Gaming/Performance Layer, Built-In Steam + Proton-GE, Auto-GPU Driver Detector & Kernel Hardening)
+- Integrated **CyberDeckOS Performance & Gaming Subsystem**: `cyberdeck-optimize`, `cyberdeck-gaming-mode`, `cyberdeck-security-mode`, ZRAM LZ4, `cpufreq` performance governor, MQ-deadline/BFQ I/O tuning, PipeWire low-latency audio, EarlyOOM, pre-installed **Steam + Proton-GE + Vulkan/DXVK + GameMode + MangoHUD + Steam Auto-Repair Daemon**.
+- Added **`cyberdeck-gpu-detect`** automatic NVIDIA/AMD/Intel/VirtualBox GPU & Vulkan/OpenGL/VA-API detector and driver installer.
+- Added **Plymouth Holographic Boot Splash**, hardened `sysctl` kernel/network profile (`99-cyberdeck-hardening.conf`), MAC randomization, and **16-Theme Full-System Visual Engine v4.0** recoloring panels, HUD borders, icons, titlebars, and logos cleanly on theme switch.
+- Removed unused `wsl/` folder to reclaim build space and focus 100% on native `CyberDeckOS.iso` builds.
+
+---
+
+## [2.2.0] — 2026-12-22 23:44:49 +08:00 (CyberDeckOS PROFESSIONAL — "HoloNova Ultimate" Local Ollama AI, Tier-1 Kali/Parrot/Arch/CachyOS/Fedora SecOps & DFIR, MPV WebRadio Audio, Public CCTV v2.1 Global IPs & CyberConky v2.5.2)
 
 **ISO Artifact:** `CyberDeckOS.iso` (`3.20 GiB` / `3,439,329,280` bytes • Hybrid BIOS + UEFI `zstd` SquashFS, `178,840` files)  
 **SHA-256:** `e45539ed48e6a5c70714994b29245e22375f8fc356b8e481a8ec750189be2a70`  
