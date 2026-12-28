@@ -760,7 +760,14 @@ def run_app() -> int:
     app = QApplication(sys.argv)
     app.setApplicationName("cyberdeck-webradio")
     app.setDesktopFileName("cyberdeck-webradio")
+    from PyQt6.QtGui import QIcon
+    for _ic in ("/usr/share/pixmaps/cyberdeckos-logo.png", "/usr/share/pixmaps/cyberdeckos-logo.svg"):
+        if os.path.isfile(_ic):
+            app.setWindowIcon(QIcon(_ic))
+            break
     win = HolographicWebRadioApp()
+    if not app.windowIcon().isNull():
+        win.setWindowIcon(app.windowIcon())
     if "--lower-third" in sys.argv:
         win._toggle_compact()
     win.dock_lower_third()

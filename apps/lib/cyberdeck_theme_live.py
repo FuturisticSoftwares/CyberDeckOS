@@ -87,3 +87,45 @@ def load_live_theme() -> dict:
     except Exception:
         pass
     return pal
+
+
+def cyberdeck_logo_path() -> str:
+    """Return the official CyberDeckOS Logo path (PNG preferred for crisp Wayland/Qt6 taskbar icons)."""
+    candidates = [
+        "/usr/share/pixmaps/cyberdeckos-logo.png",
+        "/usr/share/pixmaps/cyberdeckos-logo.svg",
+        "/usr/share/icons/hicolor/256x256/apps/cyberdeckos-logo.png",
+        "/usr/share/icons/hicolor/scalable/apps/cyberdeckos-logo.svg",
+        str(Path(__file__).resolve().parents[2] / "desktop" / "icons" / "cyberdeckos-logo.png"),
+        str(Path(__file__).resolve().parents[2] / "desktop" / "icons" / "cyberdeckos-logo.svg"),
+    ]
+    for p in candidates:
+        try:
+            if Path(p).is_file():
+                return p
+        except Exception:
+            pass
+    return ""
+
+
+def apply_cyberdeck_app_icon(app, win=None, desktop_file: str = ""):
+    """Eliminate yellow Wayland 'W' fallback by setting official CyberDeckOS Logo + desktop file name."""
+    if desktop_file:
+        try:
+            app.setDesktopFileName(desktop_file)
+        except Exception:
+            pass
+    try:
+        from PyQt6.QtGui import QIcon
+        lp = cyberdeck_logo_path()
+        if lp:
+            ic = QIcon(lp)
+            if not ic.isNull():
+                app.setWindowIcon(ic)
+                if win is not None:
+                    win.setWindowIcon(ic)
+                return ic
+    except Exception:
+        pass
+    return None
+

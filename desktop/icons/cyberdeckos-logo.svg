@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <!-- Pure HUD Technical Reticle Emblem (Monochrome Optical Precision) -->
+  <polygon points="28,6 92,6 114,28 114,92 92,114 28,114 6,92 6,28" fill="#040c16" stroke="#38ecff" stroke-width="2.2"/>
+  <polygon points="34,15 86,15 105,34 105,86 86,105 34,105 15,86 15,34" fill="none" stroke="#38ecff" stroke-opacity="0.32" stroke-width="1" stroke-dasharray="6 4"/>
+  <!-- Precision Corner Reticle Brackets -->
+  <path d="M16 28V16H28M92 16H104V28M104 92V104H92M28 104H16V92" stroke="#38ecff" stroke-width="2.2" stroke-linecap="square"/>
+  <!-- Calibration Crosshair Ticks -->
+  <path d="M60 6V16M60 104V114M6 60H16M104 60H114" stroke="#38ecff" stroke-opacity="0.6" stroke-width="1.4"/>
+  <circle cx="60" cy="60" r="34" stroke="#38ecff" stroke-opacity="0.22" stroke-width="1"/>
+  <!-- Chamfered HUD Monogram FS -->
+  <path d="M35 37H85V45H45V56H73V64H45V84H35V37Z" fill="#e8fbff"/>
+  <path d="M58 75H85V84H58V75Z" fill="#38ecff"/>
+  <rect x="77" y="56" width="8" height="8" fill="#38ecff" fill-opacity="0.85"/>
+</svg>

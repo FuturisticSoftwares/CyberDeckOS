@@ -16,8 +16,8 @@
 # =============================================================================
 set -u
 
-CD_VERSION="2.4.2"
-CD_CODENAME="CyberTrace Apex"
+CD_VERSION="2.4.3"
+CD_CODENAME="CyberTrace Apex Turbo"
 CD_EDITION="CyberDeckOS PROFESSIONAL"
 CD_ORG="FuturisticSoftwares (Team White Hat / PinoyUnknown)"
 CD_REPO="https://github.com/FuturisticSoftwares/CyberDeckOS"

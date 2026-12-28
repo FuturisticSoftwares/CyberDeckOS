@@ -14,6 +14,7 @@ CERT Analysts, and Government Cyber-Defense Agencies protecting citizens from cy
 - Opens traced attacker/target locations directly inside CyberDeckOS's own 3D Map (zero Google Maps leaks)
 """
 import argparse
+import concurrent.futures
 import hashlib
 import json
 import os
@@ -33,10 +34,17 @@ IPV4_RE = re.compile(r"^(?:\d{1,3}\.){3}\d{1,3}$")
 
 
 def is_tor_socks_alive() -> bool:
+    """Only route via Tor SOCKS5 when CYBER // ANONYMOUS MODE is actively engaged (prevents 30s stalls in standby!)."""
     try:
-        with socket.create_connection(("127.0.0.1", 9050), timeout=0.35):
+        sf = "/run/cyber-anonymous/state.json"
+        if not os.path.isfile(sf):
+            return False
+        data = json.loads(open(sf, "r", encoding="utf-8", errors="ignore").read())
+        if not data.get("active"):
+            return False
+        with socket.create_connection(("127.0.0.1", 9050), timeout=0.3):
             return True
-    except OSError:
+    except Exception:
         return False
 
 
@@ -163,20 +171,26 @@ def trace_target(query: str) -> dict:
     ips = [raw] if is_ip else [x for x in doh_resolve(domain, "A") if IPV4_RE.match(x)]
     primary_ip = ips[0] if ips else ""
 
-    geo = passive_fetch_json(f"https://ipwho.is/{urllib.parse.quote(primary_ip)}", 7) if primary_ip else None
-    shodan = passive_fetch_json(f"https://internetdb.shodan.io/{urllib.parse.quote(primary_ip)}", 6) if primary_ip else None
-    ripe_abuse = passive_fetch_json(f"https://stat.ripe.net/data/abuse-contact-finder/data.json?resource={urllib.parse.quote(primary_ip)}", 6) if primary_ip else None
-    ripe_net = passive_fetch_json(f"https://stat.ripe.net/data/network-info/data.json?resource={urllib.parse.quote(primary_ip)}", 6) if primary_ip else None
-    onionoo = passive_fetch_json(f"https://onionoo.torproject.org/details?search={urllib.parse.quote(primary_ip)}", 5) if primary_ip else None
-    sans = passive_fetch_json(f"https://isc.sans.edu/api/ip/{urllib.parse.quote(primary_ip)}?json", 6) if primary_ip else None
-    blocklist = passive_fetch_json(f"https://api.blocklist.de/api.php?ip={urllib.parse.quote(primary_ip)}&format=json", 5) if primary_ip else None
-
+    geo = shodan = ripe_abuse = ripe_net = onionoo = sans = blocklist = None
     ptr = "No Reverse PTR Record"
     if primary_ip:
         arpa = ".".join(reversed(primary_ip.split("."))) + ".in-addr.arpa"
-        ptrs = doh_resolve(arpa, "PTR")
-        if ptrs:
-            ptr = ptrs[0].rstrip(".")
+        with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
+            f_geo = ex.submit(passive_fetch_json, f"https://ipwho.is/{urllib.parse.quote(primary_ip)}", 5)
+            f_sho = ex.submit(passive_fetch_json, f"https://internetdb.shodan.io/{urllib.parse.quote(primary_ip)}", 5)
+            f_rab = ex.submit(passive_fetch_json, f"https://stat.ripe.net/data/abuse-contact-finder/data.json?resource={urllib.parse.quote(primary_ip)}", 5)
+            f_rne = ex.submit(passive_fetch_json, f"https://stat.ripe.net/data/network-info/data.json?resource={urllib.parse.quote(primary_ip)}", 5)
+            f_oni = ex.submit(passive_fetch_json, f"https://onionoo.torproject.org/details?search={urllib.parse.quote(primary_ip)}", 4)
+            f_san = ex.submit(passive_fetch_json, f"https://isc.sans.edu/api/ip/{urllib.parse.quote(primary_ip)}?json", 5)
+            f_blk = ex.submit(passive_fetch_json, f"https://api.blocklist.de/api.php?ip={urllib.parse.quote(primary_ip)}&format=json", 4)
+            f_ptr = ex.submit(doh_resolve, arpa, "PTR")
+            geo, shodan, ripe_abuse, ripe_net, onionoo, sans, blocklist = (
+                f_geo.result(), f_sho.result(), f_rab.result(), f_rne.result(),
+                f_oni.result(), f_san.result(), f_blk.result()
+            )
+            ptrs = f_ptr.result()
+            if ptrs:
+                ptr = ptrs[0].rstrip(".")
 
     shodan_clean = {
         "ports": (shodan or {}).get("ports") or [],
@@ -220,24 +234,33 @@ def trace_target(query: str) -> dict:
     dns_info = {"ns": [], "mx": [], "spf_ip4": [], "spf_includes": []}
     if pivot_domain:
         root = extract_root_domain(pivot_domain)
-        dns_info["ns"] = [x.rstrip(".") for x in doh_resolve(root, "NS")[:4]]
-        dns_info["mx"] = [re.sub(r"^\d+\s+", "", x).rstrip(".") for x in doh_resolve(root, "MX")[:4]]
-        txts = doh_resolve(root, "TXT")
-        spf = next((t.strip('"') for t in txts if "v=spf1" in t.lower()), "")
-        dns_info["spf_ip4"] = re.findall(r"ip4:([0-9./]+)", spf, flags=re.I)[:8]
-        dns_info["spf_includes"] = re.findall(r"include:([^\s\"]+)", spf, flags=re.I)[:6]
-        seen = set()
-        for cidr in dns_info["spf_ip4"]:
-            cand_ip = cidr.split("/")[0]
-            if cand_ip != primary_ip and cand_ip not in seen:
-                seen.add(cand_ip)
-                origin_leads.append({"source": "SPF TXT ip4:", "host": root, "ip": cand_ip})
-        for sub in [f"direct.{root}", f"origin.{root}", f"mail.{root}", f"webmail.{root}", f"cpanel.{root}", f"vpn.{root}", *dns_info["mx"][:2]]:
-            for rip in doh_resolve(sub, "A")[:2]:
-                if IPV4_RE.match(rip) and rip != primary_ip and (sub, rip) not in seen:
-                    seen.add((sub, rip))
-                    origin_leads.append({"source": "MX/Direct Subdomain DNS", "host": sub, "ip": rip})
-        ct_raw = passive_fetch_json(f"https://crt.sh/?q=%25.{urllib.parse.quote(root)}&output=json", 6)
+        with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
+            f_ns = ex.submit(doh_resolve, root, "NS")
+            f_mx = ex.submit(doh_resolve, root, "MX")
+            f_txt = ex.submit(doh_resolve, root, "TXT")
+            f_ct = ex.submit(passive_fetch_json, f"https://crt.sh/?q=%25.{urllib.parse.quote(root)}&output=json", 4)
+            sub_futs = {
+                sub: ex.submit(doh_resolve, sub, "A")
+                for sub in (f"direct.{root}", f"origin.{root}", f"mail.{root}", f"webmail.{root}", f"cpanel.{root}", f"vpn.{root}")
+            }
+            dns_info["ns"] = [x.rstrip(".") for x in f_ns.result()[:4]]
+            dns_info["mx"] = [re.sub(r"^\d+\s+", "", x).rstrip(".") for x in f_mx.result()[:4]]
+            txts = f_txt.result()
+            spf = next((t.strip('"') for t in txts if "v=spf1" in t.lower()), "")
+            dns_info["spf_ip4"] = re.findall(r"ip4:([0-9./]+)", spf, flags=re.I)[:8]
+            dns_info["spf_includes"] = re.findall(r"include:([^\s\"]+)", spf, flags=re.I)[:6]
+            seen = set()
+            for cidr in dns_info["spf_ip4"]:
+                cand_ip = cidr.split("/")[0]
+                if cand_ip != primary_ip and cand_ip not in seen:
+                    seen.add(cand_ip)
+                    origin_leads.append({"source": "SPF TXT ip4:", "host": root, "ip": cand_ip})
+            for sub, fut in sub_futs.items():
+                for rip in fut.result()[:2]:
+                    if IPV4_RE.match(rip) and rip != primary_ip and (sub, rip) not in seen:
+                        seen.add((sub, rip))
+                        origin_leads.append({"source": "MX/Direct Subdomain DNS", "host": sub, "ip": rip})
+            ct_raw = f_ct.result()
         if isinstance(ct_raw, list):
             sub_set = set()
             for row in ct_raw[:60]:
@@ -431,6 +454,7 @@ def open_in_cyberdeck_3d_map(lat, lon, label: str, mode: str = "openfreemap3d"):
 
 def launch_gui():
     from PyQt6.QtCore import Qt, QThread, pyqtSignal
+    from PyQt6.QtGui import QIcon
     from PyQt6.QtWidgets import (
         QApplication, QFileDialog, QHBoxLayout, QLabel, QLineEdit,
         QMainWindow, QPushButton, QTextEdit, QVBoxLayout, QWidget,
@@ -577,7 +601,13 @@ def launch_gui():
             self.out.append("\n[ZERO-TRACE] Executed CyberDeckOS Zero-Trace Session Wipe (browser/history/clipboard/RAM-temp scrubbed).")
 
     app = QApplication(sys.argv)
+    app.setDesktopFileName("cyberdeck-cybertrace")
+    for _ic in ("/usr/share/pixmaps/cyberdeckos-logo.png", "/usr/share/icons/hicolor/scalable/apps/cyberdeckos-logo.svg"):
+        if os.path.isfile(_ic):
+            app.setWindowIcon(QIcon(_ic))
+            break
     win = CyberTraceWindow()
+    win.setWindowIcon(app.windowIcon())
     win.show()
     sys.exit(app.exec())
 

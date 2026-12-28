@@ -2104,10 +2104,17 @@ def run_gui(start_dir: str | None = None) -> int:
     app = QApplication(sys.argv)
     app.setApplicationName("cyberdeck-explorer")
     app.setDesktopFileName("cyberdeck-explorer")
+    from PyQt6.QtGui import QIcon
+    for _ic in ("/usr/share/pixmaps/cyberdeckos-logo.png", "/usr/share/pixmaps/cyberdeckos-logo.svg"):
+        if os.path.isfile(_ic):
+            app.setWindowIcon(QIcon(_ic))
+            break
     initial = Path(start_dir).expanduser() if start_dir else Path.home()
     if initial.is_file():
         initial = initial.parent
     win = CyberExplorerWindow(initial)
+    if not app.windowIcon().isNull():
+        win.setWindowIcon(app.windowIcon())
     win.show()
     return app.exec()
 

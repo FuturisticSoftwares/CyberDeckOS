@@ -206,9 +206,16 @@ def run_gui() -> int:
             threading.Thread(target=worker, daemon=True).start()
 
     app = QApplication(sys.argv)
-    app.setApplicationName("cyberdeck-gpu-gui")
-    app.setDesktopFileName("cyberdeck-gpu-gui")
+    app.setApplicationName("cyberdeck-gpu-manager")
+    app.setDesktopFileName("cyberdeck-gpu-manager")
+    from PyQt6.QtGui import QIcon
+    for _ic in ("/usr/share/pixmaps/cyberdeckos-logo.png", "/usr/share/pixmaps/cyberdeckos-logo.svg"):
+        if os.path.isfile(_ic):
+            app.setWindowIcon(QIcon(_ic))
+            break
     w = GpuManagerWin()
+    if not app.windowIcon().isNull():
+        w.setWindowIcon(app.windowIcon())
     w.show()
     return app.exec()
 

@@ -660,7 +660,15 @@ def run_gui() -> int:
 
     app = QApplication(sys.argv)
     app.setApplicationName("cyber-anonymous-mode")
+    app.setDesktopFileName("cyber-anonymous-mode")
+    from PyQt6.QtGui import QIcon
+    for _ic in ("/usr/share/pixmaps/cyberdeckos-logo.png", "/usr/share/pixmaps/cyberdeckos-logo.svg"):
+        if os.path.isfile(_ic):
+            app.setWindowIcon(QIcon(_ic))
+            break
     win = CyberAnonymousWindow()
+    if not app.windowIcon().isNull():
+        win.setWindowIcon(app.windowIcon())
     win.show()
     return app.exec()
 

@@ -22,15 +22,22 @@ fixed=JetBrains Mono,10,-1,5,50,0,0,0,0,0
 Theme=CyberDeck-HUD
 
 [KDE]
+AnimationDurationFactor=0.15
 LookAndFeelPackage=org.kde.breezedark.desktop
 SingleClick=false
 EOF
 
+cat > /etc/skel/.config/baloofilerc <<'EOF'
+[Basic Settings]
+Indexing-Enabled=false
+EOF
+
 cat > /etc/skel/.config/kwinrc <<'EOF'
 [Compositing]
-AnimationSpeed=2
+AnimationSpeed=1
 GLCore=true
 LatencyPolicy=Low
+MaxFPS=60
 OpenGLIsUnsafe=false
 WindowsBlockCompositing=true
 EOF
@@ -188,6 +195,20 @@ cat > /usr/share/sddm/themes/breeze/theme.conf.user <<'EOF'
 background=/usr/share/backgrounds/cyberdeckos/cyberdeck-cryo-earth.jpg
 type=image
 EOF
+
+# Replace system-wide Wayland "W" / Xorg / Konsole icons with Official CyberDeckOS Logo
+if [[ -f /usr/share/pixmaps/cyberdeckos-logo.svg ]]; then
+  for tdir in /usr/share/icons/breeze /usr/share/icons/breeze-dark /usr/share/icons/hicolor; do
+    [[ -d "${tdir}" ]] || continue
+    while IFS= read -r wfile; do
+      cp -f /usr/share/pixmaps/cyberdeckos-logo.svg "${wfile}" 2>/dev/null || true
+    done < <(find "${tdir}" \( -name "wayland.svg" -o -name "xorg.svg" -o -name "xwayland.svg" \) 2>/dev/null || true)
+    command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -f "${tdir}" 2>/dev/null || true
+  done
+fi
+if [[ -f /usr/share/applications/org.kde.konsole.desktop && -f /usr/share/pixmaps/cyberdeckos-logo.png ]]; then
+  sed -i 's|^Icon=.*|Icon=/usr/share/pixmaps/cyberdeckos-logo.png|' /usr/share/applications/org.kde.konsole.desktop 2>/dev/null || true
+fi
 
 # Rebuild FreeDesktop icon cache if available
 if command -v gtk-update-icon-cache >/dev/null 2>&1; then

@@ -82,6 +82,15 @@ def wrap(body: str, bg0: str, bg1: str, c1: str, c2: str, c3: str, c4: str, bord
 def build_icon_templates(c1: str, c2: str, c3: str, c4: str, bg0: str) -> dict[str, tuple[str, str]]:
     """Returns dict[rel_path] = (svg_body, border_color)."""
     return {
+        # --- Official CyberDeckOS / FuturisticSoftwares Reticle Emblem (Replaces Wayland "W", Terminal & Start Logo!) ---
+        "scalable/apps/cyberdeckos-logo.svg": (f"""
+    <polygon points="34,15 86,15 105,34 105,86 86,105 34,105 15,86 15,34" transform="translate(4,4)" fill="none" stroke="{c1}" stroke-opacity="0.38" stroke-width="1.4" stroke-dasharray="6 4"/>
+    <path d="M64,14 L64,24 M64,104 L64,114 M14,64 L24,64 M104,64 L114,64" stroke="{c1}" stroke-opacity="0.78" stroke-width="2"/>
+    <circle cx="64" cy="64" r="34" fill="none" stroke="{c1}" stroke-opacity="0.28" stroke-width="1.4"/>
+    <path d="M38,40 H90 V49 H49 V60 H78 V69 H49 V89 H38 V40 Z" fill="#ffffff"/>
+    <path d="M62,79 H90 V89 H62 V79 Z" fill="{c1}"/>
+    <rect x="81" y="60" width="9" height="9" fill="{c2}"/>""", c1),
+
         # --- Core CyberDeckOS Applications ---
         "scalable/apps/cyberbrowser.svg": (f"""
     <circle cx="64" cy="64" r="34" fill="none" stroke="url(#p1)" stroke-width="3"/>
@@ -204,10 +213,12 @@ def build_icon_templates(c1: str, c2: str, c3: str, c4: str, bg0: str) -> dict[s
     <circle cx="64" cy="64" r="6" fill="{c1}"/>""", c1),
 
         "scalable/apps/start-here-kde.svg": (f"""
-    <polygon points="64,18 104,41 104,87 64,110 24,87 24,41" fill="{bg0}" stroke="url(#p1)" stroke-width="3.2"/>
-    <polygon points="64,32 92,48 92,80 64,96 36,80 36,48" fill="none" stroke="url(#p2)" stroke-width="2.2"/>
-    <circle cx="64" cy="64" r="11" fill="url(#p1)"/>
-    <circle cx="64" cy="64" r="4" fill="{bg0}"/>""", c1),
+    <polygon points="34,15 86,15 105,34 105,86 86,105 34,105 15,86 15,34" transform="translate(4,4)" fill="none" stroke="{c1}" stroke-opacity="0.38" stroke-width="1.4" stroke-dasharray="6 4"/>
+    <path d="M64,14 L64,24 M64,104 L64,114 M14,64 L24,64 M104,64 L114,64" stroke="{c1}" stroke-opacity="0.78" stroke-width="2"/>
+    <circle cx="64" cy="64" r="34" fill="none" stroke="{c1}" stroke-opacity="0.28" stroke-width="1.4"/>
+    <path d="M38,40 H90 V49 H49 V60 H78 V69 H49 V89 H38 V40 Z" fill="#ffffff"/>
+    <path d="M62,79 H90 V89 H62 V79 Z" fill="{c1}"/>
+    <rect x="81" y="60" width="9" height="9" fill="{c2}"/>""", c1),
 
         "scalable/apps/spoofingbrowser.svg": (f"""
     <polygon points="64,22 100,42 100,86 64,106 28,86 28,42" fill="{bg0}" stroke="url(#p3)" stroke-width="2.8"/>
@@ -285,7 +296,22 @@ def build_icon_templates(c1: str, c2: str, c3: str, c4: str, bg0: str) -> dict[s
 
 
 ALIASES = {
-    "scalable/apps/org.kde.konsole.svg": "scalable/apps/utilities-terminal.svg",
+    # Replace ALL Wayland "W", Xorg, Terminal, Start & CyberDeckOS App icons with official CyberDeckOS Logo!
+    "scalable/apps/wayland.svg": "scalable/apps/cyberdeckos-logo.svg",
+    "scalable/apps/xorg.svg": "scalable/apps/cyberdeckos-logo.svg",
+    "scalable/apps/xwayland.svg": "scalable/apps/cyberdeckos-logo.svg",
+    "scalable/apps/start-here.svg": "scalable/apps/cyberdeckos-logo.svg",
+    "scalable/apps/cyberdeck.svg": "scalable/apps/cyberdeckos-logo.svg",
+    "scalable/apps/cyberdeckos.svg": "scalable/apps/cyberdeckos-logo.svg",
+    "scalable/apps/cyberdeck-cybertrace.svg": "scalable/apps/cyberdeckos-logo.svg",
+    "scalable/apps/cyberdeck-cybersentry.svg": "scalable/apps/cyberdeckos-logo.svg",
+    "scalable/apps/cyberdeck-proxychains.svg": "scalable/apps/cyberdeckos-logo.svg",
+    "scalable/apps/cyberdeck-about.svg": "scalable/apps/cyberdeckos-logo.svg",
+    "scalable/apps/cyberdeck-vpn.svg": "scalable/apps/cyberdeckos-logo.svg",
+    "scalable/apps/cyber-anonymous-mode.svg": "scalable/apps/cyberdeckos-logo.svg",
+    "scalable/apps/application-default-icon.svg": "scalable/apps/cyberdeckos-logo.svg",
+    "scalable/apps/org.kde.konsole.svg": "scalable/apps/cyberdeckos-logo.svg",
+    "scalable/apps/utilities-terminal.svg": "scalable/apps/cyberdeckos-logo.svg",
     "scalable/apps/org.kde.dolphin.svg": "scalable/apps/system-file-manager.svg",
     "scalable/apps/plasma-systemmonitor.svg": "scalable/apps/utilities-system-monitor.svg",
     "scalable/apps/ksysguard.svg": "scalable/apps/utilities-system-monitor.svg",

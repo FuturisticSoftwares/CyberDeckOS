@@ -887,11 +887,20 @@ def run_qt_app(mode: str) -> int:
     app = QApplication(sys.argv)
     app.setApplicationName("cyberdeck-livefx")
     app.setDesktopFileName("cyberdeck-livefx")
+    from PyQt6.QtGui import QIcon
+    for _ic in ("/usr/share/pixmaps/cyberdeckos-logo.png", "/usr/share/pixmaps/cyberdeckos-logo.svg"):
+        if os.path.isfile(_ic):
+            app.setWindowIcon(QIcon(_ic))
+            break
     if mode == "screensaver":
         w = FullscreenScreensaver(load_cfg())
+        if not app.windowIcon().isNull():
+            w.setWindowIcon(app.windowIcon())
         w.showFullScreen()
     else:
         w = LiveFxStudio()
+        if not app.windowIcon().isNull():
+            w.setWindowIcon(app.windowIcon())
         w.show()
     return app.exec()
 

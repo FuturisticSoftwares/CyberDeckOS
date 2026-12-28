@@ -226,7 +226,15 @@ def run_tool(tool_key: str) -> int:
 
     app = QApplication(sys.argv)
     app.setApplicationName("spoofingbrowser-tools")
+    app.setDesktopFileName("spoofingbrowser-tools")
+    from PyQt6.QtGui import QIcon
+    for _ic in ("/usr/share/pixmaps/cyberdeckos-logo.png", "/usr/share/pixmaps/cyberdeckos-logo.svg"):
+        if os.path.isfile(_ic):
+            app.setWindowIcon(QIcon(_ic))
+            break
     win = SpoofingToolWindow(tool_key)
+    if not app.windowIcon().isNull():
+        win.setWindowIcon(app.windowIcon())
     win.show()
     return app.exec()
 

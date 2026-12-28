@@ -30,9 +30,11 @@
   <path d="M14,28 L14,14 L28,14 M100,14 L114,14 L114,28 M14,100 L14,114 L28,114 M100,114 L114,114 L114,100" fill="none" stroke="#ff2a5f" stroke-width="2.8" stroke-linecap="square"/>
   <g filter="url(#glow)">
 
-    <polygon points="64,18 104,41 104,87 64,110 24,87 24,41" fill="#1e060e" stroke="url(#p1)" stroke-width="3.2"/>
-    <polygon points="64,32 92,48 92,80 64,96 36,80 36,48" fill="none" stroke="url(#p2)" stroke-width="2.2"/>
-    <circle cx="64" cy="64" r="11" fill="url(#p1)"/>
-    <circle cx="64" cy="64" r="4" fill="#1e060e"/>
+    <polygon points="34,15 86,15 105,34 105,86 86,105 34,105 15,86 15,34" transform="translate(4,4)" fill="none" stroke="#ff2a5f" stroke-opacity="0.38" stroke-width="1.4" stroke-dasharray="6 4"/>
+    <path d="M64,14 L64,24 M64,104 L64,114 M14,64 L24,64 M104,64 L114,64" stroke="#ff2a5f" stroke-opacity="0.78" stroke-width="2"/>
+    <circle cx="64" cy="64" r="34" fill="none" stroke="#ff2a5f" stroke-opacity="0.28" stroke-width="1.4"/>
+    <path d="M38,40 H90 V49 H49 V60 H78 V69 H49 V89 H38 V40 Z" fill="#ffffff"/>
+    <path d="M62,79 H90 V89 H62 V79 Z" fill="#ff2a5f"/>
+    <rect x="81" y="60" width="9" height="9" fill="#ff7a59"/>
   </g>
 </svg>

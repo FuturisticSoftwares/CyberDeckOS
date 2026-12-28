@@ -234,6 +234,7 @@ def load_verified_anon_relays() -> list[dict]:
 
 def launch_gui():
     from PyQt6.QtCore import QThread, pyqtSignal
+    from PyQt6.QtGui import QIcon
     from PyQt6.QtWidgets import (
         QApplication, QCheckBox, QComboBox, QHBoxLayout, QLabel, QLineEdit,
         QListWidget, QMainWindow, QPushButton, QSpinBox, QTextEdit, QVBoxLayout, QWidget,
@@ -461,7 +462,13 @@ def launch_gui():
             self.out.append(f"[RUN] Konsole launched: {pc} {raw_cmd}")
 
     app = QApplication(sys.argv)
+    app.setDesktopFileName("cyberdeck-proxychains")
+    for _ic in ("/usr/share/pixmaps/cyberdeckos-logo.png", "/usr/share/icons/hicolor/scalable/apps/cyberdeckos-logo.svg"):
+        if os.path.isfile(_ic):
+            app.setWindowIcon(QIcon(_ic))
+            break
     win = ProxyChainsWindow()
+    win.setWindowIcon(app.windowIcon())
     win.show()
     sys.exit(app.exec())
 

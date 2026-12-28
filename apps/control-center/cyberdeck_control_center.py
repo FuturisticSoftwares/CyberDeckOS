@@ -685,7 +685,14 @@ def run_gui() -> int:
     app = QApplication(sys.argv)
     app.setApplicationName("cyberdeck-control-center")
     app.setDesktopFileName("cyberdeck-control-center")
+    from PyQt6.QtGui import QIcon
+    for _ic in ("/usr/share/pixmaps/cyberdeckos-logo.png", "/usr/share/pixmaps/cyberdeckos-logo.svg"):
+        if os.path.isfile(_ic):
+            app.setWindowIcon(QIcon(_ic))
+            break
     w = ControlCenterWindow()
+    if not app.windowIcon().isNull():
+        w.setWindowIcon(app.windowIcon())
     w.show()
     return app.exec()
 

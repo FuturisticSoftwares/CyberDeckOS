@@ -571,11 +571,11 @@ WallpaperItem {
     }
 
     Timer {
-        interval: 42
-        running: true
+        interval: 66
+        running: root.visible && holoCanvas.visible
         repeat: true
         onTriggered: {
-            root.tickVal += 0.042;
+            root.tickVal += 0.066;
             holoCanvas.requestPaint();
         }
     }

@@ -125,7 +125,45 @@ update_os_core() {
     sudo cp -f "${src}/desktop/wallpapers/"*.jpg /usr/share/backgrounds/cyberdeckos/ 2>/dev/null || true
   fi
 
-  # 3. Hot-update ALL 10 Full-System CyberDeck-HUD* Icon Packs & CyberDeck-Cursor
+  # 3. Hot-update ALL 10 Full-System CyberDeck-HUD* Icon Packs, Official CyberDeckOS Logo & Global Wayland "W" Eradication
+  if [[ -f "${src}/desktop/icons/cyberdeckos-logo.svg" || -f "${src}/desktop/icons/cyberdeckos-logo.png" ]]; then
+    sudo mkdir -p /usr/share/pixmaps /usr/share/icons/hicolor/scalable/apps /usr/share/icons/hicolor/256x256/apps /usr/share/icons/hicolor/48x48/apps "${HOME}/.local/share/icons/hicolor/scalable/apps" "${HOME}/.local/share/icons/breeze-dark/apps/48" "${HOME}/.local/share/icons/breeze/apps/48"
+    [[ -f "${src}/desktop/icons/cyberdeckos-logo.svg" ]] && sudo cp -f "${src}/desktop/icons/cyberdeckos-logo.svg" /usr/share/pixmaps/cyberdeckos-logo.svg
+    [[ -f "${src}/desktop/icons/cyberdeckos-logo.png" ]] && sudo cp -f "${src}/desktop/icons/cyberdeckos-logo.png" /usr/share/pixmaps/cyberdeckos-logo.png
+    [[ -f /usr/share/pixmaps/cyberdeckos-logo.svg ]] && sudo cp -f /usr/share/pixmaps/cyberdeckos-logo.svg /usr/share/icons/hicolor/scalable/apps/cyberdeckos-logo.svg
+    [[ -f /usr/share/pixmaps/cyberdeckos-logo.png ]] && sudo cp -f /usr/share/pixmaps/cyberdeckos-logo.png /usr/share/icons/hicolor/256x256/apps/cyberdeckos-logo.png
+    # System-wide replacement of EVERY yellow Wayland "W", Xorg, Start-Menu & Default Fallback icon with Official CyberDeckOS Logo!
+    for wname in wayland xorg xwayland start-here-kde start-here distributor-logo distributor-logo-debian application-default-icon org.kde.konsole utilities-terminal; do
+      [[ -f /usr/share/pixmaps/cyberdeckos-logo.svg ]] && sudo cp -f /usr/share/pixmaps/cyberdeckos-logo.svg "/usr/share/icons/hicolor/scalable/apps/${wname}.svg" 2>/dev/null || true
+      [[ -f /usr/share/pixmaps/cyberdeckos-logo.svg ]] && cp -f /usr/share/pixmaps/cyberdeckos-logo.svg "${HOME}/.local/share/icons/hicolor/scalable/apps/${wname}.svg" 2>/dev/null || true
+      [[ -f /usr/share/pixmaps/cyberdeckos-logo.svg ]] && cp -f /usr/share/pixmaps/cyberdeckos-logo.svg "${HOME}/.local/share/icons/breeze-dark/apps/48/${wname}.svg" 2>/dev/null || true
+      [[ -f /usr/share/pixmaps/cyberdeckos-logo.svg ]] && cp -f /usr/share/pixmaps/cyberdeckos-logo.svg "${HOME}/.local/share/icons/breeze/apps/48/${wname}.svg" 2>/dev/null || true
+      [[ -f /usr/share/pixmaps/cyberdeckos-logo.png ]] && sudo cp -f /usr/share/pixmaps/cyberdeckos-logo.png "/usr/share/icons/hicolor/256x256/apps/${wname}.png" 2>/dev/null || true
+    done
+    for theme_dir in /usr/share/icons/breeze /usr/share/icons/breeze-dark /usr/share/icons/hicolor; do
+      [[ -d "${theme_dir}" ]] || continue
+      if [[ -f /usr/share/pixmaps/cyberdeckos-logo.svg ]]; then
+        while IFS= read -r wfile; do
+          sudo cp -f /usr/share/pixmaps/cyberdeckos-logo.svg "${wfile}" 2>/dev/null || true
+        done < <(find "${theme_dir}" \( -name "wayland.svg" -o -name "xorg.svg" -o -name "xwayland.svg" \) 2>/dev/null || true)
+      fi
+      if [[ -f /usr/share/pixmaps/cyberdeckos-logo.png ]]; then
+        while IFS= read -r wfile; do
+          sudo cp -f /usr/share/pixmaps/cyberdeckos-logo.png "${wfile}" 2>/dev/null || true
+        done < <(find "${theme_dir}" \( -name "wayland.png" -o -name "xorg.png" -o -name "xwayland.png" \) 2>/dev/null || true)
+      fi
+      command -v gtk-update-icon-cache >/dev/null 2>&1 && sudo gtk-update-icon-cache -f "${theme_dir}" 2>/dev/null || true
+    done
+    # Override Konsole terminal desktop entry so EVERY terminal window & taskbar tile displays Official CyberDeckOS Logo!
+    mkdir -p "${HOME}/.local/share/applications"
+    if [[ -f /usr/share/applications/org.kde.konsole.desktop ]]; then
+      cp -f /usr/share/applications/org.kde.konsole.desktop "${HOME}/.local/share/applications/org.kde.konsole.desktop"
+      sed -i 's|^Icon=.*|Icon=/usr/share/pixmaps/cyberdeckos-logo.png|' "${HOME}/.local/share/applications/org.kde.konsole.desktop"
+      sudo sed -i 's|^Icon=.*|Icon=/usr/share/pixmaps/cyberdeckos-logo.png|' /usr/share/applications/org.kde.konsole.desktop 2>/dev/null || true
+    fi
+    rm -f "${HOME}/.cache/icon-cache.kcache" "${HOME}/.cache"/ksycoca6_* 2>/dev/null || true
+    echo "[APPLIED] Official CyberDeckOS Logo installed system-wide (Wayland 'W' & Terminal icons replaced)!"
+  fi
   for pack in "${src}/desktop/icons"/CyberDeck-HUD*; do
     [[ -d "${pack}" ]] || continue
     pname="$(basename "${pack}")"
@@ -223,6 +261,18 @@ UPD11
 exec python3 /opt/cyberdeck/cyber-anonymous-mode/cyber_anonymous_gui.py "$@"
 CAGUIBIN
     sudo chmod +x /usr/local/bin/cyber-anonymous-gui
+    sudo tee /usr/share/applications/cyber-anonymous-mode.desktop >/dev/null <<'CADTP'
+[Desktop Entry]
+Type=Application
+Name=13 CYBER // ANONYMOUS MODE
+GenericName=Multi-Identity Tor & Anti-Leak Shield
+Comment=Engage Zero-Leak Fail-Closed Tor Shield, Country Exit Selection & Multi-Identity Spoofing
+Exec=/usr/local/bin/cyber-anonymous-gui
+Icon=/usr/share/pixmaps/cyberdeckos-logo.png
+Terminal=false
+StartupWMClass=cyber-anonymous-mode
+Categories=Network;Security;System;X-CyberDeck-NetSec;X-CyberDeck-HUD;
+CADTP
     # Guarantee /usr/share/tor/geoip & geoip6 exist so Country ExitNodes NEVER hang Tor or cause Chromium ERR_TIMED_OUT!
     if [[ ! -s /usr/share/tor/geoip ]]; then
       sudo mkdir -p /usr/share/tor
@@ -318,7 +368,7 @@ Name=24 Root Admin Terminal
 GenericName=Full Administrator Root Shell
 Comment=Launch Konsole directly with full Administrator (root) privileges
 Exec=/usr/local/bin/cyberdeck-admin-run konsole --profile CyberDeckOS.profile -p "tabtitle=ROOT ADMINISTRATOR SHELL" -e bash -l
-Icon=utilities-terminal
+Icon=/usr/share/pixmaps/cyberdeckos-logo.png
 Terminal=false
 Categories=System;Security;X-CyberDeck-Core;X-CyberDeck-HUD;
 ROOTTERM
@@ -356,9 +406,9 @@ Name=23 VPN, WireGuard & CloudWARP
 GenericName=CyberDeck VPN & Tunnel Hub
 Comment=Run WireGuard VPN, Cloudflare WARP (1.1.1.1), Cloudflare Tunnel, OpenVPN & SSH/SOCKS5 Tunnels with live CyberConky telemetry
 Exec=/usr/local/bin/cyberdeck-vpn-gui
-Icon=network-vpn
+Icon=/usr/share/pixmaps/cyberdeckos-logo.png
 Terminal=false
-StartupWMClass=cyberdeck-vpn-hub
+StartupWMClass=cyberdeck-vpn
 Categories=Network;Security;System;X-CyberDeck-NetSec;X-CyberDeck-HUD;
 VPNDTP
     mkdir -p "${HOME}/Desktop"
@@ -394,8 +444,9 @@ Name=25 CyberTrace OSINT
 GenericName=Forensic Attacker Attribution & Unmasking Suite
 Comment=Lawful zero-contact passive OSINT, origin unmasking behind Cloudflare/VPN/Proxy, PTR decoder, EXIF/mat2 forensics & native 3D Map lock
 Exec=/usr/local/bin/cyberdeck-trace --gui
-Icon=system-search
+Icon=/usr/share/pixmaps/cyberdeckos-logo.png
 Terminal=false
+StartupWMClass=cyberdeck-cybertrace
 Categories=Network;Security;System;X-CyberDeck-NetSec;X-CyberDeck-HUD;
 CTDTP
     mkdir -p "${HOME}/Desktop"
@@ -420,8 +471,9 @@ Name=26 About CyberDeckOS
 GenericName=Official Cyber-Defense Mission & Privacy Policy
 Comment=CyberDeckOS PROFESSIONAL Mission, Government Cyber-Defense Mandate & Investigator Privacy Notice
 Exec=/usr/local/bin/cyberdeck-about
-Icon=help-about
+Icon=/usr/share/pixmaps/cyberdeckos-logo.png
 Terminal=false
+StartupWMClass=cyberdeck-about
 Categories=System;Security;Documentation;X-CyberDeck-Core;X-CyberDeck-HUD;
 ABTDTP
     mkdir -p "${HOME}/Desktop"
@@ -449,8 +501,9 @@ Name=27 CyberSentry Tracker
 GenericName=Visitor Fingerprint Correlator & IP Threat Attribution Lab
 Comment=Correlate Digital Fingerprints across IPs, detect VPN/Tor hoppers, run zero-contact RIR/PTR/Onionoo attribution & monitor live sockets
 Exec=/usr/local/bin/cyberdeck-sentry --gui
-Icon=security-high
+Icon=/usr/share/pixmaps/cyberdeckos-logo.png
 Terminal=false
+StartupWMClass=cyberdeck-cybersentry
 Categories=Network;Security;System;X-CyberDeck-NetSec;X-CyberDeck-HUD;
 CSDTP
     mkdir -p "${HOME}/Desktop"
@@ -475,8 +528,9 @@ Name=28 ProxyChains-NG Studio
 GenericName=Multi-Hop Proxychaining Manager (Kali/Parrot Class)
 Comment=Configure dynamic/strict/random ProxyChains-NG chains, Zero DNS Leak proxy_dns, Tor multi-hop & launch any tool proxied
 Exec=/usr/local/bin/cyberdeck-proxychains gui
-Icon=network-workgroup
+Icon=/usr/share/pixmaps/cyberdeckos-logo.png
 Terminal=false
+StartupWMClass=cyberdeck-proxychains
 Categories=Network;Security;System;X-CyberDeck-NetSec;X-CyberDeck-HUD;
 PCDTP
     mkdir -p "${HOME}/Desktop"

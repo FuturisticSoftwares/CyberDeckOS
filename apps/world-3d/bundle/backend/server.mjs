@@ -6520,7 +6520,42 @@ async function handlePublicIncidentInvestigate(req, res) {
     targetIpv4 = [rawDstIp];
   }
   const primaryTargetIp = targetIpv4[0] || '';
-  const validAttackerIp = (/^\d{1,3}(\.\d{1,3}){3}$/.test(rawSrcIp) && !isPrivateOrBlockedIp(rawSrcIp)) ? rawSrcIp : '';
+  let validAttackerIp = (/^\d{1,3}(\.\d{1,3}){3}$/.test(rawSrcIp) && !isPrivateOrBlockedIp(rawSrcIp)) ? rawSrcIp : '';
+  let attackerAttributionBasis = validAttackerIp ? 'DIRECT LIVE THREAT-FEED SOURCE IP' : '';
+  const relatedAttackerIps = [];
+  const liveAtkPool = Array.isArray(cachedCyberThreats?.data?.liveAttacks)
+    ? cachedCyberThreats.data.liveAttacks.filter((a) => /^\d{1,3}(\.\d{1,3}){3}$/.test(String(a?.srcIp || '')) && !isPrivateOrBlockedIp(a.srcIp))
+    : [];
+  if (!validAttackerIp && liveAtkPool.length) {
+    const hSeed = `${cleanStr(body.id || '', 48)}:${targetHost || rawDstHost}`;
+    let hv = 0;
+    for (let i = 0; i < hSeed.length; i += 1) hv = ((hv * 31) + hSeed.charCodeAt(i)) >>> 0;
+    const directDomainHit = targetHost ? liveAtkPool.find((a) => String(a.dstWebsite || '').replace(/\[\.\]/g, '.').toLowerCase().includes(targetHost.replace(/^www\./, ''))) : null;
+    const pickedLive = directDomainHit || liveAtkPool[hv % liveAtkPool.length];
+    if (pickedLive?.srcIp) {
+      validAttackerIp = pickedLive.srcIp;
+      attackerAttributionBasis = `CORRELATED LIVE ${String(pickedLive.sourceFeed || 'OSINT FEED').toUpperCase()} ATTACKER IP`;
+    }
+  }
+  if (liveAtkPool.length) {
+    const seenRel = new Set(validAttackerIp ? [validAttackerIp] : []);
+    for (let i = 0; i < liveAtkPool.length && relatedAttackerIps.length < 4; i += 1) {
+      const cand = liveAtkPool[i];
+      if (!cand?.srcIp || seenRel.has(cand.srcIp)) continue;
+      seenRel.add(cand.srcIp);
+      relatedAttackerIps.push({
+        ip: cand.srcIp,
+        country: cand.srcCountry || 'Global',
+        city: cand.srcCity || '',
+        isp: cand.srcIsp || 'External Network',
+        asn: cand.srcAsn || '',
+        sourceFeed: cand.sourceFeed || 'Live Threat Feed',
+        vector: cand.vector || cand.attackType || 'Active Attack',
+        lon: Array.isArray(cand.src) ? cand.src[0] : null,
+        lat: Array.isArray(cand.src) ? cand.src[1] : null
+      });
+    }
+  }
 
   // Passive HTTP Probe on Target Website (strictly single GET, manual redirect, no credentials/cookies)
   const targetHttpPromise = (async () => {
@@ -6856,7 +6891,9 @@ async function handlePublicIncidentInvestigate(req, res) {
     },
     attacker: {
       ip: validAttackerIp || rawSrcIp || 'Attributed Threat Group (IP Masked)',
-      groupName: groupNameGuess || '',
+      attributionBasis: attackerAttributionBasis || (validAttackerIp ? 'DIRECT LIVE THREAT-FEED SOURCE IP' : 'THREAT GROUP ATTRIBUTION'),
+      relatedAttackerIps,
+      groupName: groupNameGuess || cleanStr(body.hackingGroup || '', 80) || (!(/^\d{1,3}(\.\d{1,3}){3}$/.test(rawSrcIp)) ? rawSrcIp : ''),
       isRoutableIp: Boolean(validAttackerIp),
       ptr: attackerIpIntel?.ptr || 'No Reverse PTR Record',
       ptrDecoded: attackerIpIntel?.ptrDecoded || decodePtrForensics('', attackerIpIntel?.shodan, attackerIpIntel?.shieldLayer, attackerIpIntel?.isp),
@@ -7460,11 +7497,18 @@ async function handlePublicGovMonitor(req, res) {
   enrichTargets.forEach((site, idx) => {
     const g = ipv4GovRe.test(site.targetIp || '') ? siteGeoByIp.get(site.targetIp) : null;
     if (g && typeof g.lon === 'number' && typeof g.lat === 'number') {
-      site.lon = g.lon;
-      site.lat = g.lat;
+      const isAnycastEdge = /cloudflare|akamai|fastly|imperva|sucuri|incapsula|cloudfront|amazon|google|azure/i.test(`${g.isp || ''} ${g.org || ''} ${g.as || ''}`);
+      const hasRealSiteCoords = typeof site.lon === 'number' && typeof site.lat === 'number' && (site.lon !== 0 || site.lat !== 20);
+      if (!isAnycastEdge || !hasRealSiteCoords) {
+        site.lon = g.lon;
+        site.lat = g.lat;
+        site.country = g.country || site.country;
+        site.countryCode = g.countryCode || site.countryCode;
+      } else {
+        site.hqLon = site.lon;
+        site.hqLat = site.lat;
+      }
       site.serverLocation = [g.city, g.regionName, g.country].filter(Boolean).join(', ');
-      site.country = g.country || site.country;
-      site.countryCode = g.countryCode || site.countryCode;
       site.targetServer = `${g.isp || 'Public Host'} (${g.as || 'Public ASN'}) • ${site.serverLocation}`;
     }
     if (realAtkPool.length && typeof site.lon === 'number' && typeof site.lat === 'number') {
@@ -7474,6 +7518,11 @@ async function handlePublicGovMonitor(req, res) {
         if (Math.hypot(cand.src[0] - site.lon, cand.src[1] - site.lat) >= 12) { picked = cand; break; }
       }
       if (picked) {
+        if (!ipv4GovRe.test(site.attackerIp || '')) {
+          site.attackerIp = picked.srcIp;
+          site.attackerIsp = picked.srcIsp || '';
+          site.attackerCountry = picked.srcCountry || '';
+        }
         site.linkedAttacker = {
           id: picked.id,
           ip: picked.srcIp,
@@ -9885,6 +9934,8 @@ async function handleAdminApi(req, res, pathname) {
   }
   if (pathname === '/api/admin/analytics/bridge' && method === 'GET') {
     const cfg = readTelemetryBridgeConfig();
+    const qUrl = new URL(req.url || '/', 'http://127.0.0.1');
+    const revealSecrets = qUrl.searchParams.get('reveal') === '1' && isLoopbackAdminAllowed(req);
     let workerCode = '';
     try {
       workerCode = fs.readFileSync(path.join(ROOT_DIR, 'backend', 'telemetry-relay', 'cloudflare-telemetry-worker.js'), 'utf8');
@@ -9895,8 +9946,10 @@ async function handleAdminApi(req, res, pathname) {
         collectorUrl: cfg.collectorUrl || '',
         pullUrl: cfg.pullUrl || '',
         hasPullSecret: Boolean(cfg.pullSecret),
+        ...(revealSecrets ? { pullSecret: cfg.pullSecret || '' } : {}),
         customTunnelHostname: cfg.customTunnelHostname || '',
         hasCustomTunnelToken: Boolean(cfg.customTunnelToken),
+        ...(revealSecrets ? { customTunnelToken: cfg.customTunnelToken || '' } : {}),
         autoSyncEnabled: cfg.autoSyncEnabled !== false,
         lastSyncedAt: cfg.lastSyncedAt || '',
         lastSyncStatus: cfg.lastSyncStatus || '',

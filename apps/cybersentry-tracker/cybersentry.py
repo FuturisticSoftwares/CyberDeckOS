@@ -15,6 +15,7 @@ Lawful White-Hat Cybersecurity & Digital Forensics Tooling:
 """
 import argparse
 import collections
+import concurrent.futures
 import hashlib
 import ipaddress
 import json
@@ -35,9 +36,15 @@ IPV4_RE = re.compile(r"^(?:\d{1,3}\.){3}\d{1,3}$")
 
 def is_tor_socks_alive() -> bool:
     try:
-        with socket.create_connection(("127.0.0.1", 9050), timeout=0.35):
+        sf = "/run/cyber-anonymous/state.json"
+        if not os.path.isfile(sf):
+            return False
+        data = json.loads(open(sf, "r", encoding="utf-8", errors="ignore").read())
+        if not data.get("active"):
+            return False
+        with socket.create_connection(("127.0.0.1", 9050), timeout=0.3):
             return True
-    except OSError:
+    except Exception:
         return False
 
 
@@ -110,14 +117,19 @@ def analyze_visitor_ip_fp(ip_str: str, fp_str: str = "") -> dict:
     geo = shodan = ripe_abuse = ripe_net = onionoo = sans = blocklist = None
     ptr = "No Reverse PTR Record"
     if not is_non_public:
-        geo = passive_fetch_json(f"https://ipwho.is/{urllib.parse.quote(ip_clean)}", 7)
-        shodan = passive_fetch_json(f"https://internetdb.shodan.io/{urllib.parse.quote(ip_clean)}", 6)
-        ripe_abuse = passive_fetch_json(f"https://stat.ripe.net/data/abuse-contact-finder/data.json?resource={urllib.parse.quote(ip_clean)}", 6)
-        ripe_net = passive_fetch_json(f"https://stat.ripe.net/data/network-info/data.json?resource={urllib.parse.quote(ip_clean)}", 6)
-        onionoo = passive_fetch_json(f"https://onionoo.torproject.org/details?search={urllib.parse.quote(ip_clean)}", 5)
-        sans = passive_fetch_json(f"https://isc.sans.edu/api/ip/{urllib.parse.quote(ip_clean)}?json", 6)
-        blocklist = passive_fetch_json(f"https://api.blocklist.de/api.php?ip={urllib.parse.quote(ip_clean)}&format=json", 5)
-        ptr = doh_ptr(ip_clean)
+        with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
+            f_geo = ex.submit(passive_fetch_json, f"https://ipwho.is/{urllib.parse.quote(ip_clean)}", 5)
+            f_sho = ex.submit(passive_fetch_json, f"https://internetdb.shodan.io/{urllib.parse.quote(ip_clean)}", 5)
+            f_rab = ex.submit(passive_fetch_json, f"https://stat.ripe.net/data/abuse-contact-finder/data.json?resource={urllib.parse.quote(ip_clean)}", 5)
+            f_rne = ex.submit(passive_fetch_json, f"https://stat.ripe.net/data/network-info/data.json?resource={urllib.parse.quote(ip_clean)}", 5)
+            f_oni = ex.submit(passive_fetch_json, f"https://onionoo.torproject.org/details?search={urllib.parse.quote(ip_clean)}", 4)
+            f_san = ex.submit(passive_fetch_json, f"https://isc.sans.edu/api/ip/{urllib.parse.quote(ip_clean)}?json", 5)
+            f_blk = ex.submit(passive_fetch_json, f"https://api.blocklist.de/api.php?ip={urllib.parse.quote(ip_clean)}&format=json", 4)
+            f_ptr = ex.submit(doh_ptr, ip_clean)
+            geo, shodan, ripe_abuse, ripe_net, onionoo, sans, blocklist, ptr = (
+                f_geo.result(), f_sho.result(), f_rab.result(), f_rne.result(),
+                f_oni.result(), f_san.result(), f_blk.result(), f_ptr.result()
+            )
 
     conn = (geo or {}).get("connection") or {}
     isp = str(conn.get("isp") or conn.get("org") or ("Non-Public / Test" if is_non_public else "Unknown ISP"))
@@ -330,6 +342,7 @@ def open_in_cyberdeck_3d_map(lat, lon, label: str):
 
 def launch_gui():
     from PyQt6.QtCore import QThread, pyqtSignal
+    from PyQt6.QtGui import QIcon
     from PyQt6.QtWidgets import (
         QApplication, QFileDialog, QHBoxLayout, QLabel, QLineEdit,
         QMainWindow, QPushButton, QTabWidget, QTextEdit, QVBoxLayout, QWidget,
@@ -522,7 +535,13 @@ def launch_gui():
             self.t3_out.setPlainText(out)
 
     app = QApplication(sys.argv)
+    app.setDesktopFileName("cyberdeck-cybersentry")
+    for _ic in ("/usr/share/pixmaps/cyberdeckos-logo.png", "/usr/share/icons/hicolor/scalable/apps/cyberdeckos-logo.svg"):
+        if os.path.isfile(_ic):
+            app.setWindowIcon(QIcon(_ic))
+            break
     win = CyberSentryWindow()
+    win.setWindowIcon(app.windowIcon())
     win.show()
     sys.exit(app.exec())
 

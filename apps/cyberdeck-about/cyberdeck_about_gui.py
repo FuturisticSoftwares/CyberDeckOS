@@ -35,13 +35,20 @@ def main():
         print(load_doc_text())
         return
     try:
+        from PyQt6.QtGui import QIcon
         from PyQt6.QtWidgets import QApplication, QLabel, QMainWindow, QPushButton, QTextBrowser, QVBoxLayout, QWidget, QHBoxLayout
     except Exception:
         print(load_doc_text())
         return
 
     app = QApplication(sys.argv)
+    app.setDesktopFileName("cyberdeck-about")
+    for _ic in ("/usr/share/pixmaps/cyberdeckos-logo.png", "/usr/share/icons/hicolor/scalable/apps/cyberdeckos-logo.svg"):
+        if os.path.isfile(_ic):
+            app.setWindowIcon(QIcon(_ic))
+            break
     win = QMainWindow()
+    win.setWindowIcon(app.windowIcon())
     win.setWindowTitle(f"About CyberDeckOS PROFESSIONAL v{APP_VERSION} — Mission & Privacy")
     win.resize(900, 680)
     win.setStyleSheet("""
