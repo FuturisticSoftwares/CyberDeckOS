@@ -3219,19 +3219,68 @@
 }
 
 .nav-crosshair-coords {
-  padding: 0.12rem 0.4rem;
-  border-radius: 3px;
-  background: rgba(14, 3, 7, 0.88);
-  border: 1px solid rgba(255, 42, 75, 0.42);
+  padding: 0.14rem 0.44rem;
+  border-radius: 4px;
+  background: rgba(14, 3, 7, 0.92);
+  border: 1px solid rgba(255, 42, 75, 0.5);
   color: #ffe3e8;
+  font-family: var(--font-mono);
+  font-size: 0.52rem;
+  white-space: nowrap;
+}
+
+.nav-crosshair-addr {
+  max-width: min(320px, 86vw);
+  padding: 0.14rem 0.48rem;
+  border-radius: 4px;
+  background: rgba(4, 14, 28, 0.92);
+  border: 1px solid rgba(56, 236, 255, 0.42);
+  color: #aef4ff;
   font-family: var(--font-mono);
   font-size: 0.5rem;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+}
+
+.nav-gnss-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.16rem 0.46rem;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.52rem;
+  font-weight: 700;
+  border: 1px solid rgba(56, 236, 255, 0.4);
+  background: rgba(6, 22, 42, 0.85);
+  color: #9beeff;
+}
+
+.nav-gnss-badge--high {
+  border-color: rgba(46, 242, 164, 0.72);
+  background: rgba(8, 36, 26, 0.9);
+  color: #6aff9c;
+}
+
+.nav-gnss-badge--warn {
+  border-color: rgba(255, 182, 72, 0.72);
+  background: rgba(40, 26, 6, 0.9);
+  color: #ffd082;
+}
+
+.nav-pin-search-row {
+  display: flex;
+  gap: 0.28rem;
+  align-items: center;
 }
 
 .nav-crosshair-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
   gap: 0.26rem;
   pointer-events: auto;
 }

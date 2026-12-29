@@ -572,7 +572,8 @@
   let sharedLinkSessionActive = false;
   const gpsState = {
     enabled: false, watchId: null, lat: null, lon: null, acc: null,
-    speedKmh: 0, heading: null, alt: null, address: '', updatedAt: '', error: ''
+    speedKmh: 0, heading: null, alt: null, address: '', updatedAt: '', error: '',
+    source: '', samples: [], bestAcc: Infinity, bestTs: 0, rejectedJumps: 0
   };
   const navState = {
     tab: 'route',
@@ -633,7 +634,12 @@
     pickupLoc: null,
     dropoffLoc: null,
     crosshairMode: '',
-    crosshairArmedAt: 0
+    crosshairArmedAt: 0,
+    snapToRoad: true,
+    crosshairPreviewAddr: '',
+    crosshairAddrTimer: null,
+    crosshairAddrKey: '',
+    reopenDrawerAfterPin: false
   };
   let liveShareBroadcastChannel = null;
   try {
@@ -868,9 +874,88 @@
   }
 
   function getMapCenterLonLat() {
-    const lat = mapInstance && !offlineCanvasFallback ? mapInstance.getCenter().lat : canvasView.lat;
-    const lon = mapInstance && !offlineCanvasFallback ? mapInstance.getCenter().lng : canvasView.lon;
-    return { lat: Number(Number(lat).toFixed(6)), lon: Number(Number(lon).toFixed(6)) };
+    if (mapInstance && !offlineCanvasFallback) {
+      // ULTRA-PRECISION FIX: Unproject the EXACT screen pixel center of the red crosshair reticle
+      // so 3D map pitch (up to 60°), rotation, or top/bottom HUD banners NEVER cause ground offset!
+      const reticle = document.querySelector('#nav-center-crosshair:not([hidden]) .nav-crosshair-reticle');
+      const container = typeof mapInstance.getContainer === 'function' ? mapInstance.getContainer() : null;
+      if (reticle && container && typeof mapInstance.unproject === 'function') {
+        const rr = reticle.getBoundingClientRect();
+        const cr = container.getBoundingClientRect();
+        if (rr.width > 0 && rr.height > 0 && cr.width > 0 && cr.height > 0) {
+          const px = (rr.left + rr.width * 0.5) - cr.left;
+          const py = (rr.top + rr.height * 0.5) - cr.top;
+          const ll = mapInstance.unproject([px, py]);
+          if (ll && Number.isFinite(ll.lat) && Number.isFinite(ll.lng) && Math.abs(ll.lat) <= 90 && Math.abs(ll.lng) <= 180) {
+            return { lat: Number(ll.lat.toFixed(6)), lon: Number(ll.lng.toFixed(6)) };
+          }
+        }
+      }
+      const mc = mapInstance.getCenter();
+      return { lat: Number(Number(mc.lat).toFixed(6)), lon: Number(Number(mc.lng).toFixed(6)) };
+    }
+    return { lat: Number(Number(canvasView.lat).toFixed(6)), lon: Number(Number(canvasView.lon).toFixed(6)) };
+  }
+
+  async function snapPinToNearestRoad(lon, lat, maxSnapMeters) {
+    const limitM = Number.isFinite(maxSnapMeters) ? maxSnapMeters : 55;
+    try {
+      const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+      const tid = ctrl ? setTimeout(() => ctrl.abort(), 1700) : 0;
+      const resp = await fetch(
+        `https://router.project-osrm.org/nearest/v1/driving/${encodeURIComponent(lon)},${encodeURIComponent(lat)}?number=1`,
+        ctrl ? { signal: ctrl.signal } : undefined
+      );
+      if (tid) clearTimeout(tid);
+      if (!resp.ok) return null;
+      const d = await resp.json();
+      const wp = d && Array.isArray(d.waypoints) ? d.waypoints[0] : null;
+      if (wp && Array.isArray(wp.location) && wp.location.length >= 2 && Number(wp.distance || 0) <= limitM) {
+        return {
+          lon: Number(Number(wp.location[0]).toFixed(6)),
+          lat: Number(Number(wp.location[1]).toFixed(6)),
+          roadName: SEC.sanitizeText(wp.name || '', 64),
+          snappedMeters: Math.round(Number(wp.distance || 0))
+        };
+      }
+    } catch (_e) { /* keep exact crosshair coordinate */ }
+    return null;
+  }
+
+  function resolveLiveShareRelayBase() {
+    const isStaticGh = global.location && global.location.hostname.endsWith('.github.io');
+    if (!isStaticGh) return '';
+    try {
+      const cfg = global.FS_SITE_CONFIG || {};
+      const raw = String(cfg?.telemetry?.publicBeaconUrl || '').trim();
+      if (/^https?:\/\//i.test(raw)) {
+        const u = new URL(raw);
+        return u.origin;
+      }
+    } catch (_e) { /* fallback */ }
+    return '';
+  }
+
+  function computeCompassBearing(lat1, lon1, lat2, lon2) {
+    const rad = Math.PI / 180;
+    const p1 = lat1 * rad;
+    const p2 = lat2 * rad;
+    const dl = (lon2 - lon1) * rad;
+    const y = Math.sin(dl) * Math.cos(p2);
+    const x = Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl);
+    const brng = ((Math.atan2(y, x) * 180 / Math.PI) + 360) % 360;
+    const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+    return { deg: Math.round(brng), dir: dirs[Math.round(brng / 45) % 8] };
+  }
+
+  function formatGnssBadge(acc, src, rejCount) {
+    if (src === 'PIN') return { cls: 'nav-gnss-badge nav-gnss-badge--high', text: '📌 EXACT CROSSHAIR PIN LOCKED (±1m)' };
+    const a = Number(acc);
+    if (!Number.isFinite(a) || a <= 0) return { cls: 'nav-gnss-badge', text: '📡 GPS ACQUIRING SATELLITES…' };
+    const filt = rejCount > 0 ? ` • ${rejCount} jump${rejCount === 1 ? '' : 's'} filtered` : '';
+    if (a <= 15) return { cls: 'nav-gnss-badge nav-gnss-badge--high', text: `🛰 HIGH-PRECISION GNSS (±${a}m${filt})` };
+    if (a <= 45) return { cls: 'nav-gnss-badge', text: `📡 GOOD GPS LOCK (±${a}m${filt})` };
+    return { cls: 'nav-gnss-badge nav-gnss-badge--warn', text: `⚠ COARSE CELL/WIFI (±${a}m) — USE CROSSHAIR PIN` };
   }
 
   function getEffectiveShareCoords() {
@@ -928,6 +1013,22 @@
     if (coordsEl) {
       coordsEl.textContent = `${c.lat.toFixed(6)}, ${c.lon.toFixed(6)} • ${approxMgrs(c.lat, c.lon)}`;
     }
+    const addrEl = document.getElementById('nav-crosshair-addr');
+    const key = `${c.lat.toFixed(4)},${c.lon.toFixed(4)}`;
+    if (addrEl && key !== shareState.crosshairAddrKey) {
+      shareState.crosshairAddrKey = key;
+      addrEl.textContent = 'Resolving exact street / landmark under crosshair…';
+      if (shareState.crosshairAddrTimer) clearTimeout(shareState.crosshairAddrTimer);
+      shareState.crosshairAddrTimer = setTimeout(() => {
+        reverseGeocodePinLabel(c.lat, c.lon, (addr) => {
+          shareState.crosshairPreviewAddr = addr;
+          const liveAddrEl = document.getElementById('nav-crosshair-addr');
+          if (liveAddrEl && shareState.crosshairMode) {
+            liveAddrEl.textContent = `📍 ${addr}`;
+          }
+        });
+      }, 420);
+    }
   }
 
   function setCrosshairMode(mode) {
@@ -936,6 +1037,7 @@
     const box = document.getElementById('nav-center-crosshair');
     const titleEl = document.getElementById('nav-crosshair-mode-lbl');
     const confirmBtn = document.getElementById('nav-crosshair-confirm-btn');
+    const snapBtn = document.getElementById('nav-crosshair-snap-btn');
     const railBtn = document.getElementById('world-cam-crosshair-btn');
     if (railBtn) railBtn.classList.toggle('is-active', Boolean(shareState.crosshairMode));
     if (box) {
@@ -945,30 +1047,49 @@
       } else {
         box.removeAttribute('hidden');
         const modeMeta = {
-          current: { cls: 'is-mode-current', lbl: '⊕ AIM CROSSHAIR: PIN CURRENT LOCATION', btn: '📌 PIN CURRENT HERE' },
-          pickup: { cls: 'is-mode-pickup', lbl: '⊕ AIM CROSSHAIR: SET PICK-UP LOCATION', btn: '🟢 SET PICK-UP HERE' },
-          dropoff: { cls: 'is-mode-dropoff', lbl: '⊕ AIM CROSSHAIR: SET DROP-OFF LOCATION', btn: '🔴 SET DROP-OFF HERE' },
-          'route-origin': { cls: 'is-mode-pickup', lbl: '⊕ AIM CROSSHAIR: ROUTE START (A)', btn: '✓ SET START HERE' },
-          'route-dest': { cls: 'is-mode-dropoff', lbl: '⊕ AIM CROSSHAIR: ROUTE DESTINATION (B)', btn: '✓ SET DESTINATION HERE' }
+          current: { cls: 'is-mode-current', lbl: '⊕ AIM RED CROSSHAIR OR TAP MAP: PIN CURRENT', btn: '📌 PIN EXACT HERE' },
+          pickup: { cls: 'is-mode-pickup', lbl: '⊕ AIM RED CROSSHAIR OR TAP MAP: SET PICK-UP', btn: '🟢 SET PICK-UP HERE' },
+          dropoff: { cls: 'is-mode-dropoff', lbl: '⊕ AIM RED CROSSHAIR OR TAP MAP: SET DROP-OFF', btn: '🔴 SET DROP-OFF HERE' },
+          'route-origin': { cls: 'is-mode-pickup', lbl: '⊕ AIM RED CROSSHAIR: ROUTE START (A)', btn: '✓ SET START HERE' },
+          'route-dest': { cls: 'is-mode-dropoff', lbl: '⊕ AIM RED CROSSHAIR: ROUTE DEST (B)', btn: '✓ SET DEST HERE' }
         }[shareState.crosshairMode] || { cls: 'is-mode-current', lbl: '⊕ AIM CROSSHAIR TO PIN LOCATION', btn: '✓ PIN HERE' };
         box.classList.add(modeMeta.cls);
         if (titleEl) titleEl.textContent = modeMeta.lbl;
         if (confirmBtn) confirmBtn.textContent = modeMeta.btn;
-        updateCrosshairReadout();
+        if (snapBtn) {
+          snapBtn.textContent = shareState.snapToRoad ? '🛣 ROAD SNAP: ON' : '🎯 EXACT SPOT';
+          snapBtn.classList.toggle('is-active', Boolean(shareState.snapToRoad));
+        }
+        // Auto-hide drawer on compact/mobile viewports while aiming so the ENTIRE 3D map & crosshair are 100% unobstructed!
+        const navDr = document.getElementById('world-nav-drawer');
+        if (navDr && !navDr.hasAttribute('hidden') && (global.innerWidth || 1280) <= 920) {
+          navDr.setAttribute('hidden', '');
+          shareState.reopenDrawerAfterPin = true;
+        }
+        shareState.crosshairAddrKey = '';
+        requestAnimationFrame(() => updateCrosshairReadout());
       }
     }
     renderNavDrawerBody();
   }
 
-  function commitCrosshairPin(overrideLon, overrideLat) {
+  async function commitCrosshairPin(overrideLon, overrideLat) {
     const mode = shareState.crosshairMode || 'current';
-    const c = (Number.isFinite(overrideLat) && Number.isFinite(overrideLon))
+    let c = (Number.isFinite(overrideLat) && Number.isFinite(overrideLon))
       ? { lat: Number(Number(overrideLat).toFixed(6)), lon: Number(Number(overrideLon).toFixed(6)) }
       : getMapCenterLonLat();
+    let snappedNote = '';
+    if (shareState.snapToRoad && (mode === 'pickup' || mode === 'dropoff' || mode === 'route-origin' || mode === 'route-dest')) {
+      const snapped = await snapPinToNearestRoad(c.lon, c.lat, 55);
+      if (snapped) {
+        c = { lat: snapped.lat, lon: snapped.lon };
+        snappedNote = snapped.roadName ? ` (${snapped.roadName})` : (snapped.snappedMeters > 0 ? ` • road-snapped ${snapped.snappedMeters}m` : '');
+      }
+    }
     const coordLbl = `${c.lat.toFixed(6)}, ${c.lon.toFixed(6)}`;
 
     if (mode === 'pickup') {
-      const pin = { lat: c.lat, lon: c.lon, label: `Pick-Up (${coordLbl})` };
+      const pin = { lat: c.lat, lon: c.lon, label: `Pick-Up${snappedNote || ` (${coordLbl})`}` };
       shareState.pickupLoc = pin;
       navState.origin = { name: pin.label, lon: c.lon, lat: c.lat };
       navState.originText = pin.label;
@@ -984,9 +1105,9 @@
           drawSynchronizedOverlayFrame(performance.now());
         }
       });
-      if (global.FS_HUD) global.FS_HUD.showToast(`🟢 Pick-Up Location pinned at ${coordLbl}`);
+      if (global.FS_HUD) global.FS_HUD.showToast(`🟢 Pick-Up locked at ${coordLbl}${snappedNote}`);
     } else if (mode === 'dropoff') {
-      const pin = { lat: c.lat, lon: c.lon, label: `Drop-Off (${coordLbl})` };
+      const pin = { lat: c.lat, lon: c.lon, label: `Drop-Off${snappedNote || ` (${coordLbl})`}` };
       shareState.dropoffLoc = pin;
       navState.dest = { name: pin.label, lon: c.lon, lat: c.lat };
       navState.destText = pin.label;
@@ -1002,7 +1123,7 @@
           drawSynchronizedOverlayFrame(performance.now());
         }
       });
-      if (global.FS_HUD) global.FS_HUD.showToast(`🔴 Drop-Off Location pinned at ${coordLbl}`);
+      if (global.FS_HUD) global.FS_HUD.showToast(`🔴 Drop-Off locked at ${coordLbl}${snappedNote}`);
     } else if (mode === 'route-origin') {
       navState.origin = { name: `Pinned Start (${coordLbl})`, lon: c.lon, lat: c.lat };
       navState.originText = coordLbl;
@@ -1030,7 +1151,7 @@
       shareState.pinnedLoc = pin;
       gpsState.lat = c.lat;
       gpsState.lon = c.lon;
-      gpsState.acc = 10;
+      gpsState.acc = 1;
       gpsState.source = 'PIN';
       gpsState.updatedAt = new Date().toISOString();
       gpsState.error = '';
@@ -1043,10 +1164,15 @@
           drawSynchronizedOverlayFrame(performance.now());
         }
       });
-      if (global.FS_HUD) global.FS_HUD.showToast(`📌 Current Location pinned at ${coordLbl}`);
+      if (global.FS_HUD) global.FS_HUD.showToast(`📌 Exact Current Location pinned & locked at ${coordLbl}`);
     }
 
     setCrosshairMode('');
+    if (shareState.reopenDrawerAfterPin) {
+      shareState.reopenDrawerAfterPin = false;
+      const navDr = document.getElementById('world-nav-drawer');
+      if (navDr) navDr.removeAttribute('hidden');
+    }
     if (shareState.active) {
       shareState.shareUrl = buildShareLocationUrl();
       publishShareBeacon();
@@ -1426,11 +1552,13 @@
       }
     } catch (_bcErr) { /* optional */ }
 
-    // Layer 1: Live Backend Server Relay (active on self-hosted Node / 127.0.0.1:8765)
+    // Layer 1: Live Cross-Device Backend Relay (Localhost / Custom Domain / Public Tunnel Bridge — works EVEN from github.io!)
     try {
+      const relayBase = resolveLiveShareRelayBase();
       const isStaticGh = global.location && global.location.hostname.endsWith('.github.io');
-      if (!isStaticGh) {
-        const resp = await fetch('/api/public/live-share', {
+      if (!isStaticGh || relayBase) {
+        payload.pinLocked = Boolean(shareState.pinnedLoc);
+        const resp = await fetch(`${relayBase}/api/public/live-share`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
@@ -1520,11 +1648,68 @@
 
     const onSuccess = (pos) => {
       const c = pos.coords || {};
-      const firstFix = gpsState.lat === null;
-      gpsState.lat = Number(Number(c.latitude).toFixed(6));
-      gpsState.lon = Number(Number(c.longitude).toFixed(6));
-      gpsState.acc = Number.isFinite(c.accuracy) ? Math.round(c.accuracy) : 0;
-      gpsState.speedKmh = Number.isFinite(c.speed) && c.speed >= 0 ? Math.round(c.speed * 3.6 * 10) / 10 : 0;
+      const rawLat = Number(c.latitude);
+      const rawLon = Number(c.longitude);
+      if (!Number.isFinite(rawLat) || !Number.isFinite(rawLon)) return;
+      const rawAcc = Number.isFinite(c.accuracy) && c.accuracy > 0 ? Math.round(c.accuracy) : 30;
+      const nowMs = Date.now();
+      const rawSpeedKmh = Number.isFinite(c.speed) && c.speed >= 0 ? Math.round(c.speed * 3.6 * 10) / 10 : 0;
+
+      // MILITARY/AVIATION-GRADE GNSS ANTI-JUMP & INVERSE-VARIANCE SMOOTHING FILTER:
+      // Reject noisy cell-tower/Wi-Fi fallback teleports (e.g. ±200m) when a crisp GNSS fix exists!
+      const hasRecentSharpFix = Number.isFinite(gpsState.lat) && gpsState.source === 'GPS'
+        && gpsState.bestAcc <= 45 && (nowMs - (gpsState.bestTs || 0)) < 120000;
+      if (hasRecentSharpFix && rawAcc > Math.max(70, gpsState.bestAcc * 2.4)) {
+        gpsState.rejectedJumps = (gpsState.rejectedJumps || 0) + 1;
+        renderNavDrawerBody();
+        return;
+      }
+
+      // If user explicitly pinned Current Location via crosshair, keep pinned location untouched until unpinned
+      if (shareState.pinnedLoc && Number.isFinite(shareState.pinnedLoc.lat)) {
+        gpsState.bestAcc = Math.min(gpsState.bestAcc || Infinity, rawAcc);
+        gpsState.bestTs = nowMs;
+        if (shareState.active) publishShareBeacon();
+        renderNavDrawerBody();
+        return;
+      }
+
+      const firstFix = gpsState.lat === null || gpsState.source === 'IP-APPROX';
+      let fusedLat = rawLat;
+      let fusedLon = rawLon;
+      let fusedAcc = rawAcc;
+
+      // Rolling 4-sample inverse-variance weighted smoothing (eliminates stationary/walking jitter!)
+      const prevSamples = Array.isArray(gpsState.samples) ? gpsState.samples : [];
+      const freshSamples = prevSamples.filter((s) => (nowMs - s.ts) < 15000 && computeGreatCircleKm(rawLon, rawLat, s.lon, s.lat) * 1000 <= Math.max(45, rawAcc * 1.5));
+      freshSamples.push({ lat: rawLat, lon: rawLon, acc: rawAcc, ts: nowMs });
+      if (freshSamples.length > 4) freshSamples.shift();
+      gpsState.samples = freshSamples;
+
+      if (freshSamples.length >= 2 && rawSpeedKmh < 18) {
+        let sumW = 0; let sumLat = 0; let sumLon = 0;
+        freshSamples.forEach((s) => {
+          const w = 1 / (Math.max(4, s.acc) * Math.max(4, s.acc));
+          sumW += w;
+          sumLat += s.lat * w;
+          sumLon += s.lon * w;
+        });
+        if (sumW > 0) {
+          fusedLat = sumLat / sumW;
+          fusedLon = sumLon / sumW;
+          fusedAcc = Math.max(3, Math.round(Math.min(...freshSamples.map((s) => s.acc))));
+        }
+      }
+
+      gpsState.lat = Number(fusedLat.toFixed(6));
+      gpsState.lon = Number(fusedLon.toFixed(6));
+      gpsState.acc = fusedAcc;
+      gpsState.source = 'GPS';
+      if (fusedAcc <= (gpsState.bestAcc || Infinity) || (nowMs - (gpsState.bestTs || 0)) > 45000) {
+        gpsState.bestAcc = fusedAcc;
+        gpsState.bestTs = nowMs;
+      }
+      gpsState.speedKmh = rawSpeedKmh;
       gpsState.heading = Number.isFinite(c.heading) ? Math.round(c.heading) : gpsState.heading;
       gpsState.alt = Number.isFinite(c.altitude) ? Math.round(c.altitude) : null;
       gpsState.updatedAt = new Date().toISOString();
@@ -2567,11 +2752,12 @@
       }
     } catch (_e) { /* ignore */ }
 
+    const relayBase = resolveLiveShareRelayBase();
     const isStaticGh = global.location && global.location.hostname.endsWith('.github.io');
-    if (isStaticGh) return;
+    if (isStaticGh && !relayBase) return;
 
     try {
-      const resp = await fetch(`/api/public/live-share?id=${encodeURIComponent(sharedIncomingState.liveId)}`, { cache: 'no-store' });
+      const resp = await fetch(`${relayBase}/api/public/live-share?id=${encodeURIComponent(sharedIncomingState.liveId)}`, { cache: 'no-store' });
       if (!resp.ok) {
         if (!sharedIncomingState.status.includes('ACTIVE')) {
           sharedIncomingState.status = 'LIVE SHARED GPS SNAPSHOT (DIRECT LINK)';
@@ -2679,44 +2865,40 @@
     if (sharedIncomingState.active && Number.isFinite(sharedIncomingState.lat)) {
       const hasSharedPickup = Number.isFinite(sharedIncomingState.pickupLat) && Number.isFinite(sharedIncomingState.pickupLon);
       const hasSharedDrop = Number.isFinite(sharedIncomingState.dropoffLat) && Number.isFinite(sharedIncomingState.dropoffLon);
+      const hasMyLoc = Number.isFinite(gpsState.lat) && Number.isFinite(gpsState.lon);
+      let distFromMeStr = '';
+      if (hasMyLoc) {
+        const kmAway = computeGreatCircleKm(gpsState.lon, gpsState.lat, sharedIncomingState.lon, sharedIncomingState.lat);
+        const brng = computeCompassBearing(gpsState.lat, gpsState.lon, sharedIncomingState.lat, sharedIncomingState.lon);
+        distFromMeStr = `📏 ${formatDistMetric(kmAway * 1000)} ${brng.dir} (${brng.deg}°) from your location`;
+      }
       body.appendChild(
         SEC.el('div', { className: 'nav-friend-banner' }, [
           SEC.el('strong', { text: `📡 LIVE SHARED LOCATION // ${sharedIncomingState.name}` }),
           SEC.el('span', { text: `${sharedIncomingState.status}` }),
+          ...(distFromMeStr ? [SEC.el('span', { text: distFromMeStr })] : []),
           SEC.el('span', { text: `GPS: ${Number(sharedIncomingState.lat).toFixed(6)}, ${Number(sharedIncomingState.lon).toFixed(6)} [${approxMgrs(sharedIncomingState.lat, sharedIncomingState.lon)}]${sharedIncomingState.acc ? ` • ±${sharedIncomingState.acc}m` : ''}` }),
           ...(sharedIncomingState.pinnedLabel ? [SEC.el('span', { text: `📌 PINNED: ${sharedIncomingState.pinnedLabel}` })] : []),
           SEC.el('span', { text: `SPEED: ${sharedIncomingState.speedKmh} km/h • NOTE: ${sharedIncomingState.note}` }),
-          ...(hasSharedPickup ? [SEC.el('span', { text: `🟢 PICK-UP: ${sharedIncomingState.pickupName} (${sharedIncomingState.pickupLat.toFixed(5)}, ${sharedIncomingState.pickupLon.toFixed(5)})` })] : []),
-          ...(hasSharedDrop ? [SEC.el('span', { text: `🔴 DROP-OFF: ${sharedIncomingState.dropoffName} (${sharedIncomingState.dropoffLat.toFixed(5)}, ${sharedIncomingState.dropoffLon.toFixed(5)})${sharedIncomingState.etaText ? ` • ${sharedIncomingState.etaText}` : ''}` })] : []),
+          ...(hasSharedPickup ? [SEC.el('span', { text: `🟢 PICK-UP: ${sharedIncomingState.pickupName} (${sharedIncomingState.pickupLat.toFixed(6)}, ${sharedIncomingState.pickupLon.toFixed(6)})` })] : []),
+          ...(hasSharedDrop ? [SEC.el('span', { text: `🔴 DROP-OFF: ${sharedIncomingState.dropoffName} (${sharedIncomingState.dropoffLat.toFixed(6)}, ${sharedIncomingState.dropoffLon.toFixed(6)})${sharedIncomingState.etaText ? ` • ${sharedIncomingState.etaText}` : ''}` })] : []),
           SEC.el('div', { className: 'world-float-win__controls' }, [
             SEC.el('button', {
               type: 'button', className: 'world-mini-btn world-mini-btn--ok', text: '🎯 TRACK LIVE',
-              onClick: () => flyToPoint(sharedIncomingState.lon, sharedIncomingState.lat, 16.4, 34)
+              onClick: () => flyToPoint(sharedIncomingState.lon, sharedIncomingState.lat, 17.2, 42)
+            }),
+            SEC.el('button', {
+              type: 'button', className: 'world-mini-btn is-active', text: '🧭 FIND PERSON',
+              onClick: () => openDirectionsToTarget({ name: sharedIncomingState.name, lon: sharedIncomingState.lon, lat: sharedIncomingState.lat })
             }),
             ...(hasSharedPickup ? [SEC.el('button', {
-              type: 'button', className: 'world-mini-btn', text: '🟢 PICK-UP',
-              onClick: () => flyToPoint(sharedIncomingState.pickupLon, sharedIncomingState.pickupLat, 16.4, 42)
+              type: 'button', className: 'world-mini-btn', text: '🟢 GO PICK-UP',
+              onClick: () => openDirectionsToTarget({ name: sharedIncomingState.pickupName || 'Pick-Up', lon: sharedIncomingState.pickupLon, lat: sharedIncomingState.pickupLat })
             })] : []),
             ...(hasSharedDrop ? [SEC.el('button', {
-              type: 'button', className: 'world-mini-btn', text: '🔴 DROP-OFF',
-              onClick: () => flyToPoint(sharedIncomingState.dropoffLon, sharedIncomingState.dropoffLat, 16.4, 42)
-            })] : []),
-            SEC.el('button', {
-              type: 'button', className: 'world-mini-btn is-active', text: hasSharedPickup && hasSharedDrop ? '🧭 ROUTE PICK-UP→DROP' : '🧭 NAVIGATE TO THEM',
-              onClick: () => {
-                if (hasSharedPickup && hasSharedDrop) {
-                  navState.origin = { name: sharedIncomingState.pickupName, lon: sharedIncomingState.pickupLon, lat: sharedIncomingState.pickupLat };
-                  navState.originText = sharedIncomingState.pickupName;
-                  navState.dest = { name: sharedIncomingState.dropoffName, lon: sharedIncomingState.dropoffLon, lat: sharedIncomingState.dropoffLat };
-                  navState.destText = sharedIncomingState.dropoffName;
-                  navState.tab = 'route';
-                  renderNavDrawerBody();
-                  computeNavRoute(false);
-                } else {
-                  openDirectionsToTarget({ name: sharedIncomingState.name, lon: sharedIncomingState.lon, lat: sharedIncomingState.lat });
-                }
-              }
-            })
+              type: 'button', className: 'world-mini-btn', text: '🔴 GO DROP-OFF',
+              onClick: () => openDirectionsToTarget({ name: sharedIncomingState.dropoffName || 'Drop-Off', lon: sharedIncomingState.dropoffLon, lat: sharedIncomingState.dropoffLat })
+            })] : [])
           ])
         ])
       );
@@ -3253,16 +3435,18 @@
     const hasPickup = Boolean(shareState.pickupLoc && Number.isFinite(shareState.pickupLoc.lat));
     const hasDropoff = Boolean(shareState.dropoffLoc && Number.isFinite(shareState.dropoffLoc.lat));
 
-    body.appendChild(SEC.el('div', { className: 'world-drawer-section-lbl', text: '1 // PIN LOCATIONS WITH CROSSHAIR BEFORE SHARING' }));
+    const gnssBadge = formatGnssBadge(gpsState.acc, hasPinnedCurrent ? 'PIN' : gpsState.source, gpsState.rejectedJumps || 0);
+    body.appendChild(SEC.el('div', { className: 'world-drawer-section-lbl', text: '1 // ULTRA-PRECISION GNSS & CROSSHAIR PINNING' }));
+    body.appendChild(SEC.el('div', { className: gnssBadge.cls, text: gnssBadge.text }));
 
     // A. PIN / UNPIN CURRENT LOCATION CARD
     body.appendChild(
       SEC.el('div', { className: `nav-pin-card${hasPinnedCurrent ? ' is-pinned' : ''}` }, [
         SEC.el('div', { className: 'nav-pin-card__head' }, [
-          SEC.el('strong', { text: hasPinnedCurrent ? '📌 CURRENT LOCATION: PINNED' : (gpsState.enabled ? '📡 CURRENT LOCATION: LIVE GPS' : '📌 CURRENT LOCATION: UNPINNED') }),
+          SEC.el('strong', { text: hasPinnedCurrent ? '📌 CURRENT LOCATION: PIN-LOCKED' : (gpsState.enabled ? '📡 CURRENT LOCATION: LIVE GNSS' : '📌 CURRENT LOCATION: UNPINNED') }),
           ...(hasPinnedCurrent ? [SEC.el('button', {
             type: 'button', className: 'world-mini-btn', text: '🎯 VIEW',
-            onClick: () => flyToPoint(shareState.pinnedLoc.lon, shareState.pinnedLoc.lat, 16.2, 42)
+            onClick: () => flyToPoint(shareState.pinnedLoc.lon, shareState.pinnedLoc.lat, 17.2, 42)
           })] : [])
         ]),
         SEC.el('span', {
@@ -3270,21 +3454,21 @@
           text: hasPinnedCurrent
             ? `${shareState.pinnedLoc.label} • ${shareState.pinnedLoc.lat.toFixed(6)}, ${shareState.pinnedLoc.lon.toFixed(6)}`
             : (Number.isFinite(gpsState.lat)
-              ? `${gpsState.address || 'Auto GPS Lock'} • ${gpsState.lat.toFixed(6)}, ${gpsState.lon.toFixed(6)}`
-              : 'Aim crosshair on map, click PIN, or enable live GPS.')
+              ? `${gpsState.address || 'Live GNSS Lock'} • ${gpsState.lat.toFixed(6)}, ${gpsState.lon.toFixed(6)}${gpsState.acc ? ` (±${gpsState.acc}m)` : ''}`
+              : 'Aim red crosshair on map, tap map directly, or enable live GNSS.')
         }),
         SEC.el('div', { className: 'world-float-win__controls' }, [
           SEC.el('button', {
             type: 'button',
             className: `world-mini-btn${shareState.crosshairMode === 'current' ? ' is-active' : ''}`,
             text: shareState.crosshairMode === 'current' ? '⊕ AIMING…' : '⊕ CROSSHAIR PIN',
-            title: 'Show center map crosshair to aim & pin your exact current location',
+            title: 'Aim pixel-exact red crosshair (or tap map) to lock your exact location without GPS drift',
             onClick: (e) => { e.stopPropagation(); setCrosshairMode(shareState.crosshairMode === 'current' ? '' : 'current'); }
           }),
           SEC.el('button', {
             type: 'button',
             className: `world-mini-btn ${hasPinnedCurrent ? 'world-mini-btn--danger' : 'world-mini-btn--ok'}`,
-            text: hasPinnedCurrent ? '✖ UNPIN' : '📌 PIN CENTER',
+            text: hasPinnedCurrent ? '✖ USE LIVE GPS' : '📌 LOCK SPOT',
             onClick: () => {
               if (hasPinnedCurrent) unpinShareLocation('current');
               else { shareState.crosshairMode = 'current'; commitCrosshairPin(); }
@@ -3296,34 +3480,58 @@
             text: gpsState.enabled ? '📡 GPS ON' : '📡 GPS',
             onClick: () => {
               if (gpsState.enabled) stopDeviceGps();
-              else enableDeviceGps((lon, lat) => { gpsState.source = 'GPS'; flyToPoint(lon, lat, 16.2, 34); });
+              else enableDeviceGps((lon, lat) => { gpsState.source = 'GPS'; flyToPoint(lon, lat, 17.0, 34); });
             }
           })
         ])
       ])
     );
 
-    // B. PICK-UP LOCATION PIN / UNPIN CARD
+    // B. PICK-UP LOCATION PIN / SEARCH / UNPIN CARD
+    const puSearchIn = SEC.el('input', {
+      type: 'text', className: 'osint-input',
+      placeholder: 'Search exact Pick-Up street/place or paste lat,lon…',
+      value: ''
+    });
+    const doPuSearch = async () => {
+      const q = puSearchIn.value.trim();
+      if (!q) return;
+      const res = await resolveNavPlace(q);
+      if (res && Number.isFinite(res.lat) && Number.isFinite(res.lon)) {
+        shareState.pickupLoc = { lat: Number(res.lat.toFixed(6)), lon: Number(res.lon.toFixed(6)), label: res.name || q };
+        flyToPoint(res.lon, res.lat, 17.0, 42);
+        if (shareState.active) publishShareBeacon();
+        else renderNavDrawerBody();
+        drawSynchronizedOverlayFrame(performance.now());
+        if (global.FS_HUD) global.FS_HUD.showToast(`🟢 Pick-Up set: ${shareState.pickupLoc.label}`);
+      } else if (global.FS_HUD) {
+        global.FS_HUD.showToast('Place not found — use ⊕ PIN PICK-UP crosshair on map!');
+      }
+    };
     body.appendChild(
       SEC.el('div', { className: `nav-pin-card nav-pin-card--pickup${hasPickup ? ' is-pinned' : ''}` }, [
         SEC.el('div', { className: 'nav-pin-card__head' }, [
-          SEC.el('strong', { text: hasPickup ? '🟢 PICK-UP LOCATION: PINNED' : '🟢 PICK-UP LOCATION (OPTIONAL)' }),
+          SEC.el('strong', { text: hasPickup ? '🟢 PICK-UP LOCATION: LOCKED' : '🟢 PICK-UP LOCATION' }),
           ...(hasPickup ? [SEC.el('button', {
             type: 'button', className: 'world-mini-btn', text: '🎯 VIEW',
-            onClick: () => flyToPoint(shareState.pickupLoc.lon, shareState.pickupLoc.lat, 16.2, 42)
+            onClick: () => flyToPoint(shareState.pickupLoc.lon, shareState.pickupLoc.lat, 17.2, 42)
           })] : [])
         ]),
         SEC.el('span', {
           className: 'nav-pin-card__coord',
           text: hasPickup
             ? `${shareState.pickupLoc.label} • ${shareState.pickupLoc.lat.toFixed(6)}, ${shareState.pickupLoc.lon.toFixed(6)}`
-            : 'Use crosshair or tap map to set exact Pick-Up spot before sharing.'
+            : 'Aim red crosshair, tap map, or search address to pin exact Pick-Up curb.'
         }),
+        SEC.el('div', { className: 'nav-pin-search-row' }, [
+          puSearchIn,
+          SEC.el('button', { type: 'button', className: 'world-mini-btn', text: '🔍', title: 'Search Pick-Up Address', onClick: doPuSearch })
+        ]),
         SEC.el('div', { className: 'world-float-win__controls' }, [
           SEC.el('button', {
             type: 'button',
             className: `world-mini-btn world-mini-btn--ok${shareState.crosshairMode === 'pickup' ? ' is-active' : ''}`,
-            text: shareState.crosshairMode === 'pickup' ? '⊕ AIMING PICK-UP…' : '⊕ PIN PICK-UP',
+            text: shareState.crosshairMode === 'pickup' ? '⊕ AIMING…' : '⊕ PIN PICK-UP',
             onClick: (e) => { e.stopPropagation(); setCrosshairMode(shareState.crosshairMode === 'pickup' ? '' : 'pickup'); }
           }),
           SEC.el('button', {
@@ -3334,7 +3542,7 @@
               if (shareState.active) publishShareBeacon();
               else renderNavDrawerBody();
               drawSynchronizedOverlayFrame(performance.now());
-              if (global.FS_HUD) global.FS_HUD.showToast('🟢 Pick-Up set to your Current Location!');
+              if (global.FS_HUD) global.FS_HUD.showToast('🟢 Pick-Up locked to your exact Current Location!');
             }
           }),
           ...(hasPickup ? [SEC.el('button', {
@@ -3345,27 +3553,51 @@
       ])
     );
 
-    // C. DROP-OFF LOCATION PIN / UNPIN CARD
+    // C. DROP-OFF LOCATION PIN / SEARCH / UNPIN CARD
+    const doSearchIn = SEC.el('input', {
+      type: 'text', className: 'osint-input',
+      placeholder: 'Search exact Drop-Off street/place or paste lat,lon…',
+      value: ''
+    });
+    const doDropSearch = async () => {
+      const q = doSearchIn.value.trim();
+      if (!q) return;
+      const res = await resolveNavPlace(q);
+      if (res && Number.isFinite(res.lat) && Number.isFinite(res.lon)) {
+        shareState.dropoffLoc = { lat: Number(res.lat.toFixed(6)), lon: Number(res.lon.toFixed(6)), label: res.name || q };
+        flyToPoint(res.lon, res.lat, 17.0, 42);
+        if (shareState.active) publishShareBeacon();
+        else renderNavDrawerBody();
+        drawSynchronizedOverlayFrame(performance.now());
+        if (global.FS_HUD) global.FS_HUD.showToast(`🔴 Drop-Off set: ${shareState.dropoffLoc.label}`);
+      } else if (global.FS_HUD) {
+        global.FS_HUD.showToast('Place not found — use ⊕ PIN DROP-OFF crosshair on map!');
+      }
+    };
     body.appendChild(
       SEC.el('div', { className: `nav-pin-card nav-pin-card--dropoff${hasDropoff ? ' is-pinned' : ''}` }, [
         SEC.el('div', { className: 'nav-pin-card__head' }, [
-          SEC.el('strong', { text: hasDropoff ? '🔴 DROP-OFF LOCATION: PINNED' : '🔴 DROP-OFF LOCATION (OPTIONAL)' }),
+          SEC.el('strong', { text: hasDropoff ? '🔴 DROP-OFF LOCATION: LOCKED' : '🔴 DROP-OFF LOCATION' }),
           ...(hasDropoff ? [SEC.el('button', {
             type: 'button', className: 'world-mini-btn', text: '🎯 VIEW',
-            onClick: () => flyToPoint(shareState.dropoffLoc.lon, shareState.dropoffLoc.lat, 16.2, 42)
+            onClick: () => flyToPoint(shareState.dropoffLoc.lon, shareState.dropoffLoc.lat, 17.2, 42)
           })] : [])
         ]),
         SEC.el('span', {
           className: 'nav-pin-card__coord',
           text: hasDropoff
             ? `${shareState.dropoffLoc.label} • ${shareState.dropoffLoc.lat.toFixed(6)}, ${shareState.dropoffLoc.lon.toFixed(6)}`
-            : 'Use crosshair or tap map to drop exact Drop-Off destination pin.'
+            : 'Aim red crosshair, tap map, or search address to pin exact Drop-Off spot.'
         }),
+        SEC.el('div', { className: 'nav-pin-search-row' }, [
+          doSearchIn,
+          SEC.el('button', { type: 'button', className: 'world-mini-btn', text: '🔍', title: 'Search Drop-Off Address', onClick: doDropSearch })
+        ]),
         SEC.el('div', { className: 'world-float-win__controls' }, [
           SEC.el('button', {
             type: 'button',
             className: `world-mini-btn${shareState.crosshairMode === 'dropoff' ? ' is-active' : ''}`,
-            text: shareState.crosshairMode === 'dropoff' ? '⊕ AIMING DROP-OFF…' : '⊕ PIN DROP-OFF',
+            text: shareState.crosshairMode === 'dropoff' ? '⊕ AIMING…' : '⊕ PIN DROP-OFF',
             onClick: (e) => { e.stopPropagation(); setCrosshairMode(shareState.crosshairMode === 'dropoff' ? '' : 'dropoff'); }
           }),
           ...(hasPickup && hasDropoff ? [SEC.el('button', {
@@ -11501,12 +11733,23 @@
       ctx.restore();
     }
 
-    // Live Device GPS Lock Beacon (Blue/Cyan Pulse)
+    // Live Device GPS Lock Beacon (Blue/Cyan Pulse + True-Scale GNSS Accuracy Ring)
     if (gpsState.enabled && Number.isFinite(gpsState.lat) && Number.isFinite(gpsState.lon)) {
       const gp = projectLonLat(gpsState.lon, gpsState.lat, w, h, offX, offY);
       if (gp.visible) {
         const pRad = 12 + Math.sin(now * 0.006) * 4.2;
         ctx.save();
+        if (Number.isFinite(gpsState.acc) && gpsState.acc > 2 && mapInstance && !offlineCanvasFallback) {
+          const z = mapInstance.getZoom();
+          const mpp = 156543.03392 * Math.cos((gpsState.lat * Math.PI) / 180) / Math.pow(2, z);
+          const accPx = Math.max(pRad + 3, Math.min(110, gpsState.acc / Math.max(0.05, mpp)));
+          ctx.fillStyle = gpsState.acc <= 25 ? 'rgba(46, 242, 164, 0.09)' : 'rgba(56, 236, 255, 0.09)';
+          ctx.strokeStyle = gpsState.acc <= 25 ? 'rgba(46, 242, 164, 0.45)' : 'rgba(255, 182, 72, 0.55)';
+          ctx.lineWidth = 1.0;
+          ctx.setLineDash([4, 3]);
+          ctx.beginPath(); ctx.arc(gp.x, gp.y, accPx, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.setLineDash([]);
+        }
         ctx.fillStyle = 'rgba(56, 236, 255, 0.16)';
         ctx.strokeStyle = 'rgba(56, 236, 255, 0.85)';
         ctx.lineWidth = 1.5;
@@ -11516,16 +11759,27 @@
         ctx.fillStyle = '#00e5ff';
         ctx.beginPath(); ctx.arc(gp.x, gp.y, 2.4, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
-        drawNonOverlappingLabel(`📡 MY LIVE GPS (${gpsState.speedKmh} km/h)`, gp.x + 10, gp.y + 2, '#7ef5ff');
+        drawNonOverlappingLabel(`📡 MY LIVE GPS (±${gpsState.acc || '?'}m • ${gpsState.speedKmh} km/h)`, gp.x + 10, gp.y + 2, '#7ef5ff');
       }
     }
 
-    // Incoming Shared Family/Friends Live Location Beacon (Glowing Magenta Radar Pulse!)
+    // Incoming Shared Family/Friends Live Location Beacon (Glowing Magenta Radar Pulse + Accuracy Ring!)
     if (sharedIncomingState.active && Number.isFinite(sharedIncomingState.lat) && Number.isFinite(sharedIncomingState.lon)) {
       const fp = projectLonLat(sharedIncomingState.lon, sharedIncomingState.lat, w, h, offX, offY);
       if (fp.visible) {
         const fRad = 14 + Math.sin(now * 0.0065) * 5;
         ctx.save();
+        if (Number.isFinite(sharedIncomingState.acc) && sharedIncomingState.acc > 2 && mapInstance && !offlineCanvasFallback) {
+          const z = mapInstance.getZoom();
+          const mpp = 156543.03392 * Math.cos((sharedIncomingState.lat * Math.PI) / 180) / Math.pow(2, z);
+          const accPx = Math.max(fRad + 3, Math.min(110, sharedIncomingState.acc / Math.max(0.05, mpp)));
+          ctx.fillStyle = 'rgba(255, 110, 212, 0.08)';
+          ctx.strokeStyle = 'rgba(255, 110, 212, 0.45)';
+          ctx.lineWidth = 1.0;
+          ctx.setLineDash([4, 3]);
+          ctx.beginPath(); ctx.arc(fp.x, fp.y, accPx, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.setLineDash([]);
+        }
         ctx.fillStyle = 'rgba(255, 110, 212, 0.18)';
         ctx.strokeStyle = '#ff6ed4';
         ctx.lineWidth = 1.8;
@@ -11535,7 +11789,8 @@
         ctx.fillStyle = '#ff44c8';
         ctx.beginPath(); ctx.arc(fp.x, fp.y, 3.0, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
-        drawNonOverlappingLabel(`📡 ${sharedIncomingState.name} (LIVE SHARED)`, fp.x + 11, fp.y - 2, '#ffb6ea');
+        const accTag = sharedIncomingState.acc ? ` ±${sharedIncomingState.acc}m` : '';
+        drawNonOverlappingLabel(`📡 ${sharedIncomingState.name} (LIVE${accTag})`, fp.x + 11, fp.y - 2, '#ffb6ea');
       }
     }
 
@@ -15003,9 +15258,10 @@
       const rect = stage.getBoundingClientRect();
       const cx = e.clientX - rect.left;
       const cy = e.clientY - rect.top;
-      // Direct Click-to-Pin while Crosshair Mode is active!
+      // Direct Click-to-Pin while Crosshair Mode is active (using exact map container offset for zero parallax)!
       if (shareState.crosshairMode && (Date.now() - (shareState.crosshairArmedAt || 0) > 250) && mapInstance && !offlineCanvasFallback && typeof mapInstance.unproject === 'function') {
-        const ll = mapInstance.unproject([cx, cy]);
+        const mc = typeof mapInstance.getContainer === 'function' ? mapInstance.getContainer().getBoundingClientRect() : rect;
+        const ll = mapInstance.unproject([e.clientX - mc.left, e.clientY - mc.top]);
         if (ll && Number.isFinite(ll.lat) && Number.isFinite(ll.lng)) {
           commitCrosshairPin(ll.lng, ll.lat);
           return;
@@ -15764,6 +16020,7 @@
           SEC.el('span', { className: 'nav-ch-dot' })
         ]),
         SEC.el('div', { id: 'nav-crosshair-coords', className: 'nav-crosshair-coords', text: '14.599500, 120.984200' }),
+        SEC.el('div', { id: 'nav-crosshair-addr', className: 'nav-crosshair-addr', text: 'Pan map or tap exact spot to lock pin' }),
         SEC.el('div', { className: 'nav-crosshair-actions' }, [
           SEC.el('button', {
             type: 'button',
@@ -15771,6 +16028,19 @@
             className: 'world-mini-btn world-mini-btn--ok',
             text: '📌 PIN HERE',
             onClick: () => commitCrosshairPin()
+          }),
+          SEC.el('button', {
+            type: 'button',
+            id: 'nav-crosshair-snap-btn',
+            className: 'world-mini-btn is-active',
+            text: '🛣 ROAD SNAP: ON',
+            title: 'Automatically snap Pick-Up & Drop-Off pins onto the nearest drivable road curb (within 55m), or switch to Exact Spot',
+            onClick: (e) => {
+              e.stopPropagation();
+              shareState.snapToRoad = !shareState.snapToRoad;
+              e.currentTarget.textContent = shareState.snapToRoad ? '🛣 ROAD SNAP: ON' : '🎯 EXACT SPOT';
+              e.currentTarget.classList.toggle('is-active', shareState.snapToRoad);
+            }
           }),
           SEC.el('button', {
             type: 'button',

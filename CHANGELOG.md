@@ -5,6 +5,14 @@ Format adheres to [Keep a Changelog](https://keepachangelog.com/) and [Semantic 
 
 ---
 
+## [3.1.2] — 2026-12-29 12:55:00 +08:00 (Ultra-Precision `[NAV & SHARE]` GNSS Fusion & Crosshair Pinning + Built-In Multi-Tab `CyberBrowser v3.2` Inside `VirtualDisplay v3.2.0` & `CyberWorld 3D`)
+
+### Added & Fixed
+- **Upgraded `FuturisticSoftwares/VirtualDisplay` to `v3.2.0 NEON APEX`:** Added full multi-tab **`CyberBrowser v3.2`** directly inside `07 Virtual Display` (21 total built-in apps) with Speed-Dial home, Back/Forward/Reload/Home, URL/Search omnibox, bookmarks bar, and Zero-Referer Privacy Shield toggle.
+- **Synchronized `CyberWorld 3D` Embedded Bundle (`apps/world-3d/bundle/`):** Upgraded with pixel-exact crosshair unprojection (`map.unproject`), GNSS anti-jump & inverse-variance smoothing, OSRM Road-Snap toggle, Pick-Up/Drop-Off address search, true-scale GPS accuracy rings, live distance/bearing finder, and built-in multi-tab `CyberBrowser v3.2` inside V-DISPLAY.
+
+---
+
 ## [3.1.1] — 2026-12-29 12:30:00 +08:00 (CyberDeckOS PROFESSIONAL — "NEON APEX CINEMA" Complete Packed Hybrid BIOS+UEFI ISO + VirtualDisplay v3.1.0 + Website V-DISPLAY v12.0.0)
 
 ### Added & Packed

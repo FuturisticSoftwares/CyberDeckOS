@@ -5711,6 +5711,10 @@
         add('circle', { cx: 8.5, cy: 7, r: 2, fill: 'currentColor' });
         add('circle', { cx: 15.5, cy: 12, r: 2, fill: 'currentColor' });
         add('circle', { cx: 10.5, cy: 17, r: 2, fill: 'currentColor' });
+      } else if (id === 'vbrowser') {
+        add('circle', { cx: 12, cy: 12, r: 9 });
+        add('ellipse', { cx: 12, cy: 12, rx: 4, ry: 9 });
+        add('path', { d: 'M3.5 9h17M3.5 15h17' });
       } else if (id === 'vmanual') {
         add('path', { d: 'M4 4.5h6.5a2 2 0 0 1 1.5.7 2 2 0 0 1 1.5-.7H20v14.5h-6.5a2 2 0 0 0-1.5.7 2 2 0 0 0-1.5-.7H4zM12 5.2v14.5' });
       } else {
@@ -6081,6 +6085,7 @@
     }
 
     const V_APP_DEFS = [
+      { id: 'vbrowser', tone: 'emerald', label: 'CyberBrowser', cat: 'app', w: 940, h: 560 },
       { id: 'vworld', tone: 'emerald', label: 'WORLD 3D', cat: 'hud', w: 980, h: 580 },
       { id: 'vaudit', tone: 'emerald', label: 'CyberAudit', cat: 'sec', w: 680, h: 460 },
       { id: 'vshield', tone: 'danger', label: 'Anti-DDoS', cat: 'sec', w: 660, h: 450 },
@@ -6218,7 +6223,7 @@
       className: 'cmd-vstart-search',
       placeholder: 'Search CyberDeckOS v3.1 apps, OSINT, Anti-DDoS, WireGuard, Manual...'
     });
-    const vStartListWrap = SEC.el('div', { style: 'display:flex;flex-direction:column;gap:0.45rem;' });
+    const vStartListWrap = SEC.el('div', { className: 'cmd-vstart-list' });
     function renderVStartMenuItems(qStr) {
       const q = String(qStr || '').trim().toLowerCase();
       vStartListWrap.textContent = '';
@@ -6424,6 +6429,262 @@
         SEC.el('span', { className: 'cmd-kv-k', text: k }),
         SEC.el('span', { className: 'cmd-kv-v', text: String(v ?? 'N/A') })
       ]);
+
+      if (appId === 'vbrowser') {
+        bodyEl.classList.add('cmd-vwin__body--browser');
+        const BM_KEY = 'fs_vbrowser_bookmarks_v32';
+        const DEFAULT_BM = [
+          { title: 'Home Hub', url: 'cyber://home' },
+          { title: 'FuturisticSoftwares', url: 'index.html' },
+          { title: 'CyberDeckOS', url: 'cyberdeckos.html' },
+          { title: 'Operator Guide', url: 'cyberdeckos-guide.html' },
+          { title: 'Security Lab', url: 'security.html' },
+          { title: 'Wikipedia', url: 'https://en.m.wikipedia.org/' },
+          { title: 'OpenStreetMap', url: 'https://www.openstreetmap.org/export/embed.html?bbox=120.85,14.35,121.20,14.78&layer=mapnik' },
+          { title: 'SpoofingBrowser', url: 'https://spoofingbrowser.vercel.app/' },
+          { title: 'PinoyUnknown', url: 'https://pinoyunknown.github.io/' }
+        ];
+        let bookmarks = DEFAULT_BM.slice();
+        try {
+          const savedBm = JSON.parse((global.localStorage && global.localStorage.getItem(BM_KEY)) || '[]');
+          if (Array.isArray(savedBm) && savedBm.length) bookmarks = savedBm.slice(0, 18);
+        } catch (_e) { /* use default */ }
+        const saveBookmarks = () => {
+          try { if (global.localStorage) global.localStorage.setItem(BM_KEY, JSON.stringify(bookmarks)); } catch (_e) { /* ignore */ }
+        };
+
+        let shieldOn = true;
+        let nextTabId = 1;
+        const makeTab = (startUrl, startTitle) => ({
+          id: nextTabId++,
+          title: startTitle || 'CyberBrowser Home',
+          url: startUrl || 'cyber://home',
+          hist: [startUrl || 'cyber://home'],
+          hIdx: 0
+        });
+        const tabs = [makeTab('cyber://home', 'CyberBrowser v3.2')];
+        let activeTabId = tabs[0].id;
+        const getActiveTab = () => tabs.find((t) => t.id === activeTabId) || tabs[0];
+
+        const normalizeUrl = (raw) => {
+          const s = String(raw || '').trim();
+          if (!s || /^cyber:\/\/home$/i.test(s)) return 'cyber://home';
+          if (/^(index|gallery|store|about|security|cyberdeckos|cyberdeckos-guide|privacy-policy|terms)\.html(\?.*)?$/i.test(s)) return s;
+          if (/^https?:\/\//i.test(s)) return s;
+          if (/^[a-z0-9-]+(\.[a-z0-9-]+)+(\/.*)?$/i.test(s)) return `https://${s}`;
+          return `https://en.m.wikipedia.org/w/index.php?search=${encodeURIComponent(s)}`;
+        };
+        const shortLabel = (u) => {
+          if (u === 'cyber://home') return 'CyberBrowser Home';
+          try {
+            if (/^https?:\/\//i.test(u)) return new URL(u).hostname.replace(/^www\./, '');
+            return u.replace(/\.html.*/i, '').toUpperCase();
+          } catch (_e) { return u.slice(0, 22); }
+        };
+
+        const tabsBar = SEC.el('div', { className: 'cmd-vbr-tabs' });
+        const urlInput = SEC.el('input', {
+          type: 'text',
+          className: 'cmd-vbr-url',
+          placeholder: 'Enter website URL (e.g. wikipedia.org, cyberdeckos.html) or search query...',
+          autocomplete: 'off'
+        });
+        const shieldBtn = SEC.el('button', {
+          type: 'button',
+          className: 'cmd-mini-btn cmd-mini-btn--ok is-active',
+          text: '🛡 SHIELD: ON',
+          title: 'Toggle Strict Zero-Referer Privacy Sandbox Shield',
+          onClick: () => {
+            shieldOn = !shieldOn;
+            shieldBtn.textContent = shieldOn ? '🛡 SHIELD: ON' : '🛡 SHIELD: STD';
+            shieldBtn.classList.toggle('is-active', shieldOn);
+            renderViewport();
+          }
+        });
+        const bmarksBar = SEC.el('div', { className: 'cmd-vbr-bmarks' });
+        const stageEl = SEC.el('div', { className: 'cmd-vbr-stage' });
+        const statusLeft = SEC.el('span', { text: 'CYBERBROWSER v3.2 // ZERO-REFERER PRIVACY ENGINE READY' });
+        const statusBar = SEC.el('div', { className: 'cmd-vbr-status' }, [
+          statusLeft,
+          SEC.el('span', { text: 'NOTE: Sites blocking embeds open in 1 click via ↗ TAB' })
+        ]);
+
+        const navigateTab = (rawTarget, pushHistory) => {
+          const tab = getActiveTab();
+          const target = normalizeUrl(rawTarget);
+          tab.url = target;
+          tab.title = shortLabel(target);
+          if (pushHistory !== false) {
+            tab.hist = tab.hist.slice(0, tab.hIdx + 1);
+            tab.hist.push(target);
+            tab.hIdx = tab.hist.length - 1;
+          }
+          renderTabs();
+          renderViewport();
+        };
+
+        const renderBookmarks = () => {
+          bmarksBar.textContent = '';
+          bookmarks.forEach((bm) => {
+            bmarksBar.appendChild(SEC.el('button', {
+              type: 'button',
+              className: 'cmd-mini-btn',
+              text: bm.title,
+              onClick: () => navigateTab(bm.url, true)
+            }));
+          });
+        };
+
+        const renderTabs = () => {
+          tabsBar.textContent = '';
+          tabs.forEach((t) => {
+            const isAct = t.id === activeTabId;
+            tabsBar.appendChild(SEC.el('div', {
+              className: `cmd-vbr-tab${isAct ? ' is-active' : ''}`,
+              onClick: () => { activeTabId = t.id; renderTabs(); renderViewport(); }
+            }, [
+              SEC.el('span', { className: 'cmd-vbr-tab__lbl', text: t.title }),
+              ...(tabs.length > 1 ? [SEC.el('button', {
+                type: 'button',
+                className: 'cmd-vbr-tab__x',
+                text: '×',
+                title: 'Close Tab',
+                onClick: (ev) => {
+                  ev.stopPropagation();
+                  const idx = tabs.findIndex((x) => x.id === t.id);
+                  if (idx >= 0) tabs.splice(idx, 1);
+                  if (activeTabId === t.id) activeTabId = tabs[Math.max(0, idx - 1)].id;
+                  renderTabs();
+                  renderViewport();
+                }
+              })] : [])
+            ]));
+          });
+          tabsBar.appendChild(SEC.el('button', {
+            type: 'button',
+            className: 'cmd-mini-btn cmd-mini-btn--ok',
+            text: '+ TAB',
+            onClick: () => {
+              const nt = makeTab('cyber://home', 'New Tab');
+              tabs.push(nt);
+              activeTabId = nt.id;
+              renderTabs();
+              renderViewport();
+            }
+          }));
+        };
+
+        const renderViewport = () => {
+          const tab = getActiveTab();
+          urlInput.value = tab.url;
+          stageEl.textContent = '';
+          if (tab.url === 'cyber://home') {
+            statusLeft.textContent = `CYBERBROWSER v3.2 // SPEED DIAL HOME • ${shieldOn ? 'PRIVACY SHIELD ACTIVE' : 'STANDARD MODE'}`;
+            const homeSearch = SEC.el('input', {
+              type: 'text',
+              className: 'cmd-vbr-url',
+              placeholder: 'Type any website URL (https://...) or search topic and press Enter...'
+            });
+            const homeForm = SEC.el('form', {
+              className: 'cmd-action-row',
+              onSubmit: (e) => { e.preventDefault(); if (homeSearch.value.trim()) navigateTab(homeSearch.value, true); }
+            }, [homeSearch, SEC.el('button', { type: 'submit', className: 'cmd-mini-btn cmd-mini-btn--ok', text: 'BROWSE ↵' })]);
+            stageEl.appendChild(SEC.el('div', { className: 'cmd-vbr-home' }, [
+              SEC.el('div', { className: 'cmd-vbr-home__title', text: 'CYBERBROWSER v3.2 // VIRTUAL DISPLAY WEB ENGINE' }),
+              SEC.el('div', { className: 'cmd-vbr-home__sub', text: 'Multi-Tab Privacy Browser • Zero-Referer Sandbox • Bookmarks • 1-Click CyberAudit Integration' }),
+              homeForm,
+              SEC.el('div', { className: 'cmd-vbr-home__grid' }, DEFAULT_BM.filter((b) => b.url !== 'cyber://home').map((b) =>
+                SEC.el('button', {
+                  type: 'button',
+                  className: 'cmd-vbr-tile',
+                  onClick: () => navigateTab(b.url, true)
+                }, [
+                  SEC.el('span', { text: b.title }),
+                  SEC.el('span', { className: 'cmd-vbr-tile__host', text: shortLabel(b.url) })
+                ])
+              ))
+            ]));
+            return;
+          }
+          statusLeft.textContent = `LOADING ${tab.url} • ${shieldOn ? 'NO-REFERER SANDBOX' : 'DIRECT FRAME'}`;
+          const iframeAttrs = {
+            className: 'cmd-vbr-frame',
+            src: tab.url,
+            title: `CyberBrowser — ${tab.title}`,
+            referrerpolicy: 'no-referrer',
+            allow: 'fullscreen; autoplay'
+          };
+          if (shieldOn && /^https?:\/\//i.test(tab.url)) {
+            iframeAttrs.sandbox = 'allow-scripts allow-same-origin allow-forms allow-popups';
+          }
+          const frame = SEC.el('iframe', iframeAttrs);
+          frame.addEventListener('load', () => {
+            statusLeft.textContent = `CONNECTED: ${tab.url} • ${shieldOn ? 'SHIELD ON' : 'STD'}`;
+          });
+          stageEl.appendChild(frame);
+        };
+
+        const navForm = SEC.el('form', {
+          className: 'cmd-vbr-nav',
+          onSubmit: (e) => { e.preventDefault(); navigateTab(urlInput.value, true); }
+        }, [
+          SEC.el('button', {
+            type: 'button', className: 'cmd-mini-btn', text: '◀', title: 'Back',
+            onClick: () => { const t = getActiveTab(); if (t.hIdx > 0) { t.hIdx -= 1; navigateTab(t.hist[t.hIdx], false); } }
+          }),
+          SEC.el('button', {
+            type: 'button', className: 'cmd-mini-btn', text: '▶', title: 'Forward',
+            onClick: () => { const t = getActiveTab(); if (t.hIdx < t.hist.length - 1) { t.hIdx += 1; navigateTab(t.hist[t.hIdx], false); } }
+          }),
+          SEC.el('button', {
+            type: 'button', className: 'cmd-mini-btn', text: '↻', title: 'Reload',
+            onClick: () => renderViewport()
+          }),
+          SEC.el('button', {
+            type: 'button', className: 'cmd-mini-btn', text: '⌂', title: 'Home',
+            onClick: () => navigateTab('cyber://home', true)
+          }),
+          urlInput,
+          SEC.el('button', { type: 'submit', className: 'cmd-mini-btn cmd-mini-btn--ok', text: 'GO' }),
+          shieldBtn,
+          SEC.el('button', {
+            type: 'button', className: 'cmd-mini-btn', text: '★', title: 'Save Bookmark',
+            onClick: () => {
+              const t = getActiveTab();
+              if (t.url === 'cyber://home') return;
+              if (!bookmarks.some((b) => b.url === t.url)) {
+                bookmarks.push({ title: t.title.slice(0, 18), url: t.url });
+                saveBookmarks();
+                renderBookmarks();
+                showToast(`Bookmarked ${t.title}`);
+              }
+            }
+          }),
+          SEC.el('button', {
+            type: 'button', className: 'cmd-mini-btn', text: '↗ TAB', title: 'Open Current Site in External Browser Tab',
+            onClick: () => { const t = getActiveTab(); if (t.url && t.url !== 'cyber://home') global.open(t.url, '_blank', 'noopener,noreferrer'); }
+          }),
+          SEC.el('button', {
+            type: 'button', className: 'cmd-mini-btn', text: '⌖ AUDIT', title: 'Inspect Current URL in CyberAudit Studio',
+            onClick: () => {
+              const t = getActiveTab();
+              const aud = launchVirtualApp('vaudit');
+              const inp = aud?.el?.querySelector('input');
+              if (inp && t.url && /^https?:\/\//i.test(t.url)) inp.value = t.url;
+            }
+          })
+        ]);
+
+        bodyEl.appendChild(tabsBar);
+        bodyEl.appendChild(navForm);
+        bodyEl.appendChild(bmarksBar);
+        bodyEl.appendChild(stageEl);
+        bodyEl.appendChild(statusBar);
+        renderTabs();
+        renderBookmarks();
+        renderViewport();
+        return;
+      }
 
       if (appId === 'vaudit') {
         const targetIn = SEC.el('input', {
@@ -6673,7 +6934,7 @@
           SEC.el('option', { value: 'random_chain', text: 'random_chain (Randomized Hop Order)' })
         ]);
         const hostIn = SEC.el('input', { type: 'text', className: 'cmd-search-input', placeholder: 'Proxy Host/IP (e.g. 127.0.0.1 or external relay)...' });
-        const portIn = SEC.el('input', { type: 'text', className: 'cmd-search-input', style: 'max-width:92px;', placeholder: 'Port (1080)' });
+        const portIn = SEC.el('input', { type: 'text', className: 'cmd-search-input cmd-vport-in', placeholder: 'Port (1080)' });
         const confPre = SEC.el('pre', { className: 'cmd-vapp-pre' });
         const renderConf = () => {
           const seen = new Set();
@@ -6731,14 +6992,12 @@
 
       if (appId === 'vvpn') {
         const wgArea = SEC.el('textarea', {
-          className: 'cmd-vpad-area',
-          style: 'min-height:140px;',
+          className: 'cmd-vpad-area cmd-vwg-area',
           placeholder: 'Paste any WireGuard .conf file here to validate syntax before importing into CyberDeckOS /etc/wireguard/...'
         });
         wgArea.value = '[Interface]\nPrivateKey = <YOUR_GENERATED_PRIVATE_KEY>\nAddress = 10.66.66.2/32\nDNS = 1.1.1.1, 9.9.9.9\n\n[Peer]\nPublicKey = <SERVER_PUBLIC_KEY>\nEndpoint = vpn.example.com:51820\nAllowedIPs = 0.0.0.0/0, ::/0\nPersistentKeepalive = 25';
         const wgOut = SEC.el('pre', {
-          className: 'cmd-vapp-pre',
-          style: 'min-height:110px;',
+          className: 'cmd-vapp-pre cmd-vwg-out',
           text: '23 CYBERDECK VPN, WIREGUARD & CLOUDWARP HUB v1.2\n• CyberDeckOS v3.1 fixes /etc/wireguard permissions (0750 root:sudo) + ~/WireGuard-Configs/\n• Validates [Interface]/[Peer] blocks so stray raw key lines never break wg-quick!\n• Includes CloudWARP 1.1.1.1 + automatic wgcf WireGuard fallback.'
         });
         const validateWg = () => {
@@ -7719,9 +7978,8 @@
 
     vBezelThemeSelect = SEC.el('select', {
       id: 'cmd-vscreen-theme-select',
-      className: 'cmd-setting-select',
+      className: 'cmd-setting-select cmd-vtheme-sel',
       title: 'Switch CyberDeckOS V-Display Live Theme',
-      style: 'height:24px;padding:0 6px;font-size:0.56rem;',
       onChange: (e) => {
         vDispCfg.theme = e.target.value;
         vDesktopEl.classList.remove('has-custom-bg');
@@ -7747,6 +8005,13 @@
           SEC.el('span', { text: 'CYBERDECK OS v12.0 // VIRTUAL DISPLAY' })
         ]),
         SEC.el('div', { className: 'cmd-action-row' }, [
+          SEC.el('button', {
+            type: 'button',
+            id: 'cmd-vscreen-browser-btn',
+            className: 'cmd-mini-btn cmd-mini-btn--ok',
+            title: 'Open Built-In Multi-Tab CyberBrowser v3.2 Inside Virtual Display',
+            onClick: () => launchVirtualApp('vbrowser')
+          }, [buildHudSvgIcon('vbrowser', 'sm', 'emerald'), SEC.el('span', { text: ' BROWSER' })]),
           SEC.el('button', {
             type: 'button',
             id: 'cmd-vscreen-world-btn',
