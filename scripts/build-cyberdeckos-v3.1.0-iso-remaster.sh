@@ -99,6 +99,7 @@ mkdir -p \
   "${SQ_ROOT}/opt/cyberdeck/cyberdeck-manual" \
   "${SQ_ROOT}/opt/cyberdeck/cyberaudit-studio" \
   "${SQ_ROOT}/opt/cyberdeck/cyberdeck-dfir" \
+  "${SQ_ROOT}/opt/cyberdeck/cyberdeck-leakcheck" \
   "${SQ_ROOT}/opt/cyberdeck/world-3d" \
   "${SQ_ROOT}/etc/cyberdeckos" \
   "${SQ_ROOT}/etc/cyberdeck" \
@@ -158,6 +159,7 @@ cp -rf "${CD_ROOT}/apps/cyberdeck-antiddos/."   "${SQ_ROOT}/opt/cyberdeck/cyberd
 cp -rf "${CD_ROOT}/apps/cyberdeck-manual/."     "${SQ_ROOT}/opt/cyberdeck/cyberdeck-manual/"
 cp -rf "${CD_ROOT}/apps/cyberaudit-studio/."    "${SQ_ROOT}/opt/cyberdeck/cyberaudit-studio/"
 [[ -d "${CD_ROOT}/apps/cyberdeck-dfir" ]] && cp -rf "${CD_ROOT}/apps/cyberdeck-dfir/." "${SQ_ROOT}/opt/cyberdeck/cyberdeck-dfir/"
+[[ -d "${CD_ROOT}/apps/cyberdeck-leakcheck" ]] && cp -rf "${CD_ROOT}/apps/cyberdeck-leakcheck/." "${SQ_ROOT}/opt/cyberdeck/cyberdeck-leakcheck/"
 [[ -d "${CD_ROOT}/apps/cyberexplorer" ]] && mkdir -p "${SQ_ROOT}/opt/cyberdeck/cyberexplorer" && cp -rf "${CD_ROOT}/apps/cyberexplorer/." "${SQ_ROOT}/opt/cyberdeck/cyberexplorer/"
 [[ -d "${CD_ROOT}/apps/world-3d/bundle" ]] && cp -rf "${CD_ROOT}/apps/world-3d/bundle/." "${SQ_ROOT}/opt/cyberdeck/world-3d/"
 cp -rf "${SYNC_TMP}/CyberConky/."               "${SQ_ROOT}/opt/cyberdeck/cyberconky/"
@@ -231,6 +233,8 @@ mk_py_wrap cyberdeck-manual         /opt/cyberdeck/cyberdeck-manual/cyberdeck_ma
 mk_py_wrap cyberdeck-audit          /opt/cyberdeck/cyberaudit-studio/cyberaudit_studio.py
 mk_py_wrap cyberdeck-dfir           /opt/cyberdeck/cyberdeck-dfir/cyberdeck_dfir.py
 ln -sf /usr/local/bin/cyberdeck-dfir     "${SQ_ROOT}/usr/local/bin/cyberdfir"
+mk_py_wrap cyberdeck-leakcheck      /opt/cyberdeck/cyberdeck-leakcheck/cyberdeck_leakcheck.py
+ln -sf /usr/local/bin/cyberdeck-leakcheck "${SQ_ROOT}/usr/local/bin/cyberleak"
 ln -sf /usr/local/bin/cyberdeck-trace    "${SQ_ROOT}/usr/local/bin/cybertrace"
 ln -sf /usr/local/bin/cyberdeck-sentry   "${SQ_ROOT}/usr/local/bin/cybersentry"
 ln -sf /usr/local/bin/cyberdeck-unmask   "${SQ_ROOT}/usr/local/bin/cyberunmask"
@@ -356,6 +360,7 @@ write_dtp "cyberdeck-antiddos.desktop"      "30-cybershield-antiddos.desktop" "3
 write_dtp "cyberdeck-manual.desktop"        "31-cyberdeck-manual.desktop"     "31 CyberDeckOS Field Manual"  "/usr/local/bin/cyberdeck-manual"            "cyberdeck-manual"        "Documentation;System;Security;X-CyberDeck-Core;"
 write_dtp "cyberdeck-audit.desktop"         "32-cyberaudit-studio.desktop"    "32 CyberAudit Studio"         "/usr/local/bin/cyberdeck-audit gui"         "cyberdeck-audit"         "Network;Security;Development;X-CyberDeck-WebSec;"
 write_dtp "cyberdeck-dfir.desktop"          "33-cyberforensics-dfir.desktop"  "33 CyberForensics DFIR"       "/usr/local/bin/cyberdeck-dfir"              "cyberdeck-dfir"          "Network;Security;System;X-CyberDeck-Forensics;"
+write_dtp "cyberdeck-leakcheck.desktop"     "34-cyberleak-inspector.desktop"  "34 My Leak Check"             "/usr/local/bin/cyberdeck-leakcheck"         "cyberdeck-leakcheck"     "Network;Security;System;X-CyberDeck-NetSec;"
 
 # Also mirror into /home/whitehat if present inside squashfs!
 if [[ -d "${SQ_ROOT}/home/whitehat" ]]; then

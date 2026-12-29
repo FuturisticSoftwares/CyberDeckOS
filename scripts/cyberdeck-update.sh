@@ -716,6 +716,33 @@ DFIRDTP
     chmod +x "${HOME}/Desktop/33-cyberforensics-dfir.desktop"
     echo "[APPLIED] 33 CyberForensics DFIR & CERT Case Builder v1.0.0 installed!"
   fi
+  # Install 34 CyberLeak & Identity Inspector (1-Click Public IP/IPv6/ISP/Geo/Tor/DNS/WebRTC & Machine Leak Check)
+  if [[ -d "${src}/apps/cyberdeck-leakcheck" ]]; then
+    sudo mkdir -p /opt/cyberdeck/cyberdeck-leakcheck
+    sudo cp -rf "${src}/apps/cyberdeck-leakcheck/." /opt/cyberdeck/cyberdeck-leakcheck/
+    sudo chmod +x /opt/cyberdeck/cyberdeck-leakcheck/cyberdeck_leakcheck.py
+    sudo tee /usr/local/bin/cyberdeck-leakcheck >/dev/null <<'LEAKBIN'
+#!/usr/bin/env bash
+exec python3 /opt/cyberdeck/cyberdeck-leakcheck/cyberdeck_leakcheck.py "$@"
+LEAKBIN
+    sudo chmod +x /usr/local/bin/cyberdeck-leakcheck
+    sudo ln -sf /usr/local/bin/cyberdeck-leakcheck /usr/local/bin/cyberleak
+    sudo tee /usr/share/applications/cyberdeck-leakcheck.desktop >/dev/null <<'LEAKDTP'
+[Desktop Entry]
+Type=Application
+Name=34 My Leak Check
+Comment=1-Click Identity & Privacy Leak Inspector (IPv4/IPv6, ISP, ASN, Geo, Tor, DNS Leak, WebRTC & Machine NICs)
+Exec=/usr/local/bin/cyberdeck-leakcheck
+Icon=/usr/share/pixmaps/cyberdeckos-logo.png
+Terminal=false
+StartupWMClass=cyberdeck-leakcheck
+Categories=Network;Security;System;X-CyberDeck-NetSec;X-CyberDeck-HUD;
+LEAKDTP
+    mkdir -p "${HOME}/Desktop"
+    cp -f /usr/share/applications/cyberdeck-leakcheck.desktop "${HOME}/Desktop/34-cyberleak-inspector.desktop"
+    chmod +x "${HOME}/Desktop/34-cyberleak-inspector.desktop"
+    echo "[APPLIED] 34 CyberLeak & Identity Inspector v1.0.0 installed!"
+  fi
   # Install AndroidOS-Style Application Transition Animations Engine + Modular HUD Assets + v3.0.0 Boot Graphics
   if [[ -f "${src}/scripts/cyberdeck-transitions.sh" ]]; then
     sudo cp -f "${src}/scripts/cyberdeck-transitions.sh" /usr/local/bin/cyberdeck-transitions

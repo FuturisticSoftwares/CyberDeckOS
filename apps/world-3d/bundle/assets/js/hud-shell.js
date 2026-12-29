@@ -5711,6 +5711,10 @@
         add('circle', { cx: 8.5, cy: 7, r: 2, fill: 'currentColor' });
         add('circle', { cx: 15.5, cy: 12, r: 2, fill: 'currentColor' });
         add('circle', { cx: 10.5, cy: 17, r: 2, fill: 'currentColor' });
+      } else if (id === 'vleak') {
+        add('circle', { cx: 12, cy: 12, r: 8.5 });
+        add('path', { d: 'M12 7v5l3.5 2M8.5 3.5L6 6M15.5 3.5L18 6' });
+        add('circle', { cx: 12, cy: 12, r: 1.8, fill: 'currentColor' });
       } else if (id === 'vdfir') {
         add('path', { d: 'M12 2.5L4.5 5.8v6.2c0 4.8 3.2 8.2 7.5 9.5 4.3-1.3 7.5-4.7 7.5-9.5V5.8z' });
         add('circle', { cx: 11.5, cy: 11.5, r: 2.8 });
@@ -6090,6 +6094,7 @@
 
     const V_APP_DEFS = [
       { id: 'vbrowser', tone: 'emerald', label: 'CyberBrowser', cat: 'app', w: 940, h: 560 },
+      { id: 'vleak', tone: 'amber', label: 'My Leak Check', cat: 'sec', w: 680, h: 470 },
       { id: 'vworld', tone: 'emerald', label: 'WORLD 3D', cat: 'hud', w: 980, h: 580 },
       { id: 'vaudit', tone: 'emerald', label: 'CyberAudit', cat: 'sec', w: 680, h: 460 },
       { id: 'vshield', tone: 'danger', label: 'Anti-DDoS', cat: 'sec', w: 660, h: 450 },
@@ -6434,6 +6439,125 @@
         SEC.el('span', { className: 'cmd-kv-k', text: k }),
         SEC.el('span', { className: 'cmd-kv-v', text: String(v ?? 'N/A') })
       ]);
+
+      if (appId === 'vleak') {
+        const leakOut = SEC.el('pre', {
+          className: 'cmd-vapp-pre',
+          text: '[1-CLICK IDENTITY & LEAK INSPECTOR] Running live self-exposure audit (IP, ISP, ASN, Geo, WebRTC ICE, Canvas/WebGL Fingerprint, Timezone & Machine Telemetry)...'
+        });
+        const probeWebRtc = () => new Promise((resolve) => {
+          const RTCP = global.RTCPeerConnection || global.webkitRTCPeerConnection || global.mozRTCPeerConnection;
+          if (!RTCP) { resolve({ status: 'SHIELDED (WebRTC API Disabled)', ips: [] }); return; }
+          const found = new Set();
+          let done = false;
+          let pc = null;
+          const finish = () => {
+            if (done) return;
+            done = true;
+            try { if (pc) pc.close(); } catch (_e) { /* ignore */ }
+            const list = Array.from(found);
+            resolve({
+              status: list.length ? `ICE CANDIDATES EXPOSED (${list.length})` : 'SHIELDED (Zero Local/Public ICE IP Leaked)',
+              ips: list
+            });
+          };
+          try {
+            pc = new RTCP({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+            pc.createDataChannel('fs-leak');
+            pc.onicecandidate = (ev) => {
+              const cand = ev && ev.candidate && ev.candidate.candidate;
+              if (!cand) { finish(); return; }
+              const m = cand.match(/(\b(?:\d{1,3}\.){3}\d{1,3}\b|\b[a-f0-9:]+:[a-f0-9:]+\b)/ig);
+              if (m) m.forEach((x) => { if (!/^0\.0\.0\.0$/.test(x)) found.add(x); });
+            };
+            pc.createOffer().then((o) => pc.setLocalDescription(o)).catch(() => finish());
+            setTimeout(finish, 2600);
+          } catch (_e) { finish(); }
+        });
+        const getCanvasFp = async () => {
+          try {
+            const cv = document.createElement('canvas');
+            cv.width = 220; cv.height = 40;
+            const ctx = cv.getContext('2d');
+            ctx.textBaseline = 'top';
+            ctx.font = '14px monospace';
+            ctx.fillStyle = '#38ecff';
+            ctx.fillText('CyberDeckOS-LeakCheck-v3.4', 2, 2);
+            const data = cv.toDataURL();
+            const buf = await global.crypto.subtle.digest('SHA-256', new TextEncoder().encode(data));
+            return Array.from(new Uint8Array(buf)).slice(0, 8).map((b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+          } catch (_e) { return 'PROTECTED'; }
+        };
+        const getWebGlRenderer = () => {
+          try {
+            const cv = document.createElement('canvas');
+            const gl = cv.getContext('webgl') || cv.getContext('experimental-webgl');
+            if (!gl) return 'Disabled / Protected';
+            const ext = gl.getExtension('WEBGL_debug_renderer_info');
+            return ext ? `${gl.getParameter(ext.UNMASKED_VENDOR_WEBGL)} — ${gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)}` : 'Generic WebGL (Masked)';
+          } catch (_e) { return 'Protected'; }
+        };
+        const runSelfAudit = async (withGps) => {
+          leakOut.textContent = '[1-CLICK SCAN] Probing Public IPv4, ISP/ASN, Geo, WebRTC STUN ICE, Browser Fingerprint & Machine Info...';
+          const [ipRes, rtcRes, fpHash] = await Promise.all([
+            fetch('https://ipwho.is/').then((r) => r.json()).catch(() => null),
+            probeWebRtc(),
+            getCanvasFp()
+          ]);
+          const localTz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+          const ipTz = ipRes?.timezone?.id || 'Unknown';
+          const tzMatch = ipTz !== 'Unknown' ? (localTz === ipTz ? 'MATCHES IP TIMEZONE' : `MISMATCH (System=${localTz} vs IP=${ipTz})`) : 'N/A';
+          const conn = navigator.connection || {};
+          const si = hostAuthState.sysinfo;
+          let gpsLine = 'Not requested (click "TEST DEVICE GPS" to verify browser geolocation exposure)';
+          if (withGps && navigator.geolocation) {
+            gpsLine = await new Promise((res) => {
+              navigator.geolocation.getCurrentPosition(
+                (p) => res(`EXPOSED: ${p.coords.latitude.toFixed(6)}, ${p.coords.longitude.toFixed(6)} (±${Math.round(p.coords.accuracy)}m)`),
+                (e) => res(`BLOCKED / DENIED (${e.message || 'Permission denied'})`),
+                { enableHighAccuracy: true, timeout: 7000 }
+              );
+            });
+          }
+          const exposedCount = (ipRes && ipRes.ip ? 1 : 0) + (rtcRes.ips.length ? 1 : 0) + (withGps && gpsLine.startsWith('EXPOSED') ? 1 : 0);
+          leakOut.textContent = [
+            `====================================================================`,
+            `  34 MY IDENTITY & LEAK INSPECTOR // ${new Date().toISOString().replace('T', ' ').slice(0, 19)} UTC`,
+            `====================================================================`,
+            '[1] PUBLIC NETWORK IDENTITY (WHAT EVERY WEBSITE SEES)',
+            `  Visible IPv4   : ${ipRes?.ip || 'Offline / Blocked'}`,
+            `  ISP / ASN      : ${ipRes?.connection?.isp || ipRes?.connection?.org || 'Unknown'} (AS${ipRes?.connection?.asn || '?'})`,
+            `  Geo Location   : ${ipRes ? `${ipRes.city || '?'}, ${ipRes.region || '?'}, ${ipRes.country || '?'}` : 'Unavailable'}`,
+            `  IP Coordinates : ${ipRes && ipRes.latitude != null ? `${Number(ipRes.latitude).toFixed(6)}, ${Number(ipRes.longitude).toFixed(6)}` : 'N/A'}`,
+            `  IP vs Local TZ : ${tzMatch}`,
+            '',
+            '[2] WEBRTC & GEOLOCATION LEAK CHECK',
+            `  WebRTC Status  : ${rtcRes.status}`,
+            `  ICE Addresses  : ${rtcRes.ips.length ? rtcRes.ips.join(', ') : 'None leaked (Protected)'}`,
+            `  Device GPS API : ${gpsLine}`,
+            '',
+            '[3] MACHINE & BROWSER FINGERPRINT SURFACE',
+            `  Platform / UA  : ${navigator.platform || 'Unknown'} • ${String(navigator.userAgent || '').slice(0, 96)}`,
+            `  CPU / RAM      : ${navigator.hardwareConcurrency || '?'} Threads • ${navigator.deviceMemory ? `${navigator.deviceMemory} GB (Reported)` : 'Protected'}`,
+            `  Display / DPR  : ${global.screen?.width || '?'}x${global.screen?.height || '?'} • DPR ${global.devicePixelRatio || 1} • Lang ${navigator.language || 'en'}`,
+            `  WebGL GPU      : ${getWebGlRenderer()}`,
+            `  Canvas FP Hash : FP-${fpHash}`,
+            `  Network API    : ${navigator.onLine ? 'ONLINE' : 'OFFLINE'} (${conn.effectiveType || 'broadband'}${conn.downlink ? ` • ${conn.downlink} Mbps` : ''})`,
+            ...(si ? [`  Host Machine   : ${si.hostname} (${si.username}) • ${si.osType} ${si.osRelease} • CPU ${si.cpuLoadPct}% • RAM ${si.memUsedGb}/${si.memTotalGb}GB`] : []),
+            '',
+            `[VERDICT] ${exposedCount <= 1 ? 'LOW LEAK SURFACE — Verify Anonymous Mode / WireGuard on CyberDeckOS for full IP masking.' : 'EXPOSURE DETECTED — Engage 13 Cyber Anonymous Mode or 23 WireGuard/CloudWARP in CyberDeckOS!'}`
+          ].join('\n');
+        };
+        bodyEl.appendChild(SEC.el('div', { className: 'cmd-deck-sec-lbl', text: '34 1-CLICK IDENTITY & LEAK INSPECTOR (IP • ISP • GEO • WEBRTC • FINGERPRINT • GPS)' }));
+        bodyEl.appendChild(SEC.el('div', { className: 'cmd-action-row' }, [
+          SEC.el('button', { type: 'button', className: 'cmd-mini-btn cmd-mini-btn--ok', text: '↻ 1-CLICK RE-SCAN', onClick: () => runSelfAudit(false) }),
+          SEC.el('button', { type: 'button', className: 'cmd-mini-btn cmd-mini-btn--amber', text: '📍 TEST DEVICE GPS', onClick: () => runSelfAudit(true) }),
+          SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: '📋 COPY REPORT', onClick: () => { navigator.clipboard?.writeText(leakOut.textContent).catch(() => {}); showToast('Identity & Leak report copied'); } })
+        ]));
+        bodyEl.appendChild(leakOut);
+        runSelfAudit(false);
+        return;
+      }
 
       if (appId === 'vbrowser') {
         bodyEl.classList.add('cmd-vwin__body--browser');
@@ -7999,10 +8123,16 @@
       const off = appId === 'vworld' ? 10 : (vWinCascade % 5) * 26;
       vWinCascade += 1;
       vWinZ += 1;
-      winEl.style.left = `${Math.max(appId === 'vworld' ? 12 : 96, Math.min(deskW - ww - 8, (appId === 'vworld' ? 96 : 108) + off))}px`;
-      winEl.style.top = `${Math.max(8, Math.min(deskH - wh - 8, 12 + off))}px`;
-      winEl.style.width = `${ww}px`;
-      winEl.style.height = `${wh}px`;
+      const isCompactMob = (global.innerWidth || 1280) <= 920;
+      if (isCompactMob) {
+        winObj.maximized = true;
+        winEl.classList.add('is-maximized');
+      } else {
+        winEl.style.left = `${Math.max(appId === 'vworld' ? 12 : 96, Math.min(deskW - ww - 8, (appId === 'vworld' ? 96 : 108) + off))}px`;
+        winEl.style.top = `${Math.max(8, Math.min(deskH - wh - 8, 12 + off))}px`;
+        winEl.style.width = `${ww}px`;
+        winEl.style.height = `${wh}px`;
+      }
       winEl.style.zIndex = String(vWinZ);
 
       // Focus + Smooth Magnetic Window-to-Window Snapping & OS Aero-Snap (Left/Right Half + Top Maximize!)
@@ -8175,6 +8305,13 @@
         SEC.el('div', { className: 'cmd-action-row' }, [
           SEC.el('button', {
             type: 'button',
+            id: 'cmd-vscreen-leak-btn',
+            className: 'cmd-mini-btn cmd-mini-btn--amber',
+            title: '1-Click My Identity, IP, ISP, WebRTC, Fingerprint & GPS Leak Inspector',
+            onClick: () => launchVirtualApp('vleak')
+          }, [buildHudSvgIcon('vleak', 'sm', 'amber'), SEC.el('span', { text: ' LEAK CHECK' })]),
+          SEC.el('button', {
+            type: 'button',
             id: 'cmd-vscreen-browser-btn',
             className: 'cmd-mini-btn cmd-mini-btn--ok',
             title: 'Open Built-In Multi-Tab CyberBrowser v3.2 Inside Virtual Display',
@@ -8267,8 +8404,10 @@
       topVDisplayBtn.classList.add('is-active');
       if (vDisplayFull) {
         overlay.appendChild(vDisplayEl);
+        if (stageWrap) stageWrap.classList.add('is-vdisp-mobile-hidden');
         ensureDefaultVirtualWindows();
       } else {
+        if (stageWrap) stageWrap.classList.remove('is-vdisp-mobile-hidden');
         if (vDisplayEl.parentNode === overlay) overlay.removeChild(vDisplayEl);
         if (activeDeckTab === 'vdisplay') {
           renderCompanionBody();
@@ -8287,6 +8426,7 @@
         vVolPopOpen = false;
         vNetPopOpen = false;
         finishVirtualOsBoot();
+        if (stageWrap) stageWrap.classList.remove('is-vdisp-mobile-hidden');
         vStartMenuEl.classList.add('is-hidden');
         vTrayVolPopEl.classList.add('is-hidden');
         vTrayNetPopEl.classList.add('is-hidden');
@@ -8306,16 +8446,17 @@
       }
       vDisplayVisible = true;
       topVDisplayBtn.classList.add('is-active');
+      const autoMobileFull = Boolean(forceFull) || (global.innerWidth || 1280) <= 920;
       if (!companionVisible) setCompanionOpen(true, 'vdisplay');
       else {
         activeDeckTab = 'vdisplay';
         renderDeckTabs();
         renderCompanionBody();
       }
-      if (forceFull) setVDisplayFullscreen(true);
+      if (autoMobileFull) setVDisplayFullscreen(true);
       requestAnimationFrame(() => applyVDisplayConfigToDom());
       playVirtualOsBoot(Boolean(forceBoot), () => {
-        ensureDefaultVirtualWindows();
+        if ((global.innerWidth || 1280) > 920) ensureDefaultVirtualWindows();
         applyVDisplayConfigToDom();
       });
     }

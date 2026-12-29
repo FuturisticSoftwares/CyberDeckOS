@@ -5,6 +5,15 @@ Format adheres to [Keep a Changelog](https://keepachangelog.com/) and [Semantic 
 
 ---
 
+## [3.1.4] — 2026-12-29 13:45:00 +08:00 (`34 My Leak Check` 1-Click Identity/IP/ISP/DNS/WebRTC/Machine Leak Inspector + Mobile Zero-Overlap V-DISPLAY & `VirtualDisplay v3.4.0`)
+
+### Added & Fixed
+- **Added `34 CyberLeak & Identity Inspector` (`apps/cyberdeck-leakcheck/cyberdeck_leakcheck.py`, `/usr/local/bin/cyberdeck-leakcheck`, `34-cyberleak-inspector.desktop`):**
+  - 1-Click native PyQt6 + CLI self-identity & leak inspector exposing live Public IPv4/IPv6, ISP, ASN, Geo/Coords, Tor Exit verification, System & EDNS DNS leak checks, WebRTC/UDP firewall posture, active Anonymous Mode / WireGuard / CloudWARP state, and local machine interfaces (`ip -br addr`, gateway, hostname, kernel, CPU) with a `0–100` Shield Score.
+- **Upgraded `VirtualDisplay v3.4.0` (23 apps) & `CyberWorld 3D` Mobile V-DISPLAY:** Zero-overlap Mobile Full-Viewport V-DISPLAY mode (`≤ 920px`) hiding Terminal Deck cleanly behind V-DISPLAY, auto-maximized mobile app windows, touch-friendly bezel & icon grid, and 1-Click `My Leak Check`.
+
+---
+
 ## [3.1.3] — 2026-12-29 13:15:00 +08:00 (`33 CyberForensics DFIR & CERT Case Builder` Ethical Lawful Investigation Suite + `VirtualDisplay v3.3.0` + `CyberBrowser v3.2` Live Frame Fix)
 
 ### Added & Fixed

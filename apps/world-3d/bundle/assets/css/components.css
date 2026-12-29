@@ -3422,30 +3422,97 @@
   color: var(--ink-primary);
 }
 
-/* Mobile & Tablet Responsive Adaptation for Built-In Virtual Screen Display */
-@media (max-width: 820px) {
+/* Mobile & Tablet Responsive Adaptation for Built-In Virtual Screen Display (Zero Terminal Deck Overlap!) */
+.cmd-deck-stage.is-vdisp-mobile-hidden {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+@media (max-width: 920px) {
+  .cmd-deck-stage.is-vdisp-mobile-hidden {
+    display: none !important;
+  }
   .cmd-vdisplay-shell.is-fullscreen {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100vw !important;
+    height: 100dvh !important;
+    height: 100vh;
     padding: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    z-index: 9750 !important;
+  }
+  .cmd-vscreen-bezel {
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+    padding: 0.34rem 0.48rem !important;
+    gap: 0.36rem !important;
+    scrollbar-width: none;
+  }
+  .cmd-vscreen-bezel::-webkit-scrollbar {
+    display: none;
+  }
+  .cmd-vscreen-bezel .hud-window__titlegroup {
+    flex-shrink: 0;
+  }
+  .cmd-vscreen-bezel .cmd-action-row {
+    flex-wrap: nowrap !important;
+    flex-shrink: 0;
   }
   .cmd-vdesktop-icons {
+    position: absolute !important;
+    inset: 0.45rem !important;
     grid-auto-flow: row !important;
-    grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)) !important;
+    grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)) !important;
     grid-template-rows: auto !important;
-    right: 0.45rem !important;
-    bottom: auto !important;
-    max-height: 46% !important;
+    grid-auto-columns: auto !important;
+    align-content: start !important;
+    max-height: none !important;
     overflow-y: auto !important;
+    padding-bottom: 1.5rem;
   }
   .cmd-vconky {
     display: none !important;
   }
   .cmd-vwin {
-    left: 4px !important;
-    top: 4px !important;
-    width: calc(100% - 8px) !important;
-    height: calc(100% - 8px) !important;
-    max-width: calc(100% - 8px) !important;
-    max-height: calc(100% - 8px) !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: 100% !important;
+    max-height: 100% !important;
+    min-width: 0 !important;
+    border-radius: 0 !important;
+    resize: none !important;
+  }
+  .cmd-vwin__head {
+    padding: 0.48rem 0.62rem !important;
+    font-size: 0.62rem !important;
+  }
+  .cmd-vwin__btn {
+    width: 30px !important;
+    height: 26px !important;
+    font-size: 0.72rem !important;
+  }
+  .cmd-vstart-menu {
+    left: 6px !important;
+    right: 6px !important;
+    width: calc(100% - 12px) !important;
+    max-height: 74dvh !important;
+    bottom: 44px !important;
+  }
+  .cmd-vtaskbar {
+    height: 42px !important;
+    padding: 0 0.4rem !important;
+  }
+  .cmd-vtaskbar__tray > span:first-child,
+  .cmd-vtaskbar__tray > span:nth-last-child(2) {
+    display: none;
+  }
+  .cmd-vscreen-watermark {
+    display: none;
   }
 }
 
