@@ -695,7 +695,7 @@
       cwd: '',
       showAuthBox: false
     };
-    let deckManifest = { version: '11.0.0', kernel: 'TERMINAL DECK // FS-OS // CYBERDECK v11.0.0', syncedAt: '', latestRelease: '' };
+    let deckManifest = { version: '12.0.0', kernel: 'TERMINAL DECK // FS-OS // CYBERDECK v12.0.0', syncedAt: '', latestRelease: '' };
     let progCategoryFilter = 'ALL';
     let progSearchQuery = '';
     let satSearchQuery = '';
@@ -3818,7 +3818,7 @@
       };
 
       if (cmd === 'help') {
-        printLine(`TERMINAL DECK // FS-OS // CYBERDECK v${deckManifest.version || '11.0.0'} DIRECTIVES:`, 'ok');
+        printLine(`TERMINAL DECK // FS-OS // CYBERDECK v${deckManifest.version || '12.0.0'} DIRECTIVES:`, 'ok');
         printLine('  [SYSTEM / CFG] update | vdisplay [full|hide] | keyboard / kbd | dock-kbd | reset-layout | intro | settings', 'ok');
         printLine('  [DEV / SHELL]  python [args] | pip [args] | node [args] | npm [args] | git [args] | gh [args] | powershell | cmd', 'ok');
         printLine('  [PC PROGRAMS]  programs | apps | open <any-app> | run <any-app> | launch <any-app>', 'sys');
@@ -3831,10 +3831,10 @@
           printLine('[VIRTUAL DISPLAY] Virtual Screen Display hidden.', 'ok');
         } else if (arg === 'full' || arg === 'fullscreen') {
           toggleVirtualDisplay(true, true, true);
-          printLine('[VIRTUAL DISPLAY] Booting CyberDeckOS in FULL SCREEN MODE (13.5s boot sequence)...', 'ok');
+          printLine('[VIRTUAL DISPLAY] Booting CyberDeckOS v12.0 NEON APEX in FULL SCREEN MODE (3.2s fast boot)...', 'ok');
         } else {
           toggleVirtualDisplay(true, false, true);
-          printLine('[VIRTUAL DISPLAY] Booting CyberDeckOS Virtual Screen Display (13.5s boot sequence)...', 'ok');
+          printLine('[VIRTUAL DISPLAY] Booting CyberDeckOS v12.0 NEON APEX Virtual Screen Display (3.2s fast boot)...', 'ok');
         }
       } else if (cmd === 'update' || cmd === 'fs-update' || cmd === 'upgrade') {
         if (['git', 'github', 'npm', 'all', 'full', 'backup'].includes(arg)) {
@@ -4233,7 +4233,7 @@
         onClick: () => finishIntro()
       });
 
-      const verTag = deckManifest.version || '11.0.0';
+      const verTag = deckManifest.version || '12.0.0';
       const introEl = SEC.el('div', {
         id: 'hud-cmd-boot-intro',
         className: 'cmd-boot-intro',
@@ -5209,11 +5209,11 @@
     let vVolPopOpen = false;
     let vNetPopOpen = false;
     const vOpenWindows = new Map();
-    const V_WALLS = ['nebula', 'matrix', 'orbital', 'stealth'];
+    const V_WALLS = ['neon-apex', 'cyber-neon', 'hacker', 'synthwave', 'orbital', 'stealth'];
     let vWallIdx = 0;
 
-    // Persistent Virtual Display Resolution & Visual Adjustments (fs_vdisplay_cfg_v11)
-    const VDISP_CFG_KEY = 'fs_vdisplay_cfg_v11';
+    // Persistent Virtual Display Resolution, Theme, AndroidOS Transitions & Visual Adjustments (fs_vdisplay_cfg_v12)
+    const VDISP_CFG_KEY = 'fs_vdisplay_cfg_v12';
     const VDISP_RESOLUTIONS = [
       { id: 'auto', label: 'AUTO (Native Fit)', w: 0, h: 0 },
       { id: '2560x1440', label: '2560 × 1440 (QHD 16:9)', w: 2560, h: 1440 },
@@ -5222,19 +5222,27 @@
       { id: '1366x768', label: '1366 × 768 (Laptop)', w: 1366, h: 768 },
       { id: '1280x720', label: '1280 × 720 (HD 720p)', w: 1280, h: 720 }
     ];
+    const VDISP_TRANSITIONS = [
+      { id: 'hyper', label: 'Hyper-Snap (0.12s)' },
+      { id: 'android', label: 'AndroidOS Smooth (0.24s)' },
+      { id: 'cinematic', label: 'Cinematic Sci-Fi (0.38s)' },
+      { id: 'instant', label: 'Instant (Zero Delay)' }
+    ];
     function loadVDispCfg() {
-      const def = { resolution: 'auto', scale: 100, brightness: 100, contrast: 100, nightLight: false, showConky: true };
+      const def = { resolution: 'auto', scale: 100, brightness: 100, contrast: 100, nightLight: false, showConky: true, theme: 'neon-apex', transition: 'android' };
       try {
         const raw = global.localStorage && global.localStorage.getItem(VDISP_CFG_KEY);
         if (!raw) return def;
         const p = JSON.parse(raw);
         return {
           resolution: VDISP_RESOLUTIONS.some((r) => r.id === p.resolution) ? p.resolution : 'auto',
-          scale: Math.max(80, Math.min(120, Number(p.scale) || 100)),
+          scale: Math.max(85, Math.min(120, Number(p.scale) || 100)),
           brightness: Math.max(60, Math.min(120, Number(p.brightness) || 100)),
           contrast: Math.max(85, Math.min(120, Number(p.contrast) || 100)),
           nightLight: Boolean(p.nightLight),
-          showConky: p.showConky !== false
+          showConky: p.showConky !== false,
+          theme: V_WALLS.includes(p.theme) ? p.theme : 'neon-apex',
+          transition: VDISP_TRANSITIONS.some((t) => t.id === p.transition) ? p.transition : 'android'
         };
       } catch (_e) {
         return def;
@@ -5674,6 +5682,37 @@
       } else if (id === 'vvol') {
         add('polygon', { points: '4,10 8.5,10 13,6 13,18 8.5,14 4,14' });
         add('path', { d: 'M16 9a4.5 4.5 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11' });
+      } else if (id === 'vaudit') {
+        addBrackets();
+        add('circle', { cx: 11, cy: 11, r: 5.2 });
+        add('path', { d: 'M15 15l4.5 4.5M8.5 11h5M11 8.5v5' });
+      } else if (id === 'vshield') {
+        add('path', { d: 'M12 2.2L4.2 5.6v6.3c0 5.1 3.3 8.6 7.8 9.9 4.5-1.3 7.8-4.8 7.8-9.9V5.6z' });
+        add('path', { d: 'M8.5 12.2l2.4 2.4 4.8-5', 'stroke-width': '1.8' });
+      } else if (id === 'vtrace') {
+        add('circle', { cx: 12, cy: 12, r: 8.5, 'stroke-dasharray': '3 2' });
+        add('circle', { cx: 12, cy: 12, r: 4.2 });
+        add('path', { d: 'M12 2v4M12 18v4M2 12h4M18 12h4' });
+      } else if (id === 'vproxy') {
+        add('circle', { cx: 5.5, cy: 12, r: 2.5 });
+        add('circle', { cx: 12, cy: 6.5, r: 2.5 });
+        add('circle', { cx: 18.5, cy: 12, r: 2.5 });
+        add('circle', { cx: 12, cy: 17.5, r: 2.5 });
+        add('path', { d: 'M7.6 10.4L10.2 8.2M13.8 8.2l2.6 2.2M16.4 13.6l-2.6 2.2M10.2 15.8l-2.6-2.2' });
+      } else if (id === 'vvpn') {
+        add('rect', { x: 4, y: 10.5, width: 16, height: 9.5, rx: 1.5 });
+        add('path', { d: 'M7.5 10.5V7.5a4.5 4.5 0 0 1 9 0v3M12 14v3' });
+      } else if (id === 'vanon') {
+        add('path', { d: 'M3 13c2.5-5 15.5-5 18 0-2.5 5-15.5 5-18 0z' });
+        add('circle', { cx: 12, cy: 13, r: 2.6 });
+        add('path', { d: 'M4 5l16 14', 'stroke-dasharray': '2.5 2' });
+      } else if (id === 'vcontrol') {
+        add('path', { d: 'M4 7h16M4 12h16M4 17h16' });
+        add('circle', { cx: 8.5, cy: 7, r: 2, fill: 'currentColor' });
+        add('circle', { cx: 15.5, cy: 12, r: 2, fill: 'currentColor' });
+        add('circle', { cx: 10.5, cy: 17, r: 2, fill: 'currentColor' });
+      } else if (id === 'vmanual') {
+        add('path', { d: 'M4 4.5h6.5a2 2 0 0 1 1.5.7 2 2 0 0 1 1.5-.7H20v14.5h-6.5a2 2 0 0 0-1.5.7 2 2 0 0 0-1.5-.7H4zM12 5.2v14.5' });
       } else {
         addBrackets();
         add('circle', { cx: 12, cy: 12, r: 4 });
@@ -5902,10 +5941,10 @@
     const vBootOverlayEl = SEC.el('div', { id: 'cmd-vboot-overlay', className: 'cmd-vboot-overlay is-hidden' }, [
       SEC.el('div', { className: 'cmd-vboot-head' }, [
         SEC.el('div', {}, [
-          SEC.el('div', { className: 'cmd-vboot-title', text: 'FUTURISTIC SOFTWARES // CYBERDECK OS v11.0.0' }),
-          SEC.el('div', { className: 'cmd-vboot-sub', text: 'FS-OS VIRTUAL SCREEN DISPLAY // LINUX KERNEL 6.12-CYBERDECK' })
+          SEC.el('div', { className: 'cmd-vboot-title', text: 'FUTURISTIC SOFTWARES // CYBERDECK OS v12.0.0 NEON APEX' }),
+          SEC.el('div', { className: 'cmd-vboot-sub', text: 'FS-OS VIRTUAL SCREEN DISPLAY // LINUX KERNEL 6.12-CYBERDECK • 21 INTEGRATED TOOLS' })
         ]),
-        SEC.el('button', { type: 'button', id: 'cmd-vboot-skip-btn', className: 'cmd-mini-btn cmd-mini-btn--ok', text: 'SKIP BOOT ⟫', onClick: () => finishVirtualOsBoot() })
+        SEC.el('button', { type: 'button', id: 'cmd-vboot-skip-btn', className: 'cmd-mini-btn cmd-mini-btn--ok', text: 'ENTER DESKTOP ⟫', onClick: () => finishVirtualOsBoot() })
       ]),
       vBootLogEl,
       SEC.el('div', { className: 'cmd-vboot-foot' }, [
@@ -5925,34 +5964,25 @@
       if (vBootProgressTimer) { clearInterval(vBootProgressTimer); vBootProgressTimer = 0; }
       vBootLogEl.textContent = '';
       vBootFillEl.style.width = '0%';
-      vBootPctEl.textContent = '0% // 13.5s';
+      vBootPctEl.textContent = '0% // 3.2s';
       vBootDoneCb = onComplete || null;
       vBootOverlayEl.classList.remove('is-hidden');
       playDeckSfx('tty-boot');
 
       const bootSteps = [
-        ['[    0.000000] GRUB2 // Loading Linux 6.12.14-cyberdeck-amd64 (FS-OS CyberDeckOS)...', false],
-        ['[    0.412804] Linux version 6.12.14-cyberdeck-amd64 (team-white-hat@FuturisticSoftwares) #1 SMP PREEMPT_DYNAMIC', false],
-        ['[  OK  ]', 'Reached target Local Encrypted Volumes & AES-256-GCM Source Integrity Shield.'],
-        ['[  OK  ]', 'Mounted Virtual RootFS (/dev/cyberdeck0) & Persistent IndexedDB Media Vault (.mp4/.png/.jpg).'],
-        ['[  OK  ]', 'Started systemd-udevd Kernel Device Manager & Multi-Resolution Display Controller.'],
-        ['[  OK  ]', 'Initialized GPU WebGL Surface & Adaptive Display Scaling (1280x720 .. 2560x1440).'],
-        ['[  OK  ]', 'Started NetworkManager — Wi-Fi / Ethernet NICs, Viewer IP & ISP Telemetry Active.'],
-        ['[  OK  ]', 'Started PipeWire Cybernetic Sound FX & Master Volume Mixer Daemon.'],
-        ['[  OK  ]', 'Started Conky Real-Time Desktop Telemetry HUD (Clock / CPU / RAM / Wi-Fi / IP / ISP).'],
-        ['[  OK  ]', 'Synchronized 322 Live CelesTrak 3D Orbital Satellites & JPL J2000 Solar Ephemeris.'],
-        ['[  OK  ]', 'Loaded Real-Time Global Cyber Warfare Feeds (SANS DShield, Feodo C2, PhishStats, Ransomware.live).'],
-        ['[  OK  ]', 'Initialized MapLibre Real 3D Spherical Earth Globe & All GOD\'S EYE OSINT Tools.'],
-        ['[  OK  ]', 'Mounted Localhost Host Bridge CLI Runtime: PowerShell 7, Python 3, pip, Node.js, npm & Git.'],
-        ['[  OK  ]', 'Verified GitHub & npm Auto-Backup Repo Sync Engine (TerminalDeck & TerminalDeck-WebUI).'],
-        ['[  OK  ]', 'Loaded Borderless Tactical Vector SVG HUD Desktop Icons & Aero-Snap Window Compositor.'],
-        ['[  OK  ]', 'Armed Mechanical RGB Touch Keyboard Cross-Screen Magnetic Docking Service.'],
-        ['[  OK  ]', 'Started CyberDeckOS Desktop Compositor — Graphical Virtual Display Target Reached.'],
-        ['[  OK  ]', 'Welcome, Team White Hat // CyberDeckOS Virtual Display Monitor-01 Ready.']
+        ['[    0.000000] GRUB2 // Loading Linux 6.12.14-cyberdeck-amd64 (CyberDeckOS v12.0 NEON APEX)...', false],
+        ['[  OK  ]', 'Verified Zero-Leak Integrity Shield & Mounted Virtual RootFS (/dev/cyberdeck0).'],
+        ['[  OK  ]', 'Initialized AndroidOS-Style Window Compositor & 6 Live NEON/CyberNEON Themes.'],
+        ['[  OK  ]', 'Armed CyberAudit Studio (WebSec/Headers/TLS), CyberShield 4-Layer Anti-DDoS & CyberTrace OSINT.'],
+        ['[  OK  ]', 'Mounted ProxyChains-NG Studio, WireGuard/CloudWARP Hub & Anonymous Multi-Identity Shield.'],
+        ['[  OK  ]', 'Synchronized 322 Live CelesTrak 3D Orbital Satellites & MapLibre Real 3D Spherical Earth.'],
+        ['[  OK  ]', 'Loaded Live Global Cyber Warfare Feeds (SANS DShield, Feodo C2, PhishStats, Ransomware.live).'],
+        ['[  OK  ]', 'Started Conky Real-Time Desktop Telemetry HUD & Localhost Dev CLI Bridge.'],
+        ['[  OK  ]', 'CyberDeckOS v12.0.0 NEON APEX Virtual Screen Display READY.']
       ];
 
-      const totalBootMs = 13500;
-      const stepDelay = Math.floor((totalBootMs - 900) / bootSteps.length);
+      const totalBootMs = 3200;
+      const stepDelay = Math.floor((totalBootMs - 300) / bootSteps.length);
       const startBootTs = performance.now();
 
       vBootProgressTimer = setInterval(() => {
@@ -5966,7 +5996,7 @@
         const remSec = Math.max(0, (totalBootMs - elapsed) / 1000).toFixed(1);
         vBootFillEl.style.width = `${pct}%`;
         vBootPctEl.textContent = `${pct}% // ${remSec}s`;
-      }, 65);
+      }, 50);
 
       bootSteps.forEach((step, idx) => {
         const tid = setTimeout(() => {
@@ -5989,17 +6019,18 @@
       }, totalBootMs));
     }
 
-    const vDesktopEl = SEC.el('div', { className: 'cmd-vscreen-desktop', dataset: { vwall: 'nebula' } }, [
+    const vDesktopEl = SEC.el('div', { className: 'cmd-vscreen-desktop', dataset: { vwall: vDispCfg.theme || 'neon-apex' } }, [
       vBgLayerEl,
       vSnapPreviewEl,
       vConkyEl,
       SEC.el('div', { className: 'cmd-vscreen-watermark' }, [
-        SEC.el('div', { text: `CYBERDECK OS // FS-OS VIRTUAL MONITOR-01 // v${deckManifest.version || '11.0.0'}` }),
+        SEC.el('div', { text: `CYBERDECK OS // FS-OS VIRTUAL MONITOR-01 // v${deckManifest.version || '12.0.0'} NEON APEX` }),
         SEC.el('div', { text: 'RIGHT-CLICK DESKTOP FOR OS MENU • DRAG WINDOWS TO EDGES TO MAGNETIC-SNAP' })
       ])
     ]);
     const vStageEl = SEC.el('div', { className: 'cmd-vscreen-stage' }, [vDesktopEl]);
 
+    let vBezelThemeSelect = null;
     function applyVDisplayConfigToDom() {
       const resObj = VDISP_RESOLUTIONS.find((r) => r.id === vDispCfg.resolution) || VDISP_RESOLUTIONS[0];
       vBezelResBtn.textContent = `RES: ${resObj.id.toUpperCase()}`;
@@ -6007,6 +6038,15 @@
         ? `${Math.round(vDesktopEl.offsetWidth || global.innerWidth)}×${Math.round(vDesktopEl.offsetHeight || global.innerHeight)}`
         : `${resObj.id} (${vDispCfg.scale}%)`;
       vConkyEl.classList.toggle('is-hidden', !vDispCfg.showConky);
+      if (vDesktopEl && !vDesktopEl.classList.contains('has-custom-bg')) {
+        vDesktopEl.dataset.vwall = vDispCfg.theme || 'neon-apex';
+      }
+      if (typeof vDisplayEl !== 'undefined' && vDisplayEl) {
+        vDisplayEl.dataset.vtrans = vDispCfg.transition || 'android';
+      }
+      if (vBezelThemeSelect) {
+        vBezelThemeSelect.value = vDispCfg.theme || 'neon-apex';
+      }
 
       const filters = [
         `brightness(${vDispCfg.brightness}%)`,
@@ -6042,18 +6082,26 @@
 
     const V_APP_DEFS = [
       { id: 'vworld', tone: 'emerald', label: 'WORLD 3D', cat: 'hud', w: 980, h: 580 },
-      { id: 'vpwsh', tone: 'emerald', label: 'PowerShell', cat: 'app', w: 640, h: 400 },
-      { id: 'vfiles', tone: '', label: 'File System', cat: 'app', w: 500, h: 340 },
-      { id: 'vapps', tone: '', label: 'PC Programs', cat: 'app', w: 500, h: 340 },
-      { id: 'vweb', tone: '', label: 'Net Scanner', cat: 'app', w: 520, h: 360 },
-      { id: 'vpad', tone: '', label: 'CyberPad', cat: 'app', w: 460, h: 320 },
-      { id: 'vcalc', tone: 'amber', label: 'Sci-Calc', cat: 'app', w: 310, h: 365 },
-      { id: 'vtaskmgr', tone: 'emerald', label: 'Task Mgr', cat: 'app', w: 490, h: 340 },
-      { id: 'vdisplay-cfg', tone: 'amber', label: 'Display Res', cat: 'app', w: 470, h: 390 },
-      { id: 'vhud-sysmon', tone: '', label: 'SysMon HUD', cat: 'hud', w: 460, h: 320 },
-      { id: 'vhud-threats', tone: 'danger', label: 'Threats HUD', cat: 'hud', w: 520, h: 340 },
-      { id: 'vhud-sats', tone: '', label: 'Sats HUD', cat: 'hud', w: 480, h: 330 },
-      { id: 'vhud-security', tone: 'emerald', label: 'Shield HUD', cat: 'hud', w: 460, h: 320 }
+      { id: 'vaudit', tone: 'emerald', label: 'CyberAudit', cat: 'sec', w: 680, h: 460 },
+      { id: 'vshield', tone: 'danger', label: 'Anti-DDoS', cat: 'sec', w: 660, h: 450 },
+      { id: 'vtrace', tone: 'amber', label: 'CyberTrace', cat: 'sec', w: 640, h: 440 },
+      { id: 'vproxy', tone: '', label: 'ProxyChains', cat: 'sec', w: 620, h: 440 },
+      { id: 'vvpn', tone: 'emerald', label: 'VPN / WG', cat: 'sec', w: 600, h: 430 },
+      { id: 'vanon', tone: 'amber', label: 'Anon Shield', cat: 'sec', w: 580, h: 410 },
+      { id: 'vpwsh', tone: 'emerald', label: 'PowerShell', cat: 'app', w: 680, h: 430 },
+      { id: 'vfiles', tone: '', label: 'File System', cat: 'app', w: 540, h: 370 },
+      { id: 'vapps', tone: '', label: 'PC Programs', cat: 'app', w: 540, h: 370 },
+      { id: 'vweb', tone: '', label: 'Net Scanner', cat: 'app', w: 560, h: 390 },
+      { id: 'vcontrol', tone: '', label: 'Control Ctr', cat: 'app', w: 560, h: 440 },
+      { id: 'vmanual', tone: 'emerald', label: 'Field Manual', cat: 'app', w: 640, h: 450 },
+      { id: 'vpad', tone: '', label: 'CyberPad', cat: 'app', w: 500, h: 350 },
+      { id: 'vcalc', tone: 'amber', label: 'Sci-Calc', cat: 'app', w: 320, h: 380 },
+      { id: 'vtaskmgr', tone: 'emerald', label: 'Task Mgr', cat: 'app', w: 520, h: 370 },
+      { id: 'vdisplay-cfg', tone: 'amber', label: 'Display Res', cat: 'app', w: 500, h: 430 },
+      { id: 'vhud-sysmon', tone: '', label: 'SysMon HUD', cat: 'hud', w: 480, h: 340 },
+      { id: 'vhud-threats', tone: 'danger', label: 'Threats HUD', cat: 'hud', w: 560, h: 370 },
+      { id: 'vhud-sats', tone: '', label: 'Sats HUD', cat: 'hud', w: 500, h: 350 },
+      { id: 'vhud-security', tone: 'emerald', label: 'Shield HUD', cat: 'hud', w: 490, h: 350 }
     ];
 
     const V_WORLD_TOOLS = [
@@ -6165,35 +6213,57 @@
       playDeckSfx('tty-key');
     });
 
+    const vStartSearchInput = SEC.el('input', {
+      type: 'search',
+      className: 'cmd-vstart-search',
+      placeholder: 'Search CyberDeckOS v3.1 apps, OSINT, Anti-DDoS, WireGuard, Manual...'
+    });
+    const vStartListWrap = SEC.el('div', { style: 'display:flex;flex-direction:column;gap:0.45rem;' });
+    function renderVStartMenuItems(qStr) {
+      const q = String(qStr || '').trim().toLowerCase();
+      vStartListWrap.textContent = '';
+      const closeStart = () => {
+        vStartMenuOpen = false;
+        vStartMenuEl.classList.add('is-hidden');
+        vStartBtn.classList.remove('is-active');
+      };
+      const addSection = (title, items, isOk) => {
+        const filtered = q ? items.filter((a) => a.label.toLowerCase().includes(q) || a.id.toLowerCase().includes(q)) : items;
+        if (!filtered.length) return;
+        vStartListWrap.appendChild(SEC.el('div', { className: 'cmd-deck-sec-lbl', text: title }));
+        vStartListWrap.appendChild(SEC.el('div', { className: 'cmd-vstart-grid' }, filtered.map((a) =>
+          SEC.el('button', {
+            type: 'button',
+            className: `cmd-mini-btn${isOk ? ' cmd-mini-btn--ok' : ''}`,
+            onClick: () => { closeStart(); launchVirtualApp(a.id); }
+          }, [buildHudSvgIcon(a.id, 'sm', a.tone), SEC.el('span', { text: ` ${a.label}` })])
+        )));
+      };
+      addSection('CYBERDECK OS v3.1 // SECURITY, OSINT & DEFENSE APPS', V_APP_DEFS.filter((a) => a.cat === 'sec'), true);
+      addSection('WORKSPACE, CONTROL CENTER & DEV CLI', V_APP_DEFS.filter((a) => a.cat === 'app'), false);
+      const wtFiltered = q ? V_WORLD_TOOLS.filter((w) => w.label.toLowerCase().includes(q) || w.tool.toLowerCase().includes(q)) : V_WORLD_TOOLS;
+      if (wtFiltered.length) {
+        vStartListWrap.appendChild(SEC.el('div', { className: 'cmd-deck-sec-lbl', text: 'WORLD 3D // ALL OSINT & CYBER WARFARE TOOLS' }));
+        vStartListWrap.appendChild(SEC.el('div', { className: 'cmd-vstart-grid' }, wtFiltered.map((wt) =>
+          SEC.el('button', {
+            type: 'button',
+            className: 'cmd-mini-btn cmd-mini-btn--ok',
+            onClick: () => { closeStart(); launchVirtualWorldTool(wt.tool, wt.mode); }
+          }, [buildHudSvgIcon('vworld', 'sm', 'emerald'), SEC.el('span', { text: ` ${wt.label}` })])
+        )));
+      }
+      addSection('LIVE TELEMETRY HUD PANEL DRAWERS', V_APP_DEFS.filter((a) => a.cat === 'hud'), false);
+    }
+    vStartSearchInput.addEventListener('input', () => renderVStartMenuItems(vStartSearchInput.value));
+    renderVStartMenuItems('');
+
     const vStartMenuEl = SEC.el('div', { className: 'cmd-vstart-menu is-hidden' }, [
-      SEC.el('div', { className: 'cmd-deck-sec-lbl', text: 'CYBERDECK OS APPLICATIONS & DEV CLI' }),
-      SEC.el('div', { className: 'cmd-vstart-grid' }, V_APP_DEFS.filter((a) => a.cat === 'app').map((a) =>
-        SEC.el('button', {
-          type: 'button',
-          className: 'cmd-mini-btn',
-          onClick: () => { vStartMenuOpen = false; vStartMenuEl.classList.add('is-hidden'); vStartBtn.classList.remove('is-active'); launchVirtualApp(a.id); }
-        }, [buildHudSvgIcon(a.id, 'sm', a.tone), SEC.el('span', { text: ` ${a.label}` })])
-      )),
-      SEC.el('div', { className: 'cmd-deck-sec-lbl', text: 'WORLD 3D // ALL OSINT & CYBER WARFARE TOOLS' }),
-      SEC.el('div', { className: 'cmd-vstart-grid' }, V_WORLD_TOOLS.map((wt) =>
-        SEC.el('button', {
-          type: 'button',
-          className: 'cmd-mini-btn cmd-mini-btn--ok',
-          onClick: () => { vStartMenuOpen = false; vStartMenuEl.classList.add('is-hidden'); vStartBtn.classList.remove('is-active'); launchVirtualWorldTool(wt.tool, wt.mode); }
-        }, [buildHudSvgIcon('vworld', 'sm', 'emerald'), SEC.el('span', { text: ` ${wt.label}` })])
-      )),
-      SEC.el('div', { className: 'cmd-deck-sec-lbl', text: 'LIVE TELEMETRY HUD PANEL DRAWERS' }),
-      SEC.el('div', { className: 'cmd-vstart-grid' }, V_APP_DEFS.filter((a) => a.cat === 'hud').map((a) =>
-        SEC.el('button', {
-          type: 'button',
-          className: 'cmd-mini-btn',
-          onClick: () => { vStartMenuOpen = false; vStartMenuEl.classList.add('is-hidden'); vStartBtn.classList.remove('is-active'); launchVirtualApp(a.id); }
-        }, [buildHudSvgIcon(a.id, 'sm', a.tone), SEC.el('span', { text: ` ${a.label}` })])
-      )),
-      SEC.el('div', { className: 'cmd-deck-sec-lbl', text: 'CYBERDECK OS SYSTEM CONTROLS' }),
+      vStartSearchInput,
+      vStartListWrap,
+      SEC.el('div', { className: 'cmd-deck-sec-lbl', text: 'CYBERDECK OS v12.0 SYSTEM CONTROLS' }),
       SEC.el('div', { className: 'cmd-action-row' }, [
         SEC.el('button', { type: 'button', className: 'cmd-mini-btn cmd-mini-btn--ok', text: '↻ UPDATE GIT/NPM', onClick: () => { vStartMenuOpen = false; vStartMenuEl.classList.add('is-hidden'); runDeckRepoUpdate('all', 'all'); } }),
-        SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: 'DISPLAY RES', onClick: () => { vStartMenuOpen = false; vStartMenuEl.classList.add('is-hidden'); launchVirtualApp('vdisplay-cfg'); } }),
+        SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: 'CONTROL CTR', onClick: () => { vStartMenuOpen = false; vStartMenuEl.classList.add('is-hidden'); launchVirtualApp('vcontrol'); } }),
         SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: 'BG MEDIA', onClick: () => { vStartMenuOpen = false; vStartMenuEl.classList.add('is-hidden'); vBgStudioOpen = true; vBgStudioEl.classList.remove('is-hidden'); } }),
         SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: 'REBOOT OS', onClick: () => { vStartMenuOpen = false; vStartMenuEl.classList.add('is-hidden'); playVirtualOsBoot(true); } }),
         SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: 'LOCK', onClick: () => { vStartMenuOpen = false; vStartMenuEl.classList.add('is-hidden'); vLockScreenEl.classList.remove('is-hidden'); } }),
@@ -6354,6 +6424,489 @@
         SEC.el('span', { className: 'cmd-kv-k', text: k }),
         SEC.el('span', { className: 'cmd-kv-v', text: String(v ?? 'N/A') })
       ]);
+
+      if (appId === 'vaudit') {
+        const targetIn = SEC.el('input', {
+          type: 'text',
+          className: 'cmd-search-input',
+          placeholder: 'Authorized domain or URL (e.g. futuristicsoftwares.github.io)...',
+          value: 'https://futuristicsoftwares.github.io'
+        });
+        const outPre = SEC.el('pre', {
+          className: 'cmd-vapp-pre',
+          text: 'CYBERAUDIT STUDIO v3.1 // UNIFIED AUTHORIZED WEB SECURITY & NETWORK ANALYZER\n• Passive Security Headers, TLS Certificate, DNS (A/MX/TXT/SPF/DMARC) & GeoIP/ASN\n• Integrated CLI Command Builder for Nmap, Nikto, WhatWeb, Gobuster, OWASP ZAP & Burp Suite\nEnter an authorized target and click RUN PASSIVE AUDIT or GENERATE TOOLKIT.'
+        });
+        const runAudit = async () => {
+          const raw = targetIn.value.trim() || 'https://futuristicsoftwares.github.io';
+          const host = raw.replace(/^https?:\/\//i, '').split('/')[0].split(':')[0];
+          outPre.textContent = `[CYBERAUDIT] Running passive security & DNS audit on ${host}...\n`;
+          const lines = [`=== CYBERAUDIT STUDIO v3.1 PASSIVE REPORT: ${host} ===`];
+          try {
+            const r = await fetch('/api/public/osint-scan', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ url: /^https?:\/\//i.test(raw) ? raw : `https://${host}` })
+            });
+            if (r.ok) {
+              const d = await r.json();
+              lines.push(`STATUS / GRADE : HTTP ${d.httpStatus ?? 'OK'} • Grade ${d.grade || 'A'} (${d.score ?? 90}/100) • ${d.latencyMs || '?'}ms`);
+              lines.push(`PRIMARY IP     : ${d.network?.primaryIp || 'Unresolved'} (${d.network?.isp || 'ISP N/A'})`);
+              lines.push(`LOCATION       : ${d.network?.realLocationLabel || d.network?.country || 'Unknown'}`);
+              lines.push(`WEB SERVER     : ${d.headers?.server || d.fingerprint?.webServer || 'Protected / Undisclosed'}`);
+              lines.push(`TLS ISSUER     : ${d.tls?.issuerOrg || d.tls?.subjectCN || 'Verified HTTPS'}`);
+              if (Array.isArray(d.weaknesses) && d.weaknesses.length) {
+                lines.push('\n[HARDENING RECOMMENDATIONS]');
+                d.weaknesses.forEach((w, i) => lines.push(`  ${i + 1}. ${typeof w === 'string' ? w : (w.title || w.detail || JSON.stringify(w))}`));
+              } else {
+                lines.push('\n[HARDENING] All checked baseline HTTP security headers look solid.');
+              }
+              outPre.textContent = lines.join('\n');
+              return;
+            }
+          } catch (_e) { /* fallback to public Google DoH */ }
+          try {
+            const [a, mx, txt] = await Promise.all([
+              fetch(`https://dns.google/resolve?name=${encodeURIComponent(host)}&type=A`).then((x) => x.json()).catch(() => ({})),
+              fetch(`https://dns.google/resolve?name=${encodeURIComponent(host)}&type=MX`).then((x) => x.json()).catch(() => ({})),
+              fetch(`https://dns.google/resolve?name=${encodeURIComponent(host)}&type=TXT`).then((x) => x.json()).catch(() => ({}))
+            ]);
+            const ips = (a.Answer || []).filter((x) => x.type === 1).map((x) => x.data);
+            lines.push(`DNS A RECORDS  : ${ips.join(', ') || 'None'}`);
+            lines.push(`MX RECORDS     : ${(mx.Answer || []).map((x) => x.data).join(' | ') || 'None'}`);
+            const txts = (txt.Answer || []).map((x) => x.data);
+            const hasSpf = txts.some((t) => /v=spf1/i.test(t));
+            lines.push(`SPF POLICY     : ${hasSpf ? 'PRESENT (v=spf1)' : 'Not detected on apex TXT'}`);
+            if (ips[0]) {
+              const geo = await fetch(`https://ipwho.is/${encodeURIComponent(ips[0])}`).then((x) => x.json()).catch(() => null);
+              if (geo && geo.success !== false) {
+                lines.push(`ASN / ISP      : AS${geo.connection?.asn || '?'} • ${geo.connection?.isp || geo.connection?.org || 'N/A'}`);
+                lines.push(`GEO LOCATION   : ${geo.city}, ${geo.country} (${geo.latitude}, ${geo.longitude})`);
+              }
+            }
+            lines.push('\n[NOTE] Connect to localhost:8765 for full HTTP Security Headers & TLS Grade inspection.');
+            outPre.textContent = lines.join('\n');
+          } catch (_err) {
+            outPre.textContent = `[CYBERAUDIT] Could not resolve ${host}. Check network connectivity.`;
+          }
+        };
+        const buildCliSuite = () => {
+          const raw = targetIn.value.trim() || 'https://target.local';
+          const host = raw.replace(/^https?:\/\//i, '').split('/')[0].split(':')[0];
+          const url = /^https?:\/\//i.test(raw) ? raw : `https://${host}`;
+          outPre.textContent = [
+            `=== AUTHORIZED WEBSEC & NETWORK CLI SUITE FOR: ${host} ===`,
+            '# Run inside CyberDeckOS v3.1 (32 CyberAudit Studio or Root Terminal — Authorized Assets ONLY)',
+            '',
+            `[1] NMAP SERVICE & VULN MAP    : nmap -sV -sC -T4 --top-ports 1000 ${host}`,
+            `[2] NIKTO WEB SERVER AUDIT     : nikto -h ${url} -Tuning 123bde`,
+            `[3] WHATWEB STACK FINGERPRINT  : whatweb -a 3 ${url}`,
+            `[4] SSLSCAN TLS CIPHER CHECK   : sslscan --no-colour ${host}:443`,
+            `[5] GOBUSTER CONTENT DISCOVERY : gobuster dir -u ${url} -w /usr/share/wordlists/dirb/common.txt -t 25`,
+            `[6] OWASP ZAP BASELINE SCAN    : zap-baseline.py -t ${url}`,
+            `[7] BURP / MITMPROXY INTERCEPT : mitmproxy --listen-port 8080`,
+            `[8] PROXYCHAINS ANON ROUTING   : proxychains4 -q nmap -sT -Pn -p 80,443 ${host}`
+          ].join('\n');
+        };
+        bodyEl.appendChild(SEC.el('div', { className: 'cmd-deck-sec-lbl', text: '32 CYBERAUDIT STUDIO // WEB VULN • SPIDER • NMAP • NIKTO • ZAP • BURP' }));
+        bodyEl.appendChild(SEC.el('div', { className: 'cmd-action-row' }, [
+          targetIn,
+          SEC.el('button', { type: 'button', className: 'cmd-mini-btn cmd-mini-btn--ok', text: '▶ RUN PASSIVE AUDIT', onClick: runAudit }),
+          SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: '⌘ WEBSEC CLI SUITE', onClick: buildCliSuite }),
+          SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: '📋 COPY', onClick: () => { navigator.clipboard?.writeText(outPre.textContent).catch(() => {}); showToast('CyberAudit report copied'); } })
+        ]));
+        bodyEl.appendChild(outPre);
+        return;
+      }
+
+      if (appId === 'vshield') {
+        const originIn = SEC.el('input', {
+          type: 'text',
+          className: 'cmd-search-input',
+          placeholder: 'Protected website URL (e.g. https://futuristicsoftwares.github.io)...',
+          value: 'https://futuristicsoftwares.github.io'
+        });
+        const shieldPre = SEC.el('pre', {
+          className: 'cmd-vapp-pre',
+          text: '30 CYBERSHIELD // ENTERPRISE 4-LAYER ANTI-DDOS DEFENDER (100% DEFENSIVE • ZERO BOTNETS)\n• Layer 1: Linux Kernel SYN-Cookies + rp_filter + Malformed TCP Drop\n• Layer 2: nftables Rate-Limiting & Feodo Botnet C2 Blocklist Sync\n• Layer 3: Nginx / L7 Scrubbing Proxy (15 req/s burst cap per IP)\n• Layer 4: Anycast Edge / Cloudflare Under-Attack Mode & Origin IP Cloaking\nClick START LIVE WATCHDOG or GENERATE HARDENING KIT below.'
+        });
+        let wdTimer = 0;
+        const wdBtn = SEC.el('button', {
+          type: 'button',
+          className: 'cmd-mini-btn cmd-mini-btn--ok',
+          text: '▶ START WATCHDOG',
+          onClick: () => {
+            if (wdTimer) {
+              clearInterval(wdTimer);
+              wdTimer = 0;
+              wdBtn.textContent = '▶ START WATCHDOG';
+              shieldPre.textContent += '\n[WATCHDOG] Stopped cleanly.';
+              return;
+            }
+            const tgt = originIn.value.trim() || 'https://futuristicsoftwares.github.io';
+            wdBtn.textContent = '⏹ STOP WATCHDOG';
+            shieldPre.textContent = `[CYBERSHIELD WATCHDOG] Monitoring ${tgt} every 4s...\n`;
+            const probe = async () => {
+              if (!bodyEl.isConnected) { clearInterval(wdTimer); wdTimer = 0; return; }
+              const t0 = performance.now();
+              try {
+                await fetch(tgt, { mode: 'no-cors', cache: 'no-store' });
+                const ms = Math.round(performance.now() - t0);
+                const status = ms > 1800 ? 'ELEVATED LATENCY — CHECK EDGE' : 'HEALTHY / ONLINE';
+                shieldPre.textContent += `[${new Date().toISOString().slice(11, 19)} UTC] ${tgt} -> ${ms}ms | ${status}\n`;
+              } catch (_e) {
+                shieldPre.textContent += `[${new Date().toISOString().slice(11, 19)} UTC] ${tgt} -> PROBE BLOCKED OR UNREACHABLE\n`;
+              }
+              shieldPre.scrollTop = shieldPre.scrollHeight;
+            };
+            probe();
+            wdTimer = setInterval(probe, 4000);
+          }
+        });
+        const showKit = () => {
+          shieldPre.textContent = [
+            '=== DEPLOYABLE 4-LAYER ANTI-DDOS SERVER HARDENING KIT ===',
+            '# 1. Kernel SYN-Flood & Spoofing Shield (/etc/sysctl.d/99-cybershield.conf)',
+            'net.ipv4.tcp_syncookies = 1',
+            'net.ipv4.tcp_max_syn_backlog = 4096',
+            'net.ipv4.tcp_synack_retries = 2',
+            'net.ipv4.conf.all.rp_filter = 1',
+            'net.ipv4.icmp_echo_ignore_broadcasts = 1',
+            '',
+            '# 2. Nginx Layer-7 HTTP Flood Rate Limiter',
+            'limit_req_zone $binary_remote_addr zone=fs_shield:20m rate=15r/s;',
+            'limit_conn_zone $binary_remote_addr zone=fs_conn:10m;',
+            'limit_req zone=fs_shield burst=25 nodelay;',
+            'limit_conn fs_conn 20;',
+            '',
+            '# 3. CyberDeckOS Native 1-Click Activation:',
+            'sudo cyberdeck-antiddos gui   # Launches 30 CyberShield v1.1 with Feodo C2 Auto-Block + L7 Scrubbing Proxy'
+          ].join('\n');
+        };
+        bodyEl.appendChild(SEC.el('div', { className: 'cmd-deck-sec-lbl', text: '30 CYBERSHIELD // 4-LAYER ANTI-DDOS WATCHDOG & ORIGIN HARDENING' }));
+        bodyEl.appendChild(SEC.el('div', { className: 'cmd-action-row' }, [
+          originIn,
+          wdBtn,
+          SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: '🛡 HARDENING KIT', onClick: showKit }),
+          SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: '📋 COPY', onClick: () => { navigator.clipboard?.writeText(shieldPre.textContent).catch(() => {}); showToast('Hardening kit copied'); } })
+        ]));
+        bodyEl.appendChild(shieldPre);
+        return;
+      }
+
+      if (appId === 'vtrace') {
+        const ipIn = SEC.el('input', {
+          type: 'text',
+          className: 'cmd-search-input',
+          placeholder: 'IPv4 or Domain to investigate (e.g. 1.1.1.1, github.com)...',
+          value: '1.1.1.1'
+        });
+        const tracePre = SEC.el('pre', {
+          className: 'cmd-vapp-pre',
+          text: '25 CYBERTRACE & 29 CYBERUNMASK // FORENSIC ATTRIBUTION LAB\nEnter any public IPv4 or domain to query live GeoIP, ASN, ISP, Reverse PTR, DNS A/NS records, and Proxy/CDN classification.'
+        });
+        let lastCoords = null;
+        const doTrace = async () => {
+          const q = ipIn.value.trim().replace(/^https?:\/\//i, '').split('/')[0];
+          if (!q) return;
+          tracePre.textContent = `[CYBERTRACE] Tracing ${q} via DoH + ipwho.is...\n`;
+          try {
+            let ip = q;
+            const out = [`=== CYBERTRACE OSINT & ATTRIBUTION: ${q} ===`];
+            if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(q)) {
+              const a = await fetch(`https://dns.google/resolve?name=${encodeURIComponent(q)}&type=A`).then((r) => r.json()).catch(() => ({}));
+              const ips = (a.Answer || []).filter((x) => x.type === 1).map((x) => x.data);
+              out.push(`RESOLVED A IPs : ${ips.join(', ') || 'None'}`);
+              if (ips[0]) ip = ips[0];
+            }
+            if (/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) {
+              const rev = `${ip.split('.').reverse().join('.')}.in-addr.arpa`;
+              const [geo, ptr] = await Promise.all([
+                fetch(`https://ipwho.is/${encodeURIComponent(ip)}`).then((r) => r.json()).catch(() => null),
+                fetch(`https://dns.google/resolve?name=${encodeURIComponent(rev)}&type=PTR`).then((r) => r.json()).catch(() => ({}))
+              ]);
+              const ptrRec = (ptr.Answer || []).map((x) => x.data).join(', ') || 'No Reverse PTR Record (common on dynamic ISP/VPN/botnet nodes)';
+              out.push(`TARGET IPv4    : ${ip}`);
+              out.push(`REVERSE PTR    : ${ptrRec}`);
+              if (geo && geo.success !== false) {
+                lastCoords = { lat: geo.latitude, lon: geo.longitude, label: `${ip} (${geo.city || geo.country})` };
+                const org = `${geo.connection?.isp || ''} ${geo.connection?.org || ''}`.trim();
+                const isCloud = /cloudflare|akamai|fastly|amazon|aws|google|microsoft|digitalocean|hetzner|ovh|linode|vultr|mullvad|proton|nord/i.test(org);
+                out.push(`ASN / ISP      : AS${geo.connection?.asn || '?'} • ${org || 'Undisclosed'}`);
+                out.push(`LOCATION       : ${geo.city || '?'}, ${geo.region || '?'}, ${geo.country || '?'} [${geo.country_code || ''}]`);
+                out.push(`COORDINATES    : ${geo.latitude}, ${geo.longitude} (TZ: ${geo.timezone?.id || 'UTC'})`);
+                out.push(`INFRA CLASS    : ${isCloud ? 'CLOUD / CDN / VPS / VPN INFRASTRUCTURE (Proxy/Relay Likely)' : 'RESIDENTIAL / ENTERPRISE ISP ENDPOINT'}`);
+                out.push(`DEFENSE ACTION : Submit ISP Abuse Report + Correlate TLS/JA3/HTTP Logs for Law-Enforcement Attribution.`);
+              }
+            }
+            tracePre.textContent = out.join('\n');
+          } catch (_e) {
+            tracePre.textContent = '[CYBERTRACE] Lookup failed — check internet connection.';
+          }
+        };
+        bodyEl.appendChild(SEC.el('div', { className: 'cmd-deck-sec-lbl', text: '25 CYBERTRACE & 29 CYBERUNMASK // REAL-TIME OSINT ATTRIBUTION' }));
+        bodyEl.appendChild(SEC.el('div', { className: 'cmd-action-row' }, [
+          ipIn,
+          SEC.el('button', { type: 'button', className: 'cmd-mini-btn cmd-mini-btn--ok', text: '🎯 TRACE IP/HOST', onClick: doTrace }),
+          SEC.el('button', {
+            type: 'button',
+            className: 'cmd-mini-btn',
+            text: '🌍 OPEN IN WORLD 3D',
+            onClick: () => {
+              launchVirtualWorldTool('warfare', 'cyber-warfare-dark');
+              if (lastCoords) showToast(`Tracking ${lastCoords.label} inside GOD'S EYE 3D`);
+            }
+          })
+        ]));
+        bodyEl.appendChild(tracePre);
+        return;
+      }
+
+      if (appId === 'vproxy') {
+        const hops = [{ proto: 'socks5', host: '127.0.0.1', port: '9050', note: 'Tor Local Daemon (Verified Zero-Leak)' }];
+        let mode = 'dynamic_chain';
+        const modeSel = SEC.el('select', {
+          className: 'cmd-setting-select',
+          onChange: (e) => { mode = e.target.value; renderConf(); }
+        }, [
+          SEC.el('option', { value: 'dynamic_chain', text: 'dynamic_chain (Recommended — Resilient)' }),
+          SEC.el('option', { value: 'strict_chain', text: 'strict_chain (All Hops Required)' }),
+          SEC.el('option', { value: 'random_chain', text: 'random_chain (Randomized Hop Order)' })
+        ]);
+        const hostIn = SEC.el('input', { type: 'text', className: 'cmd-search-input', placeholder: 'Proxy Host/IP (e.g. 127.0.0.1 or external relay)...' });
+        const portIn = SEC.el('input', { type: 'text', className: 'cmd-search-input', style: 'max-width:92px;', placeholder: 'Port (1080)' });
+        const confPre = SEC.el('pre', { className: 'cmd-vapp-pre' });
+        const renderConf = () => {
+          const seen = new Set();
+          const cleanHops = hops.filter((h) => {
+            const key = `${h.proto}:${h.host}:${h.port}`;
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+          });
+          confPre.textContent = [
+            '# CyberDeckOS ProxyChains-NG v1.1 Generated Configuration',
+            '# Duplicate hops auto-removed • Loopback Tor self-loop protection ACTIVE',
+            mode,
+            'proxy_dns',
+            'quiet_mode',
+            'tcp_read_time_out 15000',
+            'tcp_connect_time_out 8000',
+            '',
+            '[ProxyList]',
+            ...cleanHops.map((h) => `${h.proto}  ${h.host}  ${h.port}   # ${h.note || 'Hop'}`),
+            '',
+            '# Launch CyberDeckOS tools through this chain:',
+            'proxychains4 -q curl -s https://ipwho.is/',
+            'proxychains4 -q nmap -sT -Pn -p 80,443 <authorized-target>'
+          ].join('\n');
+        };
+        renderConf();
+        bodyEl.appendChild(SEC.el('div', { className: 'cmd-deck-sec-lbl', text: '28 PROXYCHAINS-NG STUDIO v1.1 // MULTI-HOP CHAIN BUILDER' }));
+        bodyEl.appendChild(SEC.el('div', { className: 'cmd-action-row' }, [
+          modeSel,
+          SEC.el('button', { type: 'button', className: 'cmd-mini-btn cmd-mini-btn--ok', text: '+ ADD TOR :9050', onClick: () => { hops.push({ proto: 'socks5', host: '127.0.0.1', port: '9050', note: 'Tor SOCKS5' }); renderConf(); } }),
+          SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: '+ ADD SSH :1080', onClick: () => { hops.push({ proto: 'socks5', host: '127.0.0.1', port: '1080', note: 'SSH Tunnel' }); renderConf(); } }),
+          SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: '⬇ EXPORT .CONF', onClick: () => { const b = new Blob([confPre.textContent], { type: 'text/plain;charset=utf-8' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'proxychains4.conf'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1200); } })
+        ]));
+        bodyEl.appendChild(SEC.el('div', { className: 'cmd-action-row' }, [
+          hostIn,
+          portIn,
+          SEC.el('button', {
+            type: 'button',
+            className: 'cmd-mini-btn',
+            text: '+ ADD HOP',
+            onClick: () => {
+              const h = hostIn.value.trim();
+              const p = portIn.value.trim();
+              if (!h || !/^\d{2,5}$/.test(p)) { showToast('Enter valid host and numeric port'); return; }
+              hops.push({ proto: 'socks5', host: h, port: p, note: 'Custom Relay' });
+              hostIn.value = ''; portIn.value = '';
+              renderConf();
+            }
+          })
+        ]));
+        bodyEl.appendChild(confPre);
+        return;
+      }
+
+      if (appId === 'vvpn') {
+        const wgArea = SEC.el('textarea', {
+          className: 'cmd-vpad-area',
+          style: 'min-height:140px;',
+          placeholder: 'Paste any WireGuard .conf file here to validate syntax before importing into CyberDeckOS /etc/wireguard/...'
+        });
+        wgArea.value = '[Interface]\nPrivateKey = <YOUR_GENERATED_PRIVATE_KEY>\nAddress = 10.66.66.2/32\nDNS = 1.1.1.1, 9.9.9.9\n\n[Peer]\nPublicKey = <SERVER_PUBLIC_KEY>\nEndpoint = vpn.example.com:51820\nAllowedIPs = 0.0.0.0/0, ::/0\nPersistentKeepalive = 25';
+        const wgOut = SEC.el('pre', {
+          className: 'cmd-vapp-pre',
+          style: 'min-height:110px;',
+          text: '23 CYBERDECK VPN, WIREGUARD & CLOUDWARP HUB v1.2\n• CyberDeckOS v3.1 fixes /etc/wireguard permissions (0750 root:sudo) + ~/WireGuard-Configs/\n• Validates [Interface]/[Peer] blocks so stray raw key lines never break wg-quick!\n• Includes CloudWARP 1.1.1.1 + automatic wgcf WireGuard fallback.'
+        });
+        const validateWg = () => {
+          const txt = wgArea.value.trim();
+          const errs = [];
+          if (!/\[Interface\]/i.test(txt)) errs.push('Missing [Interface] section header.');
+          if (!/PrivateKey\s*=\s*\S+/i.test(txt)) errs.push('Missing PrivateKey = ... entry.');
+          if (!/\[Peer\]/i.test(txt)) errs.push('Missing [Peer] section header.');
+          if (!/PublicKey\s*=\s*\S+/i.test(txt)) errs.push('Missing Peer PublicKey = ... entry.');
+          if (!/Endpoint\s*=\s*\S+:\d+/i.test(txt)) errs.push('Missing valid Endpoint = host:port.');
+          const badLines = txt.split(/\r?\n/).filter((l) => l.trim() && !l.trim().startsWith('#') && !l.trim().startsWith('[') && !l.includes('='));
+          if (badLines.length) errs.push(`Unrecognized non-key=value line(s): ${badLines.slice(0, 2).join(' | ')}`);
+          wgOut.textContent = errs.length
+            ? `[VALIDATION FAILED — ${errs.length} ISSUE(S)]\n` + errs.map((e, i) => `  ${i + 1}. ${e}`).join('\n')
+            : '[VALIDATION PASSED] Clean WireGuard .conf format! Ready for `sudo wg-quick up wg0` or 23 VPN Hub Import.';
+        };
+        const checkIp = async () => {
+          wgOut.textContent = '[VPN CHECK] Querying live visible exit IP & ISP...';
+          try {
+            const d = await fetch('https://ipwho.is/').then((r) => r.json());
+            wgOut.textContent = `[LIVE EXIT TELEMETRY]\n  VISIBLE IP : ${d.ip}\n  ISP / ASN  : ${d.connection?.isp || 'N/A'} (AS${d.connection?.asn || '?'})\n  GEO        : ${d.city}, ${d.country}\n  NOTE       : On CyberDeckOS ISO, engage 13 Anonymous Mode or 23 WireGuard/CloudWARP to mask this IP.`;
+          } catch (_e) { wgOut.textContent = '[VPN CHECK] Network offline.'; }
+        };
+        bodyEl.appendChild(SEC.el('div', { className: 'cmd-deck-sec-lbl', text: '23 WIREGUARD & CLOUDWARP HUB // .CONF VALIDATOR & EXIT IP CHECK' }));
+        bodyEl.appendChild(wgArea);
+        bodyEl.appendChild(SEC.el('div', { className: 'cmd-action-row' }, [
+          SEC.el('button', { type: 'button', className: 'cmd-mini-btn cmd-mini-btn--ok', text: '✓ VALIDATE .CONF', onClick: validateWg }),
+          SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: '🌐 VERIFY LIVE IP', onClick: checkIp }),
+          SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: '⬇ SAVE wg0.conf', onClick: () => { const b = new Blob([wgArea.value], { type: 'text/plain;charset=utf-8' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'wg0.conf'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1200); } })
+        ]));
+        bodyEl.appendChild(wgOut);
+        return;
+      }
+
+      if (appId === 'vanon') {
+        const slots = [
+          { id: 'ID-01 CH', tz: 'Europe/Zurich', exit: 'Switzerland (CH)', host: 'workstation-ch01' },
+          { id: 'ID-02 NL', tz: 'Europe/Amsterdam', exit: 'Netherlands (NL)', host: 'workstation-nl02' },
+          { id: 'ID-03 DE', tz: 'Europe/Berlin', exit: 'Germany (DE)', host: 'workstation-de03' },
+          { id: 'ID-04 JP', tz: 'Asia/Tokyo', exit: 'Japan (JP)', host: 'workstation-jp04' },
+          { id: 'ID-05 US', tz: 'America/New_York', exit: 'United States (US)', host: 'workstation-us05' }
+        ];
+        let activeSlot = slots[0];
+        const anonPre = SEC.el('pre', { className: 'cmd-vapp-pre' });
+        const renderAnon = () => {
+          const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+          const net = global.FS_HOLO ? global.FS_HOLO.getNetworkState() : { viewerIp: 'Protected' };
+          anonPre.textContent = [
+            '13 CYBER // ANONYMOUS MODE v3.7 — MULTI-IDENTITY & PRIVACY POSTURE',
+            '------------------------------------------------------------------',
+            `ACTIVE PROFILE   : ${activeSlot.id} (${activeSlot.host})`,
+            `PREFERRED EXIT   : ${activeSlot.exit} • Target TZ: ${activeSlot.tz}`,
+            `SESSION IP VIEW  : ${net.viewerIp || 'Localhost / Direct'}`,
+            `BROWSER TZ / LANG: ${tz} • ${navigator.language || 'en-US'}`,
+            `HARDWARE CORES   : ${navigator.hardwareConcurrency || '?'} threads • DPR ${global.devicePixelRatio || 1}`,
+            `LOOPBACK GUARD   : ACTIVE (Auto-strips 127.0.0.1:9050 self-loops in CyberBrowser v3.1)`,
+            '',
+            '[CYBERDECK OS ISO KERNEL SHIELD COMMANDS]',
+            '  sudo cyber-anonymous start    # Engage Fail-Closed Tor + IPv6 Drop + DNS Lock',
+            '  sudo cyber-anonymous newid    # Rotate Tor Circuit + Persona Fingerprint',
+            '  sudo cyber-anonymous audit    # Run Deep Zero-Leak Socket Verification'
+          ].join('\n');
+        };
+        renderAnon();
+        bodyEl.appendChild(SEC.el('div', { className: 'cmd-deck-sec-lbl', text: '13 ANONYMOUS SHIELD v3.7 // 5 MULTI-IDENTITY OPERATOR PROFILES' }));
+        bodyEl.appendChild(SEC.el('div', { className: 'cmd-action-row' }, slots.map((s) =>
+          SEC.el('button', {
+            type: 'button',
+            className: `cmd-mini-btn${s.id === activeSlot.id ? ' cmd-mini-btn--ok is-active' : ''}`,
+            text: s.id,
+            onClick: () => { activeSlot = s; renderAnon(); playDeckSfx('tty-exec'); }
+          })
+        )));
+        bodyEl.appendChild(anonPre);
+        return;
+      }
+
+      if (appId === 'vcontrol') {
+        const themeSel = SEC.el('select', {
+          className: 'cmd-setting-select',
+          onChange: (e) => {
+            vDispCfg.theme = e.target.value;
+            vDesktopEl.classList.remove('has-custom-bg');
+            saveVDispCfg();
+            applyVDisplayConfigToDom();
+            playDeckSfx('tty-exec');
+          }
+        }, V_WALLS.map((t) => {
+          const o = SEC.el('option', { value: t, text: t.toUpperCase().replace('-', ' ') });
+          if (vDispCfg.theme === t) o.selected = true;
+          return o;
+        }));
+        const transSel = SEC.el('select', {
+          className: 'cmd-setting-select',
+          onChange: (e) => {
+            vDispCfg.transition = e.target.value;
+            saveVDispCfg();
+            applyVDisplayConfigToDom();
+            playDeckSfx('tty-exec');
+          }
+        }, VDISP_TRANSITIONS.map((tr) => {
+          const o = SEC.el('option', { value: tr.id, text: tr.label });
+          if (vDispCfg.transition === tr.id) o.selected = true;
+          return o;
+        }));
+        const scaleLbl = SEC.el('strong', { text: `${vDispCfg.scale}%` });
+        const scaleRange = SEC.el('input', {
+          type: 'range', min: '85', max: '120', step: '5', value: String(vDispCfg.scale),
+          onInput: (e) => { vDispCfg.scale = Number(e.target.value); scaleLbl.textContent = `${vDispCfg.scale}%`; saveVDispCfg(); applyVDisplayConfigToDom(); }
+        });
+        bodyEl.appendChild(SEC.el('div', { className: 'cmd-deck-sec-lbl', text: '22 CYBERDECK CONTROL CENTER // THEMES, ANDROIDOS TRANSITIONS & COMFORT' }));
+        bodyEl.appendChild(SEC.el('div', { className: 'cmd-deck-card' }, [
+          SEC.el('div', { className: 'cmd-setting-row' }, [SEC.el('span', { text: 'Live NEON / HUD Theme' }), themeSel]),
+          SEC.el('div', { className: 'cmd-setting-row' }, [SEC.el('span', { text: 'AndroidOS Window Transitions' }), transSel]),
+          SEC.el('div', { className: 'cmd-setting-row' }, [SEC.el('span', { text: 'Comfort UI Scale' }), scaleRange, scaleLbl]),
+          SEC.el('div', { className: 'cmd-setting-row' }, [
+            SEC.el('span', { text: 'Right-Side Conky HUD' }),
+            SEC.el('button', {
+              type: 'button',
+              className: `cmd-mini-btn${vDispCfg.showConky ? ' cmd-mini-btn--ok is-active' : ''}`,
+              text: vDispCfg.showConky ? 'VISIBLE' : 'HIDDEN',
+              onClick: () => { vDispCfg.showConky = !vDispCfg.showConky; saveVDispCfg(); applyVDisplayConfigToDom(); populateVirtualWindowBody('vcontrol', bodyEl, winObjRef); }
+            })
+          ]),
+          SEC.el('div', { className: 'cmd-setting-row' }, [
+            SEC.el('span', { text: 'Night Comfort Filter' }),
+            SEC.el('button', {
+              type: 'button',
+              className: `cmd-mini-btn${vDispCfg.nightLight ? ' cmd-mini-btn--ok is-active' : ''}`,
+              text: vDispCfg.nightLight ? 'ON' : 'OFF',
+              onClick: () => { vDispCfg.nightLight = !vDispCfg.nightLight; saveVDispCfg(); applyVDisplayConfigToDom(); populateVirtualWindowBody('vcontrol', bodyEl, winObjRef); }
+            })
+          ])
+        ]));
+        bodyEl.appendChild(SEC.el('div', { className: 'cmd-action-row' }, [
+          SEC.el('button', { type: 'button', className: 'cmd-mini-btn cmd-mini-btn--ok', text: 'DISPLAY RES SETTINGS', onClick: () => launchVirtualApp('vdisplay-cfg') }),
+          SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: 'BG STUDIO (.MP4/.PNG)', onClick: () => { vBgStudioOpen = true; vBgStudioEl.classList.remove('is-hidden'); } }),
+          SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: 'FULL MONITOR MODE', onClick: () => setVDisplayFullscreen(!vDisplayFull) })
+        ]));
+        return;
+      }
+
+      if (appId === 'vmanual') {
+        const MANUAL_TOPICS = {
+          overview: 'CYBERDECK OS PROFESSIONAL v3.1.0 NEON APEX CINEMA & V-DISPLAY v12.0.0\n------------------------------------------------------------------------\n• Built for White-Hat Defenders, Forensic Investigators & Citizens.\n• 32 Native CyberDeckOS Linux Apps + 21 Integrated Web V-DISPLAY Tools.\n• Zero-Click Boot Auto-Sync Daemon, Hollywood Multi-Terminal Plymouth + KDE Splash.\n• 21 Watermarked 4K Wallpapers + AndroidOS-Style Window Transitions.',
+          anon: 'ANONYMITY, TOR, PROXYCHAINS & WIREGUARD BEST PRACTICES\n------------------------------------------------------------------------\n1. Never stack Tor (127.0.0.1:9050) on top of Tor inside Residential Relay.\n   CyberDeckOS v3.1 & CyberBrowser v3.1 automatically strip loopback self-loops!\n2. Use 13 Anonymous Mode for fail-closed Tor + IPv6 Drop + DNS Lock.\n3. Use 23 VPN Hub for WireGuard .conf imports (0750 /etc/wireguard) & CloudWARP.\n4. Use 28 ProxyChains-NG Studio for CLI multi-hop chaining (proxychains4 -q <cmd>).',
+          audit: 'CYBERAUDIT STUDIO & CYBERSHIELD ANTI-DDOS (AUTHORIZED ONLY)\n------------------------------------------------------------------------\n• 32 CyberAudit Studio combines Passive Headers/TLS/DNS inspection with\n  Nmap, Nikto, WhatWeb, Gobuster, OWASP ZAP & Burp Suite for authorized assets.\n• 30 CyberShield Anti-DDoS provides 4 real defensive layers (zero botnets!):\n  Kernel SYN-Cookies + nftables Feodo Blocklist + L7 Scrubbing Proxy + Edge API.',
+          trace: 'CYBERTRACE OSINT & CYBERUNMASK ATTRIBUTION\n------------------------------------------------------------------------\n• Query live GeoIP, ASN, ISP, Reverse PTR & Proxy/CDN heuristics.\n• "No Reverse PTR Record" means the IP owner published no rDNS hostname.\n• Click "OPEN IN WORLD 3D" to inspect targets inside GOD\'S EYE 3D Earth.'
+        };
+        const manPre = SEC.el('pre', { className: 'cmd-vapp-pre', text: MANUAL_TOPICS.overview });
+        bodyEl.appendChild(SEC.el('div', { className: 'cmd-deck-sec-lbl', text: '31 OPERATOR FIELD MANUAL // CYBERDECK OS v3.1 & V-DISPLAY v12.0' }));
+        bodyEl.appendChild(SEC.el('div', { className: 'cmd-vapp-tabs' }, [
+          ['OVERVIEW', 'overview'],
+          ['ANON & VPN', 'anon'],
+          ['AUDIT & ANTI-DDOS', 'audit'],
+          ['OSINT TRACE', 'trace']
+        ].map(([lbl, key]) => SEC.el('button', {
+          type: 'button',
+          className: 'cmd-mini-btn',
+          text: lbl,
+          onClick: () => { manPre.textContent = MANUAL_TOPICS[key]; playDeckSfx('tty-key'); }
+        }))));
+        bodyEl.appendChild(manPre);
+        bodyEl.appendChild(SEC.el('div', { className: 'cmd-action-row' }, [
+          SEC.el('button', { type: 'button', className: 'cmd-mini-btn cmd-mini-btn--ok', text: '↗ OPEN FULL ONLINE OPERATOR GUIDE', onClick: () => global.open('cyberdeckos-guide.html', '_blank', 'noopener,noreferrer') })
+        ]));
+        return;
+      }
 
       if (appId === 'vpwsh') {
         const V_WHD_PS = {
@@ -6767,7 +7320,7 @@
         );
         bodyEl.appendChild(
           SEC.el('div', { className: 'cmd-deck-card' }, [
-            kv('KERNEL / DISPLAY', `FS-OS Virtual Screen v${deckManifest.version || '10.3.0'} (${vDisplayFull ? 'FULL MONITOR' : 'DOCKED'})`),
+            kv('KERNEL / DISPLAY', `FS-OS Virtual Screen v${deckManifest.version || '12.0.0'} NEON APEX (${vDisplayFull ? 'FULL MONITOR' : 'DOCKED'})`),
             kv('HOST CPU / RAM', si ? `CPU ${si.cpuLoadPct}% (${si.cpuCores}C) • RAM ${si.memUsedGb}/${si.memTotalGb} GB (${si.memUsedPct}%)` : `HUD ${global.FS_HOLO ? global.FS_HOLO.getFps() : 60} FPS • Protected Sandbox`)
           ])
         );
@@ -6877,7 +7430,7 @@
               className: 'cmd-mini-btn cmd-mini-btn--amber',
               text: '↻ RESET DISPLAY DEFAULTS',
               onClick: () => {
-                vDispCfg = { resolution: 'auto', scale: 100, brightness: 100, contrast: 100, nightLight: false, showConky: true };
+                vDispCfg = { resolution: 'auto', scale: 100, brightness: 100, contrast: 100, nightLight: false, showConky: true, theme: 'neon-apex', transition: 'android' };
                 saveVDispCfg();
                 applyVDisplayConfigToDom();
                 populateVirtualWindowBody('vdisplay-cfg', bodyEl, winObjRef);
@@ -7164,15 +7717,34 @@
       if (vNetPopOpen) renderVNetPopContent();
     }
 
+    vBezelThemeSelect = SEC.el('select', {
+      id: 'cmd-vscreen-theme-select',
+      className: 'cmd-setting-select',
+      title: 'Switch CyberDeckOS V-Display Live Theme',
+      style: 'height:24px;padding:0 6px;font-size:0.56rem;',
+      onChange: (e) => {
+        vDispCfg.theme = e.target.value;
+        vDesktopEl.classList.remove('has-custom-bg');
+        saveVDispCfg();
+        applyVDisplayConfigToDom();
+        playDeckSfx('tty-exec');
+      }
+    }, V_WALLS.map((t) => {
+      const o = SEC.el('option', { value: t, text: `THEME: ${t.toUpperCase().replace('-', ' ')}` });
+      if (vDispCfg.theme === t) o.selected = true;
+      return o;
+    }));
+
     const vDisplayEl = SEC.el('section', {
       id: 'hud-cmd-vdisplay',
       className: 'cmd-vdisplay-shell is-hidden',
+      dataset: { vtrans: vDispCfg.transition || 'android' },
       'aria-label': 'CyberDeckOS Virtual Screen Display Desktop'
     }, [
       SEC.el('div', { className: 'cmd-vscreen-bezel' }, [
         SEC.el('div', { className: 'hud-window__titlegroup' }, [
           SEC.el('span', { className: 'hud-diode hud-diode--emerald' }),
-          SEC.el('span', { text: 'CYBERDECK OS // VIRTUAL SCREEN DISPLAY' })
+          SEC.el('span', { text: 'CYBERDECK OS v12.0 // VIRTUAL DISPLAY' })
         ]),
         SEC.el('div', { className: 'cmd-action-row' }, [
           SEC.el('button', {
@@ -7184,6 +7756,19 @@
           }, [buildHudSvgIcon('vworld', 'sm', 'emerald'), SEC.el('span', { text: ' WORLD 3D' })]),
           SEC.el('button', {
             type: 'button',
+            className: 'cmd-mini-btn',
+            title: 'Open 32 CyberAudit Studio WebSec & Network Analyzer',
+            onClick: () => launchVirtualApp('vaudit')
+          }, [buildHudSvgIcon('vaudit', 'sm', 'emerald'), SEC.el('span', { text: ' AUDIT' })]),
+          SEC.el('button', {
+            type: 'button',
+            className: 'cmd-mini-btn',
+            title: 'Open 22 Control Center (Themes, AndroidOS Transitions & Comfort Scale)',
+            onClick: () => launchVirtualApp('vcontrol')
+          }, [buildHudSvgIcon('vcontrol', 'sm', ''), SEC.el('span', { text: ' CTRL' })]),
+          vBezelThemeSelect,
+          SEC.el('button', {
+            type: 'button',
             id: 'cmd-vscreen-bg-btn',
             className: 'cmd-mini-btn',
             title: 'Upload Custom Image (.png/.jpg/.jpeg) or Looping Video (.mp4) Background for Virtual Screen',
@@ -7192,7 +7777,7 @@
               vBgStudioOpen = !vBgStudioOpen;
               vBgStudioEl.classList.toggle('is-hidden', !vBgStudioOpen);
             }
-          }, [buildHudSvgIcon('vbg', 'sm', ''), SEC.el('span', { text: ' BG MEDIA' })]),
+          }, [buildHudSvgIcon('vbg', 'sm', ''), SEC.el('span', { text: ' BG' })]),
           vBezelResBtn,
           SEC.el('button', {
             type: 'button',

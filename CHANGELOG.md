@@ -5,6 +5,19 @@ Format adheres to [Keep a Changelog](https://keepachangelog.com/) and [Semantic 
 
 ---
 
+## [3.1.1] — 2026-12-29 12:30:00 +08:00 (CyberDeckOS PROFESSIONAL — "NEON APEX CINEMA" Complete Packed Hybrid BIOS+UEFI ISO + VirtualDisplay v3.1.0 + Website V-DISPLAY v12.0.0)
+
+### Added & Packed
+- **Upgraded `07 Virtual Display` (`FuturisticSoftwares/VirtualDisplay v3.1.0 NEON APEX`):**
+  - Redesigned with comfortable glass HUD cards, smooth AndroidOS window open transitions (`Hyper`, `Android Smooth`, `Cinematic`, `Instant`), 6 live NEON/CyberNEON/Hacker/Synthwave/Orbital/Stealth themes in the top bezel, and a live searchable Start Menu.
+  - Added 7 new built-in CyberDeckOS tools inside Virtual Display (20 total apps): `CyberAudit Studio`, `CyberShield Anti-DDoS`, `CyberTrace OSINT`, `ProxyChains-NG`, `VPN / WireGuard`, `Control Center`, and `Field Manual`.
+- **Synchronized `CyberWorld 3D` Embedded Bundle (`apps/world-3d/bundle/`):**
+  - Updated with `hud-shell.js` & `components.css` `v12.0.0 NEON APEX` (21 integrated website V-DISPLAY tools, 3.2s fast boot, 6 live themes, AndroidOS transitions).
+- **Complete Reproducible Hybrid BIOS+UEFI ISO Remaster (`scripts/build-cyberdeckos-v3.1.0-iso-remaster.sh`):**
+  - Rebuilds `live/initrd.img` inside chroot with Plymouth `v3.1.0` Hollywood Multi-Terminal Pop-Out sprites (`lsinitramfs` verified), injects all 32 native apps, `CyberConky v3.5.2`, `CyberBrowser v3.1.0`, `CyberDeckOS-SplashScreen v3.1.0`, `VirtualDisplay v3.1.0`, 21 watermarked wallpapers, 10 modular HUD SVGs, v3.0.0 BIOS/UEFI/GRUB splash images, permanent anti-boot-freeze guards, universal video/GIF/image codecs, and preserves exact Hybrid BIOS+UEFI El Torito boot metadata.
+
+---
+
 ## [3.1.0] — 2026-12-29 12:12:00 +08:00 (CyberDeckOS PROFESSIONAL — "NEON APEX CINEMA": Hollywood Sci-Fi Multi-Terminal Pop-Out Plymouth & KDE Boot Animations + Permanent Anti-Boot-Freeze Guard)
 
 ### Added & Fixed
