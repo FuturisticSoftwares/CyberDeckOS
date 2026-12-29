@@ -206,9 +206,11 @@ cp -f "${CD_ROOT}/scripts/cyberdeck-transitions.sh"  "${SQ_ROOT}/usr/local/bin/c
 cp -f "${CD_ROOT}/scripts/cyberdeck-gpu-autodriver.sh" "${SQ_ROOT}/usr/local/bin/cyberdeck-gpu-detect"
 cp -f "${CD_ROOT}/backend/cyberdeck-optimize.sh"     "${SQ_ROOT}/usr/local/bin/cyberdeck-optimize"
 cp -f "${CD_ROOT}/scripts/cyberdeckos-optimize.sh"   "${SQ_ROOT}/usr/local/bin/cyberdeckos-optimize.sh"
+cp -f "${CD_ROOT}/scripts/cyberdeckos-ultra-optimize.sh" "${SQ_ROOT}/usr/local/bin/cyberdeckos-ultra-optimize.sh"
 cp -f "${CD_ROOT}/scripts/cyberdeck-install-steam.sh" "${SQ_ROOT}/usr/local/bin/cyberdeck-install-steam"
 cp -f "${CD_ROOT}/scripts/cyberdeckos-optimize.sh"   "${SQ_ROOT}/etc/skel/cyberdeckos-optimize.sh"
-[[ -d "${SQ_ROOT}/home/whitehat" ]] && cp -f "${CD_ROOT}/scripts/cyberdeckos-optimize.sh" "${SQ_ROOT}/home/whitehat/cyberdeckos-optimize.sh" || true
+cp -f "${CD_ROOT}/scripts/cyberdeckos-ultra-optimize.sh" "${SQ_ROOT}/etc/skel/cyberdeckos-ultra-optimize.sh"
+[[ -d "${SQ_ROOT}/home/whitehat" ]] && cp -f "${CD_ROOT}/scripts/cyberdeckos-optimize.sh" "${SQ_ROOT}/home/whitehat/cyberdeckos-optimize.sh" && cp -f "${CD_ROOT}/scripts/cyberdeckos-ultra-optimize.sh" "${SQ_ROOT}/home/whitehat/cyberdeckos-ultra-optimize.sh" || true
 cp -f "${CD_ROOT}/backend/security/cyberdeck-firewall-auto.sh" "${SQ_ROOT}/usr/local/bin/cyberdeck-firewall-auto"
 
 # Create all clean /usr/local/bin wrappers
@@ -278,8 +280,10 @@ chmod +x \
   "${SQ_ROOT}/usr/local/bin/cyberdeck-gpu-detect" \
   "${SQ_ROOT}/usr/local/bin/cyberdeck-optimize" \
   "${SQ_ROOT}/usr/local/bin/cyberdeckos-optimize.sh" \
+  "${SQ_ROOT}/usr/local/bin/cyberdeckos-ultra-optimize.sh" \
   "${SQ_ROOT}/usr/local/bin/cyberdeck-install-steam" \
   "${SQ_ROOT}/etc/skel/cyberdeckos-optimize.sh" \
+  "${SQ_ROOT}/etc/skel/cyberdeckos-ultra-optimize.sh" \
   "${SQ_ROOT}/usr/local/bin/cyberdeck-firewall-auto" \
   "${SQ_ROOT}/usr/local/bin/cyberdeck-theme" \
   "${SQ_ROOT}/opt/cyberdeck/cyber-anonymous-mode/cyber-anonymous-mode.sh" \
@@ -482,7 +486,7 @@ for pkg in gamemode wireguard-tools openvpn openresolv tor-geoipdb proxychains4 
            nikto whatweb sslscan gobuster ffuf dirb \
            mpv vlc ffmpeg gstreamer1.0-libav gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly \
            gwenview webp-pixbuf-loader qt6-image-formats-plugins libheif1 \
-           zram-tools earlyoom preload; do
+           zram-tools earlyoom preload apparmor apparmor-utils htop iotop sysstat; do
   if ! dpkg -s "$pkg" >/dev/null 2>&1; then
     apt-cache show "$pkg" >/dev/null 2>&1 && apt-get install -y --no-install-recommends "$pkg" || true
   fi

@@ -1,0 +1,83 @@
+# =============================================================================
+# CyberDeckOS PROFESSIONAL v3.2.0 — Debian 13 (trixie) live-build Package List
+# Pre-installs KDE Plasma 6, Defensive CyberSec, Forensics, Network Analysis,
+# Performance Daemons, AppArmor Hardening, Media Codecs & Feral GameMode.
+# =============================================================================
+
+# --- KDE Plasma 6 Desktop & Holographic Core ---
+kde-plasma-desktop
+sddm
+konsole
+dolphin
+kate
+gwenview
+plymouth
+plymouth-themes
+python3-pyqt6
+python3-pyqt6.qtwebengine
+
+# --- Cybersecurity, Network Analysis & Authorized Auditing ---
+nmap
+wireshark
+tshark
+tcpdump
+nikto
+whatweb
+sslscan
+gobuster
+ffuf
+dirb
+john
+hashcat
+lynis
+ufw
+firejail
+bubblewrap
+
+# --- Digital Forensics & Incident Response (DFIR) ---
+sleuthkit
+foremost
+binwalk
+exiftool
+yara
+whois
+dnsutils
+traceroute
+mtr-tiny
+
+# --- Privacy, VPN & Anonymity Stack ---
+wireguard-tools
+openvpn
+openresolv
+tor
+tor-geoipdb
+proxychains4
+torsocks
+
+# --- Performance, Memory, Hardening & Monitoring ---
+zram-tools
+earlyoom
+preload
+irqbalance
+apparmor
+apparmor-utils
+htop
+iotop
+sysstat
+curl
+git
+jq
+
+# --- Gaming & Universal Media Codecs ---
+gamemode
+vulkan-tools
+mpv
+vlc
+ffmpeg
+gstreamer1.0-libav
+gstreamer1.0-plugins-good
+gstreamer1.0-plugins-bad
+gstreamer1.0-plugins-ugly
+webp-pixbuf-loader
+qt6-image-formats-plugins
+libheif1

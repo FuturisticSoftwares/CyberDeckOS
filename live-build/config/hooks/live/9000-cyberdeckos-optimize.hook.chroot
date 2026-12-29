@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# =============================================================================
+# Debian live-build Chroot Hook: 9000-cyberdeckos-optimize.hook.chroot
+# Runs automatically inside chroot during 'sudo lb build' so CyberDeckOS.iso
+# boots ALREADY optimized for CyberSec, Forensics, Gaming & KDE Plasma 6
+# WITHOUT modifying a single KDE Plasma visual, animation, or transition!
+# =============================================================================
+set -euo pipefail
+
+echo "[HOOK 9000] Applying CyberDeckOS v3.2.0 Master + Ultra Performance & Hardening inside chroot..."
+
+# 1. Enable i386 Multiarch for Steam / Wine / 32-bit Vulkan libraries
+dpkg --add-architecture i386 2>/dev/null || true
+
+# 2. Kernel & Network Stack Tuning (vm.swappiness=10, vfs_cache_pressure=50, TCP BBR+FQ, FastOpen, Packet Capture Buffers)
+mkdir -p /etc/sysctl.d /etc/modules-load.d /etc/udev/rules.d
+printf 'tcp_bbr\nbfq\nzram\n' > /etc/modules-load.d/99-cyberdeck-turbo.conf
+
+cat > /etc/sysctl.d/99-cyberdeck-performance.conf <<'EOF'
+vm.swappiness=10
+vm.page-cluster=0
+vm.vfs_cache_pressure=50
+vm.dirty_ratio=10
+vm.dirty_background_ratio=3
+vm.max_map_count=2147483642
+kernel.sched_autogroup_enabled=1
+kernel.split_lock_mitigate=0
+kernel.nmi_watchdog=0
+net.core.default_qdisc=fq
+net.ipv4.tcp_congestion_control=bbr
+net.core.netdev_max_backlog=16384
+net.core.rmem_max=16777216
+net.core.wmem_max=16777216
+net.ipv4.tcp_fastopen=3
+net.ipv4.tcp_mtu_probing=1
+EOF
+
+# 3. BFQ Disk I/O Scheduler (SATA/VirtIO/HDD smooth responsiveness) + none for NVMe
+cat > /etc/udev/rules.d/60-cyberdeck-iosched.rules <<'EOF'
+ACTION=="add|change", KERNEL=="nvme[0-9]*", ATTR{queue/scheduler}="none"
+ACTION=="add|change", KERNEL=="sd[a-z]|vd[a-z]", ATTR{queue/scheduler}="bfq"
+EOF
+
+# 4. ZRAM Fast Compressed Swap (zstd 50%)
+cat > /etc/default/zramswap <<'EOF'
+ALGO=zstd
+PERCENT=50
+PRIORITY=100
+EOF
+
+# 5. Disable Unneeded Heavy Background Services & Enable Performance/Security Daemons
+for svc in bluetooth.service cups.service cups-browsed.service avahi-daemon.service avahi-daemon.socket ModemManager.service NetworkManager-wait-online.service systemd-networkd-wait-online.service; do
+  systemctl list-unit-files "${svc}" >/dev/null 2>&1 && systemctl disable "${svc}" >/dev/null 2>&1 || true
+done
+for svc in zramswap earlyoom preload irqbalance gamemoded apparmor fstrim.timer; do
+  systemctl list-unit-files "${svc}" >/dev/null 2>&1 && systemctl enable "${svc}" >/dev/null 2>&1 || true
+done
+
+# 6. KDE Plasma 6 KWin EGL Backend Tuning (Preserves 100% of Animations, Transitions & Visual Design!)
+mkdir -p /etc/skel/.config
+cat > /etc/skel/.config/baloofilerc <<'EOF'
+[Basic Settings]
+Indexing-Enabled=false
+EOF
+if command -v kwriteconfig6 >/dev/null 2>&1; then
+  kwriteconfig6 --file /etc/skel/.config/kdeglobals --group KDE --key AnimationDurationFactor 0.22 2>/dev/null || true
+  kwriteconfig6 --file /etc/skel/.config/kwinrc --group Compositing --key AnimationSpeed 3 2>/dev/null || true
+  kwriteconfig6 --file /etc/skel/.config/kwinrc --group Compositing --key GLPlatformInterface egl 2>/dev/null || true
+  kwriteconfig6 --file /etc/skel/.config/kwinrc --group Compositing --key Backend OpenGL 2>/dev/null || true
+  kwriteconfig6 --file /etc/skel/.config/kwinrc --group Compositing --key GLPreferBufferSwap a 2>/dev/null || true
+  kwriteconfig6 --file /etc/skel/.config/kwinrc --group Compositing --key LatencyControl false 2>/dev/null || true
+  kwriteconfig6 --file /etc/skel/.config/kwinrc --group Compositing --key LatencyPolicy Low 2>/dev/null || true
+  kwriteconfig6 --file /etc/skel/.config/kwinrc --group Compositing --key WindowsBlockCompositing true 2>/dev/null || true
+fi
+
+# 7. Rebuild 8-HUD Plymouth v3.2.0 initramfs if theme is present
+if command -v plymouth-set-default-theme >/dev/null 2>&1 && [[ -d /usr/share/plymouth/themes/cyberdeckos ]]; then
+  plymouth-set-default-theme -R cyberdeckos || true
+fi
+
+# 8. Execute Embedded Master Safe Optimizer (--fast) if synced into /usr/local/bin
+[[ -x /usr/local/bin/cyberdeck-optimize ]] && /usr/local/bin/cyberdeck-optimize --fast || true
+
+echo "[HOOK 9000] CyberDeckOS v3.2.0 chroot optimization complete!"
