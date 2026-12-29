@@ -205,6 +205,10 @@ cp -f "${CD_ROOT}/scripts/cyberdeck-autosync.sh"     "${SQ_ROOT}/usr/local/bin/c
 cp -f "${CD_ROOT}/scripts/cyberdeck-transitions.sh"  "${SQ_ROOT}/usr/local/bin/cyberdeck-transitions"
 cp -f "${CD_ROOT}/scripts/cyberdeck-gpu-autodriver.sh" "${SQ_ROOT}/usr/local/bin/cyberdeck-gpu-detect"
 cp -f "${CD_ROOT}/backend/cyberdeck-optimize.sh"     "${SQ_ROOT}/usr/local/bin/cyberdeck-optimize"
+cp -f "${CD_ROOT}/scripts/cyberdeckos-optimize.sh"   "${SQ_ROOT}/usr/local/bin/cyberdeckos-optimize.sh"
+cp -f "${CD_ROOT}/scripts/cyberdeck-install-steam.sh" "${SQ_ROOT}/usr/local/bin/cyberdeck-install-steam"
+cp -f "${CD_ROOT}/scripts/cyberdeckos-optimize.sh"   "${SQ_ROOT}/etc/skel/cyberdeckos-optimize.sh"
+[[ -d "${SQ_ROOT}/home/whitehat" ]] && cp -f "${CD_ROOT}/scripts/cyberdeckos-optimize.sh" "${SQ_ROOT}/home/whitehat/cyberdeckos-optimize.sh" || true
 cp -f "${CD_ROOT}/backend/security/cyberdeck-firewall-auto.sh" "${SQ_ROOT}/usr/local/bin/cyberdeck-firewall-auto"
 
 # Create all clean /usr/local/bin wrappers
@@ -273,6 +277,9 @@ chmod +x \
   "${SQ_ROOT}/usr/local/bin/cyberdeck-transitions" \
   "${SQ_ROOT}/usr/local/bin/cyberdeck-gpu-detect" \
   "${SQ_ROOT}/usr/local/bin/cyberdeck-optimize" \
+  "${SQ_ROOT}/usr/local/bin/cyberdeckos-optimize.sh" \
+  "${SQ_ROOT}/usr/local/bin/cyberdeck-install-steam" \
+  "${SQ_ROOT}/etc/skel/cyberdeckos-optimize.sh" \
   "${SQ_ROOT}/usr/local/bin/cyberdeck-firewall-auto" \
   "${SQ_ROOT}/usr/local/bin/cyberdeck-theme" \
   "${SQ_ROOT}/opt/cyberdeck/cyber-anonymous-mode/cyber-anonymous-mode.sh" \
@@ -464,11 +471,15 @@ id -u whitehat >/dev/null 2>&1 && chown -R whitehat:whitehat /home/whitehat 2>/d
 systemctl enable cyberdeck-boot-guard.service cyberdeck-autosync.timer cyberdeck-apt-upgrade.timer 2>/dev/null || true
 systemctl disable NetworkManager-wait-online.service systemd-networkd-wait-online.service 2>/dev/null || true
 
-# Full Debian 13 Base Security & Package Upgrade + Essential Media, WebSec, ProxyChains, WireGuard & Performance packages
+# Full Debian 13 Base Security & Package Upgrade + i386 Multiarch + Feral GameMode + Essential Media, WebSec, ProxyChains, WireGuard & Performance packages
+if [[ -f /etc/apt/sources.list.d/debian.sources ]] && ! grep -q "non-free" /etc/apt/sources.list.d/debian.sources 2>/dev/null; then
+  sed -i -E "s/^(Components:\s*main)(\s+non-free-firmware)?$/\1 contrib non-free non-free-firmware/" /etc/apt/sources.list.d/debian.sources 2>/dev/null || true
+fi
+dpkg --add-architecture i386 2>/dev/null || true
 apt-get update -qq || true
 apt-get upgrade -y -o Dpkg::Options::="--force-confdef" -o Dpkg::Options::="--force-confold" || true
-for pkg in wireguard-tools openvpn openresolv tor-geoipdb proxychains4 torsocks \
-           nikto whatweb sslscan gobuster ffuf dirb mitmproxy \
+for pkg in gamemode wireguard-tools openvpn openresolv tor-geoipdb proxychains4 torsocks \
+           nikto whatweb sslscan gobuster ffuf dirb \
            mpv vlc ffmpeg gstreamer1.0-libav gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly \
            gwenview webp-pixbuf-loader qt6-image-formats-plugins libheif1 \
            zram-tools earlyoom preload; do
@@ -563,7 +574,7 @@ fi
 
 echo "[7/8] Repacking zstd SquashFS & Hybrid BIOS+UEFI Bootable CyberDeckOS.iso (v3.2.0)..."
 rm -f "${ISO_ROOT}/live/filesystem.squashfs"
-mksquashfs "${SQ_ROOT}" "${ISO_ROOT}/live/filesystem.squashfs" -comp zstd -Xcompression-level 9 -b 1M -noappend -processors "$(nproc)"
+mksquashfs "${SQ_ROOT}" "${ISO_ROOT}/live/filesystem.squashfs" -comp zstd -Xcompression-level 4 -b 1M -noappend -processors "$(nproc)"
 du -sx --block-size=1 "${SQ_ROOT}" | cut -f1 > "${ISO_ROOT}/live/filesystem.size" 2>/dev/null || true
 
 # Preserve exact Hybrid BIOS+UEFI El Torito layout verified from base CyberDeckOS.iso

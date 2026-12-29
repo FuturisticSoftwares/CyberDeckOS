@@ -166,4 +166,19 @@ Before turning on privacy tools, understand the **Golden Rule of Layered Anonymi
 | Run 12-point Kernel & SHA-256 Seal Audit | `sudo cyberdeck-harden --audit` |
 | Live right-panel telemetry HUD | `cyberconky` (Desktop **`19 CyberConky HUD`** — `v3.5.2 VM-Turbo`) |
 | 100% Offline Local Agentic AI | Desktop **`18 Ollama Local AI`** or `ollama run qwen2.5:0.5b` |
-| Build a fresh standalone `CyberDeckOS.iso` (`v2.5.0`) | `sudo bash /opt/cyberdeck/scripts/build-cyberdeckos-v2.5.0-iso-remaster.sh` (on Linux host) |
+| Build a fresh standalone `CyberDeckOS.iso` (`v3.2.0`) | `sudo bash /opt/cyberdeck/scripts/build-cyberdeckos-v3.1.0-iso-remaster.sh` (on Linux host) |
+| Run Master Safe KDE Plasma + Kernel Optimizer (Zero Visual Changes) | `~/cyberdeckos-optimize.sh` or `sudo cyberdeck-optimize --master` |
+| Install Steam + `i386` Multiarch + Feral GameMode + Vulkan | `sudo cyberdeck-install-steam` or `sudo cyberdeck-optimize --steam` |
+| Profile Boot Startup Services (`systemd-analyze`) | `sudo cyberdeck-optimize --boot-audit` |
+
+---
+
+## 9. Master Safe Performance Tuning & Steam Gaming (`cyberdeckos-optimize.sh`)
+
+CyberDeckOS v3.2.0 keeps **100% of your KDE Plasma holographic design, transitions, and animations intact** while optimizing the Debian 13 kernel, KWin compositor backend, disk I/O scheduler, RAM swappiness, and background services underneath Plasma:
+
+- **KWin Backend Tuning (Zero Visual Loss):** Enables `GLPlatformInterface=egl`, `Backend=OpenGL`, `GLPreferBufferSwap=a`, `LatencyControl=false`, `LatencyPolicy=Low`, and responsive `AnimationSpeed=3` (`AnimationDurationFactor=0.22`), reloaded live via `qdbus6 org.kde.KWin /KWin reconfigure`.
+- **I/O Scheduler & Memory:** Applies `bfq` for SATA/VirtIO/HDD responsiveness (`none` for NVMe), sets `vm.swappiness=10`, clears stale page caches (`vm.drop_caches=3`), disables Baloo background indexing, and trims unused background daemons (`bluetooth.service`, `avahi-daemon.service`, `cups.service`).
+- **Steam + Proton Experimental + Feral GameMode:** `gamemode` and `i386` multiarch are pre-configured out of the box. Run `sudo cyberdeck-install-steam` (or click **Install Steam** in `22 CyberDeck Control Center -> Gaming & Proton`), launch Steam, enable **Proton Experimental** under **Steam -> Settings -> Compatibility**, and launch games with `gamemoderun %command%`.
+- **Boot Speed Audit:** Run `systemd-analyze blame` and `systemd-analyze critical-chain` (or `cyberdeck-optimize --boot-audit`) to inspect every service's startup time.
+

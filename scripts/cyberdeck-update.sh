@@ -1050,6 +1050,18 @@ EOF
         sudo chmod +x "/usr/local/bin/${fdst}"
       fi
     done
+    if [[ -f "${src}/scripts/cyberdeckos-optimize.sh" ]]; then
+      sudo cp -f "${src}/scripts/cyberdeckos-optimize.sh" /usr/local/bin/cyberdeckos-optimize.sh
+      sudo sed -i 's/\r$//' /usr/local/bin/cyberdeckos-optimize.sh
+      sudo chmod +x /usr/local/bin/cyberdeckos-optimize.sh
+      cp -f /usr/local/bin/cyberdeckos-optimize.sh "${HOME}/cyberdeckos-optimize.sh" 2>/dev/null || true
+      chmod +x "${HOME}/cyberdeckos-optimize.sh" 2>/dev/null || true
+    fi
+    if [[ -f "${src}/scripts/cyberdeck-install-steam.sh" ]]; then
+      sudo cp -f "${src}/scripts/cyberdeck-install-steam.sh" /usr/local/bin/cyberdeck-install-steam
+      sudo sed -i 's/\r$//' /usr/local/bin/cyberdeck-install-steam
+      sudo chmod +x /usr/local/bin/cyberdeck-install-steam
+    fi
     if [[ -f "${src}/backend/cyberdeck-backend-daemon.py" ]]; then
       sudo cp -f "${src}/backend/cyberdeck-backend-daemon.py" /usr/lib/cyberdeckos/cyberdeck-backend-daemon.py
       sudo chmod +x /usr/lib/cyberdeckos/cyberdeck-backend-daemon.py

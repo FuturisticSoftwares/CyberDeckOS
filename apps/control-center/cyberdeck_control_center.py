@@ -33,7 +33,7 @@ if sys.platform.startswith("linux") and not os.environ.get("QT_QPA_PLATFORM"):
     elif os.environ.get("WAYLAND_DISPLAY"):
         os.environ["QT_QPA_PLATFORM"] = "wayland"
 
-APP_VERSION = "3.0.0"
+APP_VERSION = "3.2.0"
 THEME_STATE_PATH = Path.home() / ".config" / "cyberdeck-theme.conf"
 _PREV_CPU = [0, 0]
 
@@ -383,15 +383,17 @@ def run_gui() -> int:
             self.steam_tele_lbl.setWordWrap(True)
             l1b.addWidget(self.steam_tele_lbl)
             row3 = QHBoxLayout()
+            b_st_inst = QPushButton("⬇ INSTALL STEAM (i386 + GAMEMODE)")
             b_st_run = QPushButton("🎮 LAUNCH STEAM")
             b_st_sbx = QPushButton("🛡 STEAM FIREJAIL SANDBOX")
             b_st_rep = QPushButton("🔧 SELF-HEAL STEAM")
             b_st_tel = QPushButton("📡 REFRESH 30 JSON FEEDS")
-            b_st_run.clicked.connect(lambda: subprocess.Popen(["/usr/local/bin/cyberdeck-steam", "--fix-white"], start_new_session=True) if Path("/usr/local/bin/cyberdeck-steam").exists() else self._log("[INFO] Run cyberdeck-update os --github-only first."))
+            b_st_inst.clicked.connect(lambda: self._launch_konsole("INSTALL STEAM + GAMEMODE", "sudo /usr/local/bin/cyberdeck-install-steam"))
+            b_st_run.clicked.connect(lambda: subprocess.Popen(["/usr/local/bin/cyberdeck-steam", "--fix-white"], start_new_session=True) if Path("/usr/local/bin/cyberdeck-steam").exists() else self._log("[INFO] Run INSTALL STEAM or cyberdeck-update first."))
             b_st_sbx.clicked.connect(lambda: subprocess.Popen(["/usr/local/bin/cyberdeck-steam-sandbox"], start_new_session=True) if Path("/usr/local/bin/cyberdeck-steam-sandbox").exists() else self._log("[INFO] Steam sandbox not installed yet."))
             b_st_rep.clicked.connect(lambda: self._run_priv("Steam Self-Heal", ["/usr/local/bin/cyberdeck-steam-repair", "--cloud-sync"]))
             b_st_tel.clicked.connect(lambda: self._run_priv("Steam 30-Feed Telemetry", ["/usr/local/bin/cyberdeck-steam-telemetry", "--all", "--full"]))
-            for b in (b_st_run, b_st_sbx, b_st_rep, b_st_tel):
+            for b in (b_st_inst, b_st_run, b_st_sbx, b_st_rep, b_st_tel):
                 row3.addWidget(b)
             l1b.addLayout(row3)
             v1.addWidget(c1b)
@@ -442,20 +444,28 @@ def run_gui() -> int:
             # --- Page 3: System Optimizer ---
             p3 = QWidget()
             v3 = QVBoxLayout(p3)
-            c3, l3 = self._card("⚡ SYSTEM OPTIMIZER, CPU ISA FLAGS & GPU DRIVERS")
-            l3.addWidget(QLabel("Configures LZ4 ZRAM (50%), NVMe/SSD I/O schedulers, periodic TRIM, CPU microarchitecture flags (x86-64-v3/v4/Zen4), and optimal GPU Vulkan drivers."))
+            c3, l3 = self._card("⚡ MASTER SAFE SYSTEM OPTIMIZER (PRESERVES 100% OF PLASMA DESIGN)")
+            l3.addWidget(QLabel("Tunes KWin EGL + Adaptive BufferSwap + LatencyControl=false (keeps all CyberDeckOS animations & transitions intact!), BFQ/NVMe I/O schedulers, vm.swappiness=10, Baloo OFF, trims bluetooth/avahi/cups, enables zstd ZRAM + Feral GameMode + CPU ISA flags."))
             r3a = QHBoxLayout()
-            b_ofast = QPushButton("⚡ FAST TUNING (SYSCTL/ZRAM/TRIM)")
-            b_ofull = QPushButton("🚀 FULL GAMING + SEC OPTIMIZE")
-            b_auto = QPushButton("⚙ AUTO-INSTALLER WIZARD")
+            b_omast = QPushButton("🔥 MASTER SAFE BOOST (KEEP VISUALS)")
+            b_ofast = QPushButton("⚡ FAST TUNING (BFQ / EGL / SWAP=10)")
+            b_oboot = QPushButton("⏱ BOOT PROFILE (SYSTEMD-ANALYZE)")
             b_gpu = QPushButton("🖥 GPU DRIVER MANAGER")
-            b_ofast.clicked.connect(lambda: self._run_priv("Fast Optimize", ["/usr/local/bin/cyberdeck-optimize", "--fast"]))
-            b_ofull.clicked.connect(lambda: self._launch_konsole("CYBERDECK OPTIMIZER", "sudo /usr/local/bin/cyberdeck-optimize --all"))
-            b_auto.clicked.connect(lambda: self._launch_konsole("FS-AUTO-INSTALLER", "sudo /usr/local/bin/cyberdeck-autoinstall --interactive"))
+            b_omast.clicked.connect(lambda: self._launch_konsole("CYBERDECK MASTER SAFE OPTIMIZER", "sudo /usr/local/bin/cyberdeckos-optimize.sh --master"))
+            b_ofast.clicked.connect(lambda: self._run_priv("Fast Safe Optimize", ["/usr/local/bin/cyberdeck-optimize", "--fast"]))
+            b_oboot.clicked.connect(lambda: self._run_user("Boot Speed Profile", ["/usr/local/bin/cyberdeck-optimize", "--boot-audit"]))
             b_gpu.clicked.connect(lambda: subprocess.Popen(["/usr/local/bin/cyberdeck-gpu-gui"], start_new_session=True) if Path("/usr/local/bin/cyberdeck-gpu-gui").exists() else self._run_user("GPU Detect", ["/usr/local/bin/cyberdeck-gpu-detect"]))
-            for b in (b_ofast, b_ofull, b_auto, b_gpu):
+            for b in (b_omast, b_ofast, b_oboot, b_gpu):
                 r3a.addWidget(b)
             l3.addLayout(r3a)
+            r3b = QHBoxLayout()
+            b_ofull = QPushButton("🚀 FULL GAMING + SEC OPTIMIZE")
+            b_auto = QPushButton("⚙ AUTO-INSTALLER WIZARD")
+            b_ofull.clicked.connect(lambda: self._launch_konsole("CYBERDECK FULL OPTIMIZER", "sudo /usr/local/bin/cyberdeck-optimize --all"))
+            b_auto.clicked.connect(lambda: self._launch_konsole("FS-AUTO-INSTALLER", "sudo /usr/local/bin/cyberdeck-autoinstall --interactive"))
+            for b in (b_ofull, b_auto):
+                r3b.addWidget(b)
+            l3.addLayout(r3b)
             v3.addWidget(c3)
             v3.addStretch(1)
             self.stack.addWidget(p3)
