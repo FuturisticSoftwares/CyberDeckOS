@@ -5,6 +5,19 @@ Format adheres to [Keep a Changelog](https://keepachangelog.com/) and [Semantic 
 
 ---
 
+## [3.1.0] — 2026-12-29 12:12:00 +08:00 (CyberDeckOS PROFESSIONAL — "NEON APEX CINEMA": Hollywood Sci-Fi Multi-Terminal Pop-Out Plymouth & KDE Boot Animations + Permanent Anti-Boot-Freeze Guard)
+
+### Added & Fixed
+- **Hollywood Sci-Fi Multi-Terminal Pop-Out Plymouth Boot Animation (`desktop/plymouth/cyberdeckos/`):**
+  - Replaced simple single-ring splash with a zero-leak, pre-rendered 21-sprite sci-fi animation featuring an animated background grid, sweeping horizontal/vertical neon laser scanbeams, drifting hex/telemetry matrix streams, triple counter-rotating Neon Cyan / CyberNEON Magenta / Matrix Emerald rings, pulsing Official CyberDeckOS Logo, smooth neon progress bar, and **4 sequentially popping-out Sci-Fi Terminal HUD windows** (`[HUD-01] WEB CRAWLER & SPIDER`, `[HUD-02] SERVER & BACKEND DEFENSE SCANNER`, `[HUD-03] OSINT ATTRIBUTION & ZERO-TRACE NODE`, `[HUD-04] NEON KERNEL, OLLAMA AI & HUD MATRIX`) cycling live scrolling scan output with **zero runtime `Image.Text()` allocations** (zero RAM growth, zero VirtualBox freeze!).
+- **Matching Hollywood Multi-Terminal KDE Plasma SplashScreen (`FuturisticSoftwares/CyberDeckOS-SplashScreen v3.1.0`):**
+  - Upgraded `Splash.qml` with live animated moving cyber-grid + drifting neon particles + dual laser scanbeams + 4 staggered popping-out live-scrolling Sci-Fi Terminal HUD windows + triple orbital rings + 6-stage neon boot telemetry bar.
+- **Permanent Anti-Boot-Freeze Guard (`scripts/cyberdeck-update.sh`):**
+  - Added `cyberdeck-boot-guard.service` (automatically unlocks stale `chattr +i` on `/etc/resolv.conf` left from unclean shutdowns during Anonymous Mode before NetworkManager/SDDM start).
+  - Added `plymouth-quit-wait.service.d/99-cyberdeck-fastboot.conf` (`TimeoutStartSec=12s`), disabled slow `NetworkManager-wait-online.service` / `systemd-networkd-wait-online.service`, and added `TimeoutStartSec=8s` caps to `cyberdeck-gpu-autodriver.service` & `cyberdeck-firewall.service` so VirtualBox & bare-metal boots NEVER freeze on Plymouth again!
+
+---
+
 ## [3.0.0] — 2026-12-29 11:55:00 +08:00 (CyberDeckOS PROFESSIONAL — "NEON APEX": `32 CyberAudit Studio` All-in-One Concurrent Web/Spider/Nmap/Nikto/ZAP/Burp/Defense Workbench, AndroidOS-Style App Transitions, 21 NEON/CyberNEON/Hacker Themes, Modular HUD Assets Pack, Watermarked Wallpapers, Universal Video/GIF/Image/Gaming Codecs & v3.0.0 Boot/BIOS/Splash)
 
 ### Added & Upgraded

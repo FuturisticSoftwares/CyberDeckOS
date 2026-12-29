@@ -16,8 +16,8 @@
 # =============================================================================
 set -u
 
-CD_VERSION="3.0.0"
-CD_CODENAME="NEON APEX"
+CD_VERSION="3.1.0"
+CD_CODENAME="NEON APEX CINEMA"
 CD_EDITION="CyberDeckOS PROFESSIONAL"
 CD_ORG="FuturisticSoftwares (Team White Hat / PinoyUnknown)"
 CD_REPO="https://github.com/FuturisticSoftwares/CyberDeckOS"

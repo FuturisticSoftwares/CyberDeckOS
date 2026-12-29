@@ -1,76 +1,193 @@
-// CyberDeckOS PROFESSIONAL v3.0.0 (NEON APEX) — Next-Gen Multi-Ring Holographic Plymouth Boot Animation
-// Visual Identity: Deep Space Black (#020612), Cryo Cyan (#38ecff), CyberNEON Magenta (#ff2cf5), Emerald (#6aff9c)
+// =============================================================================
+// CyberDeckOS PROFESSIONAL v3.1.0 (NEON APEX) — Hollywood Sci-Fi Multi-Terminal
+// Pop-Out HUD Plymouth Boot Animation (100% ZERO-LEAK / ZERO-FREEZE ENGINE!)
+//
+// Performance Guarantee:
+//   - ZERO Image.Text() or Image.Scale() calls inside refresh_callback()!
+//   - All 4 popping-out Sci-Fi Terminal HUDs (Web Crawler/Spider, Server/Backend
+//     Scanner, OSINT/Zero-Trace Shield, Neon Kernel/Ollama AI), laser scanbeams,
+//     matrix streams, triple orbital rings & neon progress bar use pre-rendered
+//     PNG sprites -> silky smooth, zero RAM growth, zero VirtualBox boot freeze!
+// =============================================================================
 
-Window.SetBackgroundTopColor(0.008, 0.02, 0.06);
-Window.SetBackgroundBottomColor(0.015, 0.006, 0.045);
+Window.SetBackgroundTopColor(0.008, 0.022, 0.07);
+Window.SetBackgroundBottomColor(0.014, 0.008, 0.05);
 
+SW = Window.GetWidth();
+SH = Window.GetHeight();
+CX = SW / 2;
+CY = SH / 2;
+
+// 1. Background Grid
 bg_img = Image("background.png");
-bg_scaled = bg_img.Scale(Window.GetWidth(), Window.GetHeight());
-bg_sprite = Sprite(bg_scaled);
+bg_sprite = Sprite(bg_img.Scale(SW, SH));
 bg_sprite.SetPosition(0, 0, -100);
 
-cx = Window.GetWidth() / 2;
-cy = Window.GetHeight() / 2 - 26;
+// 2. Animated Drifting Matrix Streams (Left & Right) + Dual Neon Scanbeams
+mat_img = Image("matrix-stream.png");
+mat_l = Sprite(mat_img);
+mat_r = Sprite(mat_img);
+mat_l.SetOpacity(0.55);
+mat_r.SetOpacity(0.55);
 
+beam_h_img = Image("scanbeam-h.png").Scale(SW, 24);
+beam_h = Sprite(beam_h_img);
+beam_h.SetPosition(0, 0, -40);
+
+beam_v_img = Image("scanbeam-v.png").Scale(22, SH);
+beam_v = Sprite(beam_v_img);
+beam_v.SetPosition(0, 0, -35);
+
+// 3. Center Triple Counter-Rotating Holographic Rings + Pulsing Official Logo
 ring_outer_img = Image("ring-outer.png");
+ring_mid_img = Image("ring-mid.png");
 ring_inner_img = Image("ring-inner.png");
-ring_mid_img = ring_inner_img.Scale(Math.Int(ring_outer_img.GetWidth() * 0.84), Math.Int(ring_outer_img.GetHeight() * 0.84));
 logo_img = Image("logo.png");
-if (logo_img.GetWidth() > 132) {
-    logo_img = logo_img.Scale(124, 124);
+
+ring_outer_s = Sprite(ring_outer_img);
+ring_mid_s = Sprite(ring_mid_img);
+ring_inner_s = Sprite(ring_inner_img);
+logo_s = Sprite(logo_img);
+
+ring_outer_s.SetPosition(CX - ring_outer_img.GetWidth() / 2, CY - 46 - ring_outer_img.GetHeight() / 2, 10);
+ring_mid_s.SetPosition(CX - ring_mid_img.GetWidth() / 2, CY - 46 - ring_mid_img.GetHeight() / 2, 14);
+ring_inner_s.SetPosition(CX - ring_inner_img.GetWidth() / 2, CY - 46 - ring_inner_img.GetHeight() / 2, 18);
+logo_s.SetPosition(CX - logo_img.GetWidth() / 2, CY - 46 - logo_img.GetHeight() / 2, 24);
+
+// 4. Center Title Banner + Smooth Pre-Rendered Neon Progress Bar
+banner_img = Image("title-banner.png");
+banner_s = Sprite(banner_img);
+banner_s.SetPosition(CX - banner_img.GetWidth() / 2, CY + 136, 30);
+
+bar_track_img = Image("bar-track.png");
+bar_fill_img = Image("bar-fill.png");
+bar_track_s = Sprite(bar_track_img);
+bar_fill_s = Sprite();
+bar_x = CX - bar_track_img.GetWidth() / 2;
+bar_y = CY + 230;
+bar_track_s.SetPosition(bar_x, bar_y, 30);
+bar_fill_s.SetPosition(bar_x + 2, bar_y + 2, 32);
+
+// 5. Four Popping-Out Sci-Fi Terminal HUD Windows (Web Crawler, Server/Backend, OSINT, Kernel/AI)
+//    Adaptively sized to fit 1024x768, 1280x720, 1366x768 & 1920x1080 cleanly!
+pw_target = Math.Int(SW * 0.285);
+if (pw_target > 540) pw_target = 540;
+if (pw_target < 300) pw_target = 300;
+ph_target = Math.Int(pw_target * 210 / 540);
+
+for (f = 0; f < 3; f++) {
+    crawl_f[f]  = Image("hud-crawl-"  + f + ".png").Scale(pw_target, ph_target);
+    server_f[f] = Image("hud-server-" + f + ".png").Scale(pw_target, ph_target);
+    osint_f[f]  = Image("hud-osint-"  + f + ".png").Scale(pw_target, ph_target);
+    ai_f[f]     = Image("hud-ai-"     + f + ".png").Scale(pw_target, ph_target);
 }
 
-ring_outer_sprite = Sprite();
-ring_mid_sprite = Sprite();
-ring_inner_sprite = Sprite();
-logo_sprite = Sprite(logo_img);
-logo_sprite.SetPosition(cx - logo_img.GetWidth() / 2, cy - logo_img.GetHeight() / 2, 25);
+hud1 = Sprite(crawl_f[0]);
+hud2 = Sprite(server_f[0]);
+hud3 = Sprite(osint_f[0]);
+hud4 = Sprite(ai_f[0]);
 
-title_img = Image.Text("CYBERDECK OS PROFESSIONAL v3.0.0", 0.22, 0.93, 1.0, 1.0, "JetBrains Mono Bold 16");
-title_sprite = Sprite(title_img);
-title_sprite.SetPosition(cx - title_img.GetWidth() / 2, cy + 148, 30);
+margin_x = Math.Int(SW * 0.025);
+margin_y = Math.Int(SH * 0.045);
 
-sub_img = Image.Text("NEON APEX  •  ZERO-TRACE DEFENSE OS  •  FUTURISTICSOFTWARES.DEV", 1.0, 0.25, 0.92, 1.0, "JetBrains Mono Bold 10");
-sub_sprite = Sprite(sub_img);
-sub_sprite.SetPosition(cx - sub_img.GetWidth() / 2, cy + 175, 30);
+hud1_tx = margin_x;                      hud1_ty = margin_y;
+hud2_tx = SW - pw_target - margin_x;     hud2_ty = margin_y;
+hud3_tx = margin_x;                      hud3_ty = SH - ph_target - margin_y;
+hud4_tx = SW - pw_target - margin_x;     hud4_ty = SH - ph_target - margin_y;
 
-progress_bar_bg = Image.Text("[BOOT] INITIALIZING HARDENED KERNEL, NEON HUD, OLLAMA AI & ZERO-LEAK SHIELD...", 0.42, 1.0, 0.62, 1.0, "JetBrains Mono 10");
-progress_sprite = Sprite(progress_bar_bg);
-progress_sprite.SetPosition(cx - progress_bar_bg.GetWidth() / 2, cy + 222, 30);
+hud1.SetOpacity(0); hud2.SetOpacity(0); hud3.SetOpacity(0); hud4.SetOpacity(0);
 
-bar_w = 380;
-bar_fill_sprite = Sprite();
-bar_progress = 0.08;
+// Optional kernel boot message sprite (updated ONLY when systemd sends a new message!)
+msg_s = Sprite();
+
 angle = 0.0;
 tick = 0;
+bar_progress = 0.08;
+last_frame_idx = -1;
+last_bar_w = -1;
+
+fun animate_panel(spr, tx, ty, start_tick, from_left) {
+    if (tick < start_tick) {
+        spr.SetOpacity(0);
+        return;
+    }
+    dt = tick - start_tick;
+    if (dt < 14) {
+        t = dt / 14.0;
+        ease = 1.0 - (1.0 - t) * (1.0 - t);
+        off = Math.Int((1.0 - ease) * 44);
+        if (from_left) {
+            spr.SetPosition(tx - off, ty, 20);
+        } else {
+            spr.SetPosition(tx + off, ty, 20);
+        }
+        spr.SetOpacity(ease * 0.94);
+    } else {
+        // Subtle floating sci-fi breathing motion
+        bob = Math.Int(Math.Sin((tick + start_tick) * 0.07) * 3);
+        spr.SetPosition(tx, ty + bob, 20);
+        spr.SetOpacity(0.94);
+    }
+}
 
 fun refresh_callback() {
     tick++;
-    angle += 0.036;
 
-    rot_out = ring_outer_img.Rotate(angle);
-    ring_outer_sprite.SetImage(rot_out);
-    ring_outer_sprite.SetPosition(cx - rot_out.GetWidth() / 2, cy - rot_out.GetHeight() / 2, 5);
+    // Smooth sweeping dual neon laser scanbeams & drifting matrix streams
+    by = (tick * 7) % (SH + 40) - 20;
+    bx = (tick * 9) % (SW + 40) - 20;
+    beam_h.SetPosition(0, by, -40);
+    beam_v.SetPosition(bx, 0, -35);
 
-    rot_mid = ring_mid_img.Rotate(-angle * 1.35);
-    ring_mid_sprite.SetImage(rot_mid);
-    ring_mid_sprite.SetPosition(cx - rot_mid.GetWidth() / 2, cy - rot_mid.GetHeight() / 2, 10);
+    my = (tick * 2) % 240;
+    mat_l.SetPosition(margin_x + 20, my, -60);
+    mat_r.SetPosition(SW - 450, SH - 420 - my, -60);
 
-    rot_in = ring_inner_img.Rotate(angle * 2.1);
-    ring_inner_sprite.SetImage(rot_in);
-    ring_inner_sprite.SetPosition(cx - rot_in.GetWidth() / 2, cy - rot_in.GetHeight() / 2, 15);
+    // Pop-in the 4 Sci-Fi Terminal HUDs sequentially like a Hollywood cyber boot!
+    animate_panel(hud1, hud1_tx, hud1_ty, 4,  1);
+    animate_panel(hud2, hud2_tx, hud2_ty, 14, 0);
+    animate_panel(hud3, hud3_tx, hud3_ty, 24, 1);
+    animate_panel(hud4, hud4_tx, hud4_ty, 34, 0);
 
-    pulse = 0.78 + 0.22 * Math.Sin(tick * 0.11);
-    logo_sprite.SetOpacity(pulse);
-
-    if (bar_progress < 0.97) {
-        bar_progress += 0.0028;
+    // Cycle terminal crawling/scanning frames every ~32 ticks (0 runtime text allocations!)
+    fidx = Math.Int(tick / 32) % 3;
+    if (fidx != last_frame_idx) {
+        last_frame_idx = fidx;
+        hud1.SetImage(crawl_f[fidx]);
+        hud2.SetImage(server_f[fidx]);
+        hud3.SetImage(osint_f[fidx]);
+        hud4.SetImage(ai_f[fidx]);
     }
-    fill_w = Math.Int(bar_w * bar_progress);
-    if (fill_w < 16) fill_w = 16;
-    bar_spr_img = Image.Text("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━", 0.22, 0.93, 1.0, 0.98, "JetBrains Mono Bold 8").Crop(0, 0, fill_w, 12);
-    bar_fill_sprite.SetImage(bar_spr_img);
-    bar_fill_sprite.SetPosition(cx - bar_w / 2, cy + 199, 28);
+
+    // Throttle ring rotations to every 2nd tick for super-light CPU on VirtualBox!
+    if ((tick % 2) == 0) {
+        angle += 0.055;
+        ro = ring_outer_img.Rotate(angle);
+        ring_outer_s.SetImage(ro);
+        ring_outer_s.SetPosition(CX - ro.GetWidth() / 2, CY - 46 - ro.GetHeight() / 2, 10);
+
+        rm = ring_mid_img.Rotate(-angle * 1.4);
+        ring_mid_s.SetImage(rm);
+        ring_mid_s.SetPosition(CX - rm.GetWidth() / 2, CY - 46 - rm.GetHeight() / 2, 14);
+
+        ri = ring_inner_img.Rotate(angle * 2.1);
+        ring_inner_s.SetImage(ri);
+        ring_inner_s.SetPosition(CX - ri.GetWidth() / 2, CY - 46 - ri.GetHeight() / 2, 18);
+
+        logo_s.SetOpacity(0.80 + 0.20 * Math.Sin(tick * 0.12));
+    }
+
+    // Smooth neon progress bar (updates only when width changes by >=4px!)
+    if (bar_progress < 0.96) {
+        bar_progress += 0.0032;
+    }
+    fw = Math.Int(476 * bar_progress);
+    if (fw < 14) fw = 14;
+    if (fw > 476) fw = 476;
+    if (fw - last_bar_w >= 4 || last_bar_w < 0) {
+        last_bar_w = fw;
+        bar_fill_s.SetImage(bar_fill_img.Crop(0, 0, fw, 10));
+    }
 }
 
 Plymouth.SetRefreshFunction(refresh_callback);
@@ -83,8 +200,10 @@ fun boot_progress_callback(duration, progress) {
 Plymouth.SetBootProgressFunction(boot_progress_callback);
 
 fun message_callback(text) {
-    msg_img = Image.Text("[BOOT] " + text, 0.42, 1.0, 0.62, 1.0, "JetBrains Mono 10");
-    progress_sprite.SetImage(msg_img);
-    progress_sprite.SetPosition(cx - msg_img.GetWidth() / 2, cy + 222, 30);
+    if (text != "") {
+        mi = Image.Text("[SYS] " + text, 0.22, 0.93, 1.0, 0.95, "JetBrains Mono 10");
+        msg_s.SetImage(mi);
+        msg_s.SetPosition(CX - mi.GetWidth() / 2, bar_y + 24, 34);
+    }
 }
 Plymouth.SetMessageFunction(message_callback);

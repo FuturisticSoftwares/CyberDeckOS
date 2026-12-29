@@ -814,6 +814,7 @@ Before=display-manager.service
 [Service]
 Type=oneshot
 ExecStart=/usr/local/bin/cyberdeck-gpu-detect --boot
+TimeoutStartSec=8s
 RemainAfterExit=yes
 
 [Install]
@@ -1123,9 +1124,31 @@ CCCDTP
   fi
   # Unified Holographic Plymouth Boot Splash, SDDM/LightDM Login Themes, Adaptive Firewall, Sandboxes & CyberConky 4-Theme Pack
   if [[ -d "${src}/desktop/plymouth/cyberdeckos" ]]; then
-    sudo mkdir -p /usr/share/plymouth/themes/cyberdeckos
+    sudo mkdir -p /usr/share/plymouth/themes/cyberdeckos /etc/systemd/system/plymouth-quit-wait.service.d
     sudo cp -rf "${src}/desktop/plymouth/cyberdeckos/." /usr/share/plymouth/themes/cyberdeckos/
     [[ -f /usr/share/pixmaps/cyberdeckos-logo.png ]] && sudo cp -f /usr/share/pixmaps/cyberdeckos-logo.png /usr/share/plymouth/themes/cyberdeckos/logo.png
+    # Hard Anti-Boot-Freeze Guard: cap plymouth-quit-wait at 12s & auto-unlock any stale immutable /etc/resolv.conf from an unclean Anonymous Mode reboot!
+    sudo tee /etc/systemd/system/plymouth-quit-wait.service.d/99-cyberdeck-fastboot.conf >/dev/null <<'PLYFAST'
+[Service]
+TimeoutStartSec=12s
+PLYFAST
+    sudo tee /etc/systemd/system/cyberdeck-boot-guard.service >/dev/null <<'BGUARD'
+[Unit]
+Description=CyberDeckOS Anti-Boot-Freeze Guard (Unlocks Stale Immutable DNS & Guarantees Fast SDDM Handover)
+After=local-fs.target
+Before=NetworkManager.service display-manager.service
+
+[Service]
+Type=oneshot
+TimeoutStartSec=6s
+ExecStart=/bin/bash -c 'chattr -i /etc/resolv.conf 2>/dev/null || true; if grep -q "^nameserver 127\\.0\\.0\\.1" /etc/resolv.conf 2>/dev/null; then printf "nameserver 1.1.1.1\nnameserver 9.9.9.9\n" > /etc/resolv.conf 2>/dev/null || true; fi'
+
+[Install]
+WantedBy=multi-user.target
+BGUARD
+    sudo systemctl disable NetworkManager-wait-online.service systemd-networkd-wait-online.service 2>/dev/null || true
+    sudo systemctl daemon-reload 2>/dev/null || true
+    sudo systemctl enable cyberdeck-boot-guard.service 2>/dev/null || true
     if command -v plymouth-set-default-theme >/dev/null 2>&1; then
       sudo plymouth-set-default-theme -R cyberdeckos >/dev/null 2>&1 || sudo plymouth-set-default-theme cyberdeckos 2>/dev/null || true
     fi
@@ -1174,6 +1197,7 @@ Before=network.target
 
 [Service]
 Type=oneshot
+TimeoutStartSec=8s
 ExecStart=/usr/local/bin/cyberdeck-firewall-auto apply
 RemainAfterExit=yes
 
