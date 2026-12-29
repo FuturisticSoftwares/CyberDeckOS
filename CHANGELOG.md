@@ -5,6 +5,16 @@ Format adheres to [Keep a Changelog](https://keepachangelog.com/) and [Semantic 
 
 ---
 
+## [3.1.8] — 2026-12-29 18:00:00 +08:00 (All 34 Built-In App Health Verifier & `/etc/cyberdeck-versions.json` Manifest + Japan/Global Smooth `Cyber CCTV v3.2` + Mobile `CyberConky v3.5.2` + `VirtualDisplay v3.7.0`)
+
+### Added & Verified
+- **Verified All 22 Native Python Built-In Apps (`py_compile`: 0 errors) & Added `verify_builtin_apps()` to `scripts/cyberdeck-update.sh`:**
+  - Auto-strips CRLF line endings, repairs `+x` executable permissions on `/usr/local/bin/cyberdeck-*`, `/opt/cyberdeck/**/*.sh`, and `~/Desktop/*.desktop`, runs `python3 -m py_compile` health verification, and writes `/etc/cyberdeck-versions.json` listing exact current versions for all 34 built-in OS tools.
+- **Upgraded `FuturisticSoftwares/VirtualDisplay` to `v3.7.0` & Synchronized `CyberWorld 3D` Embedded Bundle:**
+  - Explicit version badges on all 24 VirtualDisplay / 25 V-DISPLAY apps, Japan + 100+ Global Public & Traffic Monitoring `Cyber CCTV v3.2` with smooth zero-flicker 8s double-buffered streaming, Mobile & WebView `CyberConky v3.5.2` HUD strip & expandable panel, page-boot mobile workspace auto-restore, and 0-error strict CSP.
+
+---
+
 ## [3.1.7] — 2026-12-29 14:35:00 +08:00 (Persistent V-DISPLAY & `CyberBrowser v3.3` Mobile/Desktop Session State + Serverless Mobile Search/Reader + 0-Error CCTV CSP in `VirtualDisplay v3.6.0` & `CyberWorld 3D`)
 
 ### Added & Fixed

@@ -6115,10 +6115,21 @@
       valNode
     ]);
 
-    const vConkyEl = SEC.el('aside', { id: 'cmd-vconky', className: 'cmd-vconky', 'aria-label': 'Conky Live System Telemetry Overlay' }, [
+    const vConkyCloseMobileBtn = SEC.el('button', {
+      type: 'button',
+      className: 'cmd-mini-btn cmd-mini-btn--amber cmd-vconky__mclose',
+      text: '× CLOSE',
+      title: 'Close Mobile CyberConky Overlay',
+      onClick: () => vConkyEl.classList.remove('is-mobile-open')
+    });
+    const vConkyEl = SEC.el('aside', { id: 'cmd-vconky', className: 'cmd-vconky', 'aria-label': 'CyberConky v3.5.2 Live System Telemetry Overlay' }, [
+      SEC.el('div', { className: 'cmd-vconky__toprow' }, [
+        SEC.el('span', { className: 'cmd-vconky__ver', text: 'CYBERCONKY v3.5.2' }),
+        vConkyCloseMobileBtn
+      ]),
       vConkyClock,
       vConkyDate,
-      SEC.el('div', { className: 'cmd-vconky__sec', text: 'SYSTEM // CYBERDECK OS' }),
+      SEC.el('div', { className: 'cmd-vconky__sec', text: 'SYSTEM // CYBERDECK OS v12.1' }),
       conkyRow('HOST', vConkyHostVal),
       conkyRow('OS', vConkyKernelVal),
       conkyRow('UPTIME', vConkyUpVal),
@@ -6135,6 +6146,22 @@
       SEC.el('div', { className: 'cmd-vconky__sec', text: 'ORBITAL & OSINT' }),
       conkyRow('SATELLITES', vConkySatsVal),
       conkyRow('CYBER IOCs', vConkyIocsVal)
+    ]);
+    const vConkyMobileTxt = SEC.el('span', { text: 'CYBERCONKY v3.5.2 // SYNCING TELEMETRY...' });
+    const vConkyMobileBar = SEC.el('button', {
+      type: 'button',
+      id: 'cmd-vconky-mobile-bar',
+      className: 'cmd-vconky-mobile-bar',
+      title: 'Tap to open Full CyberConky v3.5.2 Live Telemetry HUD',
+      onClick: () => {
+        vConkyEl.classList.remove('is-hidden');
+        vConkyEl.classList.toggle('is-mobile-open');
+        playDeckSfx('tty-key');
+      }
+    }, [
+      SEC.el('span', { className: 'hud-diode hud-diode--emerald' }),
+      vConkyMobileTxt,
+      SEC.el('span', { className: 'cmd-vconky-mobile-bar__tag', text: 'HUD ▾' })
     ]);
 
     // Linux / Debian KDE CyberDeckOS Authentic Booting Sequence Overlay
@@ -6303,31 +6330,31 @@
     ]);
 
     const V_APP_DEFS = [
-      { id: 'vbrowser', tone: 'emerald', label: 'CyberBrowser', cat: 'app', w: 940, h: 560 },
-      { id: 'vcctv', tone: 'emerald', label: 'Cyber CCTV', cat: 'sec', w: 860, h: 540 },
-      { id: 'vanon', tone: 'amber', label: 'Anon Shield', cat: 'sec', w: 620, h: 450 },
-      { id: 'vleak', tone: 'amber', label: 'My Leak Check', cat: 'sec', w: 680, h: 470 },
-      { id: 'vworld', tone: 'emerald', label: 'WORLD 3D', cat: 'hud', w: 980, h: 580 },
-      { id: 'vaudit', tone: 'emerald', label: 'CyberAudit', cat: 'sec', w: 680, h: 460 },
-      { id: 'vshield', tone: 'danger', label: 'Anti-DDoS', cat: 'sec', w: 660, h: 450 },
-      { id: 'vdfir', tone: 'emerald', label: 'DFIR Case Lab', cat: 'sec', w: 720, h: 490 },
-      { id: 'vtrace', tone: 'amber', label: 'CyberTrace', cat: 'sec', w: 640, h: 440 },
-      { id: 'vproxy', tone: '', label: 'ProxyChains', cat: 'sec', w: 620, h: 440 },
-      { id: 'vvpn', tone: 'emerald', label: 'VPN / WG', cat: 'sec', w: 600, h: 430 },
-      { id: 'vpwsh', tone: 'emerald', label: 'PowerShell', cat: 'app', w: 680, h: 430 },
-      { id: 'vfiles', tone: '', label: 'File System', cat: 'app', w: 540, h: 370 },
-      { id: 'vapps', tone: '', label: 'PC Programs', cat: 'app', w: 540, h: 370 },
-      { id: 'vweb', tone: '', label: 'Net Scanner', cat: 'app', w: 560, h: 390 },
-      { id: 'vcontrol', tone: '', label: 'Control Ctr', cat: 'app', w: 560, h: 440 },
-      { id: 'vmanual', tone: 'emerald', label: 'Field Manual', cat: 'app', w: 640, h: 450 },
-      { id: 'vpad', tone: '', label: 'CyberPad', cat: 'app', w: 500, h: 350 },
-      { id: 'vcalc', tone: 'amber', label: 'Sci-Calc', cat: 'app', w: 320, h: 380 },
-      { id: 'vtaskmgr', tone: 'emerald', label: 'Task Mgr', cat: 'app', w: 520, h: 370 },
-      { id: 'vdisplay-cfg', tone: 'amber', label: 'Display Res', cat: 'app', w: 500, h: 430 },
-      { id: 'vhud-sysmon', tone: '', label: 'SysMon HUD', cat: 'hud', w: 480, h: 340 },
-      { id: 'vhud-threats', tone: 'danger', label: 'Threats HUD', cat: 'hud', w: 560, h: 370 },
-      { id: 'vhud-sats', tone: '', label: 'Sats HUD', cat: 'hud', w: 500, h: 350 },
-      { id: 'vhud-security', tone: 'emerald', label: 'Shield HUD', cat: 'hud', w: 490, h: 350 }
+      { id: 'vbrowser', ver: 'v3.3', tone: 'emerald', label: 'CyberBrowser', cat: 'app', w: 940, h: 560 },
+      { id: 'vcctv', ver: 'v3.2', tone: 'emerald', label: 'Cyber CCTV', cat: 'sec', w: 880, h: 550 },
+      { id: 'vanon', ver: 'v3.8', tone: 'amber', label: 'Anon Shield', cat: 'sec', w: 620, h: 450 },
+      { id: 'vleak', ver: 'v3.4', tone: 'amber', label: 'My Leak Check', cat: 'sec', w: 680, h: 470 },
+      { id: 'vworld', ver: 'v9.8', tone: 'emerald', label: 'WORLD 3D', cat: 'hud', w: 980, h: 580 },
+      { id: 'vaudit', ver: 'v3.2', tone: 'emerald', label: 'CyberAudit', cat: 'sec', w: 680, h: 460 },
+      { id: 'vshield', ver: 'v3.2', tone: 'danger', label: 'Anti-DDoS', cat: 'sec', w: 660, h: 450 },
+      { id: 'vdfir', ver: 'v3.3', tone: 'emerald', label: 'DFIR Case Lab', cat: 'sec', w: 720, h: 490 },
+      { id: 'vtrace', ver: 'v3.1', tone: 'amber', label: 'CyberTrace', cat: 'sec', w: 640, h: 440 },
+      { id: 'vproxy', ver: 'v3.1', tone: '', label: 'ProxyChains', cat: 'sec', w: 620, h: 440 },
+      { id: 'vvpn', ver: 'v3.1', tone: 'emerald', label: 'VPN / WG', cat: 'sec', w: 600, h: 430 },
+      { id: 'vpwsh', ver: 'v7.5', tone: 'emerald', label: 'PowerShell', cat: 'app', w: 680, h: 430 },
+      { id: 'vfiles', ver: 'v3.1', tone: '', label: 'File System', cat: 'app', w: 540, h: 370 },
+      { id: 'vapps', ver: 'v3.1', tone: '', label: 'PC Programs', cat: 'app', w: 540, h: 370 },
+      { id: 'vweb', ver: 'v3.1', tone: '', label: 'Net Scanner', cat: 'app', w: 560, h: 390 },
+      { id: 'vcontrol', ver: 'v3.2', tone: '', label: 'Control Ctr', cat: 'app', w: 580, h: 470 },
+      { id: 'vmanual', ver: 'v3.1', tone: 'emerald', label: 'Field Manual', cat: 'app', w: 640, h: 450 },
+      { id: 'vpad', ver: 'v3.1', tone: '', label: 'CyberPad', cat: 'app', w: 500, h: 350 },
+      { id: 'vcalc', ver: 'v3.1', tone: 'amber', label: 'Sci-Calc', cat: 'app', w: 320, h: 380 },
+      { id: 'vtaskmgr', ver: 'v3.1', tone: 'emerald', label: 'Task Mgr', cat: 'app', w: 520, h: 370 },
+      { id: 'vdisplay-cfg', ver: 'v3.2', tone: 'amber', label: 'Display Res', cat: 'app', w: 500, h: 430 },
+      { id: 'vhud-sysmon', ver: 'v3.5', tone: '', label: 'SysMon HUD', cat: 'hud', w: 480, h: 340 },
+      { id: 'vhud-threats', ver: 'v3.2', tone: 'danger', label: 'Threats HUD', cat: 'hud', w: 560, h: 370 },
+      { id: 'vhud-sats', ver: 'v3.2', tone: '', label: 'Sats HUD', cat: 'hud', w: 500, h: 350 },
+      { id: 'vhud-security', ver: 'v3.2', tone: 'emerald', label: 'Shield HUD', cat: 'hud', w: 490, h: 350 }
     ];
 
     const V_WORLD_TOOLS = [
@@ -6360,13 +6387,15 @@
         type: 'button',
         className: 'cmd-vicon',
         dataset: { vicon: app.id },
-        title: `Launch ${app.label} inside FS-OS Virtual Screen Display`,
+        title: `Launch ${app.label} ${app.ver || ''} inside FS-OS Virtual Screen Display`,
         onClick: () => launchVirtualApp(app.id)
       }, [
         buildHudSvgIcon(app.id, '', app.tone),
-        SEC.el('span', { className: 'cmd-vicon__lbl', text: app.label })
+        SEC.el('span', { className: 'cmd-vicon__lbl', text: app.label }),
+        SEC.el('span', { className: 'cmd-vicon__ver', text: app.ver || 'v3.1' })
       ])
     ));
+    vDesktopEl.appendChild(vConkyMobileBar);
     vDesktopEl.appendChild(vDesktopIconsEl);
 
     function tileVirtualWindows() {
@@ -6462,7 +6491,7 @@
             type: 'button',
             className: `cmd-mini-btn${isOk ? ' cmd-mini-btn--ok' : ''}`,
             onClick: () => { closeStart(); launchVirtualApp(a.id); }
-          }, [buildHudSvgIcon(a.id, 'sm', a.tone), SEC.el('span', { text: ` ${a.label}` })])
+          }, [buildHudSvgIcon(a.id, 'sm', a.tone), SEC.el('span', { text: ` ${a.label}` }), SEC.el('span', { className: 'cmd-vver-tag', text: a.ver || 'v3.1' })])
         )));
       };
       addSection('CYBERDECK OS v3.1 // SECURITY, OSINT & DEFENSE APPS', V_APP_DEFS.filter((a) => a.cat === 'sec'), true);
@@ -6788,49 +6817,76 @@
         const adminClearance = isVAdmin();
         const VISITOR_MAX_CAMS = 6;
         const GLOBAL_PUBLIC_CAMS = [
-          { id: 'PH-PAGASA', name: 'Philippines · DOST-PAGASA Satellite', reg: 'GLOBAL', url: 'https://src.meteopilipinas.gov.ph/repo/mtsat-colored/24hour/latest-him-colored.gif' },
-          { id: 'HK-NATHAN', name: 'Hong Kong · Kowloon Nathan Rd', reg: 'GLOBAL', url: 'https://tdcctv.data.one.gov.hk/K107F.JPG' },
-          { id: 'HK-TSINGMA', name: 'Hong Kong · Tsing Ma Bridge', reg: 'GLOBAL', url: 'https://tdcctv.data.one.gov.hk/TC551F.JPG' },
-          { id: 'AU-SYDNEY', name: 'Australia · Sydney Harbour Bridge', reg: 'GLOBAL', url: 'https://webcams.transport.nsw.gov.au/livetraffic-webcams/cameras/sydney_harbour_bridge.jpeg' },
-          { id: 'US-SEATTLE', name: 'USA Seattle · I-5 Express Lanes', reg: 'GLOBAL', url: 'https://images.wsdot.wa.gov/nw/005vc16645.jpg' },
-          { id: 'SPACE-JMA', name: 'Space · Himawari-9 Asia-Pacific', reg: 'GLOBAL', url: 'https://www.data.jma.go.jp/mscweb/data/himawari/img/fd_/fd__trm_0000.jpg' }
+          { id: 'JP-TOKYO', name: 'Japan · Tokyo / Kanto Live Feed (JMA)', reg: 'JAPAN', url: 'https://www.data.jma.go.jp/mscweb/data/himawari/img/jpn/jpn_b03_0000.jpg' },
+          { id: 'PH-PAGASA', name: 'Philippines · DOST-PAGASA Live Satellite', reg: 'ASIA-PH-HK', url: 'https://src.meteopilipinas.gov.ph/repo/mtsat-colored/24hour/latest-him-colored.gif' },
+          { id: 'HK-NATHAN', name: 'Hong Kong · Kowloon Nathan Rd Traffic', reg: 'ASIA-PH-HK', url: 'https://tdcctv.data.one.gov.hk/K107F.JPG' },
+          { id: 'AU-SYDNEY', name: 'Australia · Sydney Harbour Bridge Traffic', reg: 'AU-US', url: 'https://webcams.transport.nsw.gov.au/livetraffic-webcams/cameras/sydney_harbour_bridge.jpeg' },
+          { id: 'US-SEATTLE', name: 'USA Seattle · I-5 Express Traffic Cam', reg: 'AU-US', url: 'https://images.wsdot.wa.gov/nw/005vc16645.jpg' },
+          { id: 'JP-FUJI', name: 'Japan · Mt. Fuji / Honshu True-Color (JMA)', reg: 'JAPAN', url: 'https://www.data.jma.go.jp/mscweb/data/himawari/img/jpn/jpn_trm_0000.jpg' },
+          { id: 'JP-OSAKA', name: 'Japan · Osaka / Kansai IR Live (JMA)', reg: 'JAPAN', url: 'https://www.data.jma.go.jp/mscweb/data/himawari/img/jpn/jpn_b13_0000.jpg' },
+          { id: 'JP-NATION', name: 'Japan · Nationwide Air-Mass Live (JMA)', reg: 'JAPAN', url: 'https://www.data.jma.go.jp/mscweb/data/himawari/img/jpn/jpn_arm_0000.jpg' },
+          { id: 'JP-GLOBAL', name: 'Japan · Himawari-9 Full Asia-Pacific', reg: 'JAPAN', url: 'https://www.data.jma.go.jp/mscweb/data/himawari/img/fd_/fd__trm_0000.jpg' },
+          { id: 'HK-TSINGMA', name: 'Hong Kong · Tsing Ma Bridge Traffic', reg: 'ASIA-PH-HK', url: 'https://tdcctv.data.one.gov.hk/TC551F.JPG' },
+          { id: 'HK-CENTRAL', name: 'Hong Kong · Central Harbourfront Traffic', reg: 'ASIA-PH-HK', url: 'https://tdcctv.data.one.gov.hk/H107F.JPG' },
+          { id: 'HK-TST', name: 'Hong Kong · Tsim Sha Tsui Traffic', reg: 'ASIA-PH-HK', url: 'https://tdcctv.data.one.gov.hk/K109F.JPG' },
+          { id: 'HK-TUNNEL', name: 'Hong Kong · Cross-Harbour Tunnel Traffic', reg: 'ASIA-PH-HK', url: 'https://tdcctv.data.one.gov.hk/H209F.JPG' },
+          { id: 'HK-LION', name: 'Hong Kong · Lion Rock Tunnel Traffic', reg: 'ASIA-PH-HK', url: 'https://tdcctv.data.one.gov.hk/ST102F.JPG' },
+          { id: 'AU-ANZAC', name: 'Australia · Sydney Anzac Bridge Traffic', reg: 'AU-US', url: 'https://webcams.transport.nsw.gov.au/livetraffic-webcams/cameras/anzac_bridge.jpeg' },
+          { id: 'AU-M4', name: 'Australia · Sydney M4 Motorway Traffic', reg: 'AU-US', url: 'https://webcams.transport.nsw.gov.au/livetraffic-webcams/cameras/m4_parramatta.jpeg' },
+          { id: 'US-SR520', name: 'USA Seattle · SR-520 Bridge Traffic', reg: 'AU-US', url: 'https://images.wsdot.wa.gov/nw/520vc00317.jpg' },
+          { id: 'US-I90', name: 'USA Seattle · I-90 Bridge Traffic', reg: 'AU-US', url: 'https://images.wsdot.wa.gov/nw/090vc00414.jpg' }
         ];
 
         let regionFilter = 'ALL';
         let gridCols = adminClearance ? 3 : 2;
+        let smoothStreamOn = true;
         let autoRefreshTimer = 0;
         let allLiveCams = GLOBAL_PUBLIC_CAMS.slice();
+        const activeImgRefs = [];
 
         const statusEl = SEC.el('div', {
           className: 'cmd-deck-sec-lbl',
           text: adminClearance
-            ? 'CYBER CCTV MATRIX // ADMIN FULL CLEARANCE (SYNCING 90+ GLOBAL PUBLIC FEEDS...)'
-            : 'CYBER CCTV // VISITOR CLEARANCE (6 / 90+ LIVE PUBLIC CAMERAS UNLOCKED)'
+            ? 'CYBER CCTV v3.2 // ADMIN FULL CLEARANCE (SYNCING 100+ JAPAN, PH, HK, AU, US & SG TRAFFIC CAMERAS...)'
+            : 'CYBER CCTV v3.2 // VISITOR CLEARANCE (6 / 100+ LIVE PUBLIC CAMERAS UNLOCKED — JP • PH • HK • AU • US)'
         });
         const gridEl = SEC.el('div', { className: `cmd-vcctv-grid cmd-vcctv-grid--c${gridCols}` });
         const focusEl = SEC.el('div', { className: 'cmd-vcctv-focus is-hidden' });
         const restrictBanner = SEC.el('div', { className: 'cmd-vcctv-lock' }, [
-          SEC.el('div', { className: 'cmd-vcctv-lock__title', text: '🔒 VISITOR CLEARANCE LIMIT (6 OF 90+ CAMERAS ACTIVE)' }),
-          SEC.el('div', { className: 'cmd-vcctv-lock__desc', text: 'You are viewing the 6-camera Public Visitor feed under Standard User Clearance. Authenticate with Administrator Clearance in the Command Deck to unlock the complete Global CCTV Matrix, live expressway network, grid wall switcher, and unrestricted CyberDeckOS tools.' })
+          SEC.el('div', { className: 'cmd-vcctv-lock__title', text: '🔒 VISITOR CLEARANCE LIMIT (6 OF 100+ LIVE PUBLIC & TRAFFIC CAMERAS ACTIVE)' }),
+          SEC.el('div', { className: 'cmd-vcctv-lock__desc', text: 'You are viewing the 6-camera Public Visitor stream (Japan, Philippines, Hong Kong, Australia & USA) under Standard User Clearance. Authenticate with Administrator Clearance in the Command Deck to unlock the complete 100+ Global Traffic & Public CCTV Matrix, Japan/Asia/SG region filters, grid switcher, and unrestricted CyberDeckOS tools.' })
         ]);
+
+        const swapSmoothFrame = (imgNode, baseUrl) => {
+          const nextSrc = `${baseUrl}${baseUrl.includes('?') ? '&' : '?'}t=${Date.now()}`;
+          const pre = new Image();
+          pre.referrerPolicy = 'no-referrer';
+          pre.onload = () => { if (imgNode.isConnected) imgNode.src = nextSrc; };
+          pre.src = nextSrc;
+        };
 
         const openFocusCam = (cam) => {
           focusEl.textContent = '';
           focusEl.classList.remove('is-hidden');
-          focusEl.appendChild(SEC.el('div', { className: 'cmd-vcctv-focus__bar' }, [
-            SEC.el('span', { text: `● LIVE FEED // ${cam.name} [${cam.id}]` }),
-            SEC.el('button', { type: 'button', className: 'cmd-mini-btn cmd-mini-btn--amber', text: '× CLOSE VIEW', onClick: () => focusEl.classList.add('is-hidden') })
-          ]));
-          focusEl.appendChild(SEC.el('img', {
+          const bigImg = SEC.el('img', {
             src: `${cam.url}${cam.url.includes('?') ? '&' : '?'}t=${Date.now()}`,
             alt: cam.name,
             className: 'cmd-vcctv-focus__img',
             referrerpolicy: 'no-referrer'
-          }));
+          });
+          focusEl.appendChild(SEC.el('div', { className: 'cmd-vcctv-focus__bar' }, [
+            SEC.el('span', { text: `● LIVE MONITOR // ${cam.name} [${cam.id}]` }),
+            SEC.el('div', { className: 'cmd-action-row' }, [
+              SEC.el('button', { type: 'button', className: 'cmd-mini-btn cmd-mini-btn--ok', text: '↻ FRAME', onClick: () => swapSmoothFrame(bigImg, cam.url) }),
+              SEC.el('button', { type: 'button', className: 'cmd-mini-btn cmd-mini-btn--amber', text: '× CLOSE', onClick: () => focusEl.classList.add('is-hidden') })
+            ])
+          ]));
+          focusEl.appendChild(bigImg);
         };
 
         const renderCams = () => {
           gridEl.textContent = '';
+          activeImgRefs.length = 0;
           gridEl.className = `cmd-vcctv-grid cmd-vcctv-grid--c${gridCols}`;
           const ts = Date.now();
           let list = allLiveCams.slice();
@@ -6843,16 +6899,18 @@
               src: `${cam.url}${cam.url.includes('?') ? '&' : '?'}t=${ts}`,
               alt: cam.name,
               className: 'cmd-vcctv-img',
-              loading: idx < 6 ? 'eager' : 'lazy',
+              loading: idx < 8 ? 'eager' : 'lazy',
               referrerpolicy: 'no-referrer'
             });
             img.addEventListener('error', () => {
-              const sgFallback = allLiveCams.find((x) => x.reg === 'SG-LTA' && x.url !== cam.url);
-              if (sgFallback && !img.dataset.fb) {
+              const sgFallbacks = allLiveCams.filter((x) => x.reg === 'SG-LTA' && x.url !== cam.url);
+              const pick = sgFallbacks[idx % Math.max(1, sgFallbacks.length)];
+              if (pick && !img.dataset.fb) {
                 img.dataset.fb = '1';
-                img.src = sgFallback.url;
+                img.src = pick.url;
               }
             });
+            activeImgRefs.push({ img, url: cam.url });
             const card = SEC.el('button', {
               type: 'button',
               className: 'cmd-vcctv-card',
@@ -6861,15 +6919,15 @@
             }, [
               img,
               SEC.el('div', { className: 'cmd-vcctv-meta' }, [
-                SEC.el('span', { className: 'cmd-vcctv-dot', text: `● CAM-${String(idx + 1).padStart(2, '0')}` }),
+                SEC.el('span', { className: 'cmd-vcctv-dot', text: `● LIVE • CAM-${String(idx + 1).padStart(2, '0')}` }),
                 SEC.el('span', { className: 'cmd-vcctv-name', text: cam.name })
               ])
             ]);
             gridEl.appendChild(card);
           });
           statusEl.textContent = adminClearance
-            ? `CYBER CCTV MATRIX // ADMIN UNRESTRICTED • SHOWING ${visibleList.length} OF ${allLiveCams.length} LIVE PUBLIC CAMERAS`
-            : `CYBER CCTV // VISITOR ACCESS • ${visibleList.length} / ${allLiveCams.length} CAMERAS UNLOCKED (ADMIN REQUIRED FOR FULL MATRIX)`;
+            ? `CYBER CCTV v3.2 // ADMIN UNRESTRICTED • ${visibleList.length} OF ${allLiveCams.length} LIVE PUBLIC & TRAFFIC CAMS (JP • PH • HK • AU • US • SG)`
+            : `CYBER CCTV v3.2 // VISITOR ACCESS • ${visibleList.length} / ${allLiveCams.length} CAMERAS UNLOCKED (SMOOTH 8S LIVE STREAM)`;
         };
 
         const loadAllCameras = async () => {
@@ -6880,7 +6938,7 @@
             sgCams.forEach((c) => {
               fresh.push({
                 id: `SG-${c.camera_id}`,
-                name: `Singapore LTA · Cam #${c.camera_id}`,
+                name: `Singapore LTA Traffic · Cam #${c.camera_id}`,
                 reg: 'SG-LTA',
                 url: c.image
               });
@@ -6890,16 +6948,43 @@
           renderCams();
         };
 
+        const startSmoothPulse = () => {
+          if (autoRefreshTimer) clearInterval(autoRefreshTimer);
+          autoRefreshTimer = setInterval(() => {
+            if (!document.body.contains(gridEl)) { clearInterval(autoRefreshTimer); autoRefreshTimer = 0; return; }
+            if (!smoothStreamOn) return;
+            activeImgRefs.slice(0, 18).forEach((ref) => swapSmoothFrame(ref.img, ref.url));
+          }, 8000);
+        };
+
+        const streamBtn = SEC.el('button', {
+          type: 'button',
+          className: 'cmd-mini-btn cmd-mini-btn--ok is-active',
+          text: '● SMOOTH LIVE: ON (8S)',
+          onClick: () => {
+            smoothStreamOn = !smoothStreamOn;
+            streamBtn.textContent = smoothStreamOn ? '● SMOOTH LIVE: ON (8S)' : '○ SMOOTH LIVE: PAUSED';
+            streamBtn.classList.toggle('cmd-mini-btn--ok', smoothStreamOn);
+            streamBtn.classList.toggle('is-active', smoothStreamOn);
+          }
+        });
         const ctrlBtns = [
-          SEC.el('button', { type: 'button', className: 'cmd-mini-btn cmd-mini-btn--ok', text: '↻ REFRESH FEEDS', onClick: () => loadAllCameras() })
+          SEC.el('button', { type: 'button', className: 'cmd-mini-btn cmd-mini-btn--ok', text: '↻ REFRESH NOW', onClick: () => loadAllCameras() }),
+          streamBtn
         ];
         if (adminClearance) {
-          ['ALL', 'GLOBAL', 'SG-LTA'].forEach((reg) => {
+          [
+            { id: 'ALL', lbl: 'ALL GLOBAL' },
+            { id: 'JAPAN', lbl: 'JAPAN' },
+            { id: 'ASIA-PH-HK', lbl: 'PH / HK' },
+            { id: 'AU-US', lbl: 'AU / US' },
+            { id: 'SG-LTA', lbl: 'SG TRAFFIC' }
+          ].forEach((reg) => {
             ctrlBtns.push(SEC.el('button', {
               type: 'button',
-              className: `cmd-mini-btn${regionFilter === reg ? ' is-active' : ''}`,
-              text: reg,
-              onClick: () => { regionFilter = reg; renderCams(); }
+              className: `cmd-mini-btn${regionFilter === reg.id ? ' is-active' : ''}`,
+              text: reg.lbl,
+              onClick: () => { regionFilter = reg.id; renderCams(); }
             }));
           });
           [2, 3, 4].forEach((cols) => {
@@ -6910,27 +6995,6 @@
               onClick: () => { gridCols = cols; renderCams(); }
             }));
           });
-          const autoBtn = SEC.el('button', {
-            type: 'button',
-            className: 'cmd-mini-btn',
-            text: 'AUTO 15S: OFF',
-            onClick: () => {
-              if (autoRefreshTimer) {
-                clearInterval(autoRefreshTimer);
-                autoRefreshTimer = 0;
-                autoBtn.textContent = 'AUTO 15S: OFF';
-                autoBtn.classList.remove('cmd-mini-btn--ok', 'is-active');
-              } else {
-                autoBtn.textContent = 'AUTO 15S: ON';
-                autoBtn.classList.add('cmd-mini-btn--ok', 'is-active');
-                autoRefreshTimer = setInterval(() => {
-                  if (!document.body.contains(gridEl)) { clearInterval(autoRefreshTimer); autoRefreshTimer = 0; return; }
-                  loadAllCameras();
-                }, 15000);
-              }
-            }
-          });
-          ctrlBtns.push(autoBtn);
         } else {
           ctrlBtns.push(SEC.el('span', { className: 'cmd-mini-btn cmd-mini-btn--amber', text: '🔒 VISITOR CAP: 6 CAMS' }));
         }
@@ -6941,6 +7005,7 @@
         bodyEl.appendChild(gridEl);
         if (!adminClearance) bodyEl.appendChild(restrictBanner);
         loadAllCameras();
+        startSmoothPulse();
         return;
       }
 
@@ -8119,13 +8184,13 @@
           type: 'range', min: '85', max: '120', step: '5', value: String(vDispCfg.scale),
           onInput: (e) => { vDispCfg.scale = Number(e.target.value); scaleLbl.textContent = `${vDispCfg.scale}%`; saveVDispCfg(); applyVDisplayConfigToDom(); }
         });
-        bodyEl.appendChild(SEC.el('div', { className: 'cmd-deck-sec-lbl', text: '22 CYBERDECK CONTROL CENTER // THEMES, ANDROIDOS TRANSITIONS & COMFORT' }));
+        bodyEl.appendChild(SEC.el('div', { className: 'cmd-deck-sec-lbl', text: '22 CYBERDECK CONTROL CENTER v3.2 // THEMES, ANDROIDOS TRANSITIONS & LIVE APP VERSIONS' }));
         bodyEl.appendChild(SEC.el('div', { className: 'cmd-deck-card' }, [
           SEC.el('div', { className: 'cmd-setting-row' }, [SEC.el('span', { text: 'Live NEON / HUD Theme' }), themeSel]),
           SEC.el('div', { className: 'cmd-setting-row' }, [SEC.el('span', { text: 'AndroidOS Window Transitions' }), transSel]),
           SEC.el('div', { className: 'cmd-setting-row' }, [SEC.el('span', { text: 'Comfort UI Scale' }), scaleRange, scaleLbl]),
           SEC.el('div', { className: 'cmd-setting-row' }, [
-            SEC.el('span', { text: 'Right-Side Conky HUD' }),
+            SEC.el('span', { text: 'CyberConky v3.5.2 Telemetry HUD' }),
             SEC.el('button', {
               type: 'button',
               className: `cmd-mini-btn${vDispCfg.showConky ? ' cmd-mini-btn--ok is-active' : ''}`,
@@ -8857,7 +8922,7 @@
       const headEl = SEC.el('div', { className: 'cmd-vwin__head' }, [
         SEC.el('span', { className: 'cmd-vwin__titlewrap' }, [
           buildHudSvgIcon(appId, 'sm', def.tone),
-          SEC.el('span', { text: `${def.label.toUpperCase()} // ${appId === 'vworld' ? 'GOD\'S EYE 3D OSINT' : def.cat === 'hud' ? 'HUD PANEL DRAWER' : 'VIRTUAL OS APP'}` })
+          SEC.el('span', { text: `${def.label.toUpperCase()} ${def.ver || 'v3.1'} // ${appId === 'vworld' ? 'GOD\'S EYE 3D OSINT' : def.cat === 'hud' ? 'HUD PANEL DRAWER' : 'VIRTUAL OS APP'}` })
         ]),
         SEC.el('div', { className: 'cmd-vwin__ctrls' }, headCtrls)
       ]);
@@ -9041,6 +9106,9 @@
       const iocCount = cachedThreatFeed?.liveAttacks?.length || 109;
       vConkySatsVal.textContent = `${satsCount} LIVE`;
       vConkyIocsVal.textContent = `${iocCount}+ IOCs`;
+      vConkyMobileTxt.textContent = vAnonState.active
+        ? `CONKY v3.5.2 • ${locTimeStr} • CPU ${cpuPct}% • RAM ${ramPct}% • 🛡 ${vAnonState.profileId}`
+        : `CONKY v3.5.2 • ${locTimeStr} • CPU ${cpuPct}% • RAM ${ramPct}% • ${navigator.onLine ? 'ONLINE' : 'OFFLINE'}`;
       if (vNetPopOpen) renderVNetPopContent();
     }
 
@@ -9070,9 +9138,26 @@
       SEC.el('div', { className: 'cmd-vscreen-bezel' }, [
         SEC.el('div', { className: 'hud-window__titlegroup' }, [
           SEC.el('span', { className: 'hud-diode hud-diode--emerald' }),
-          SEC.el('span', { text: 'CYBERDECK OS v12.0 // VIRTUAL DISPLAY' })
+          SEC.el('span', { text: 'CYBERDECK OS v12.1 // V-DISPLAY • ALL APPS UP-TO-DATE' })
         ]),
         SEC.el('div', { className: 'cmd-action-row' }, [
+          SEC.el('button', {
+            type: 'button',
+            id: 'cmd-vscreen-conky-btn',
+            className: 'cmd-mini-btn cmd-mini-btn--ok',
+            title: 'Toggle CyberConky v3.5.2 Live Telemetry HUD (Desktop & Mobile)',
+            onClick: () => {
+              if ((global.innerWidth || 1280) <= 920) {
+                vConkyEl.classList.remove('is-hidden');
+                vConkyEl.classList.toggle('is-mobile-open');
+              } else {
+                vDispCfg.showConky = !vDispCfg.showConky;
+                saveVDispCfg();
+                applyVDisplayConfigToDom();
+              }
+              playDeckSfx('tty-key');
+            }
+          }, [buildHudSvgIcon('vhud-sysmon', 'sm', 'emerald'), SEC.el('span', { text: ' CONKY' })]),
           SEC.el('button', {
             type: 'button',
             id: 'cmd-vscreen-leak-btn',
@@ -9635,6 +9720,13 @@
         setTimeout(() => {
           openCommandDeck({ autoOpenTab: safeTab, autoAuth: qs.get('auth') === '1' });
         }, 120);
+      } else if (qs.get('reset') !== '1' && qs.get('shareloc') !== '1' && qs.get('nav') !== '1' && global.localStorage) {
+        const savedV = JSON.parse(global.localStorage.getItem('fs_vdisplay_state_v1') || 'null');
+        if (savedV && savedV.open && (savedV.visitorActive || isWorldViewerAuthorized())) {
+          setTimeout(() => {
+            openCommandDeck({ autoRestoreVDisplay: true });
+          }, 80);
+        }
       }
     } catch (_e) { /* ignore */ }
   });

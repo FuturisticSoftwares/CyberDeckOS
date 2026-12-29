@@ -2098,6 +2098,48 @@
   outline: none;
 }
 
+.cmd-vicon__ver {
+  font-size: 0.46rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #6aff9c;
+  opacity: 0.88;
+  line-height: 1;
+}
+
+.cmd-vver-tag {
+  margin-left: auto;
+  padding: 0.06rem 0.28rem;
+  font-size: 0.48rem;
+  font-weight: 800;
+  color: #6aff9c;
+  border: 1px solid rgba(106, 255, 156, 0.35);
+  background: rgba(106, 255, 156, 0.08);
+}
+
+.cmd-vconky__toprow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+  margin-bottom: 0.16rem;
+}
+
+.cmd-vconky__ver {
+  font-size: 0.5rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #6aff9c;
+}
+
+.cmd-vconky__mclose {
+  display: none;
+}
+
+.cmd-vconky-mobile-bar {
+  display: none;
+}
+
 /* Right-Side Transparent Conky Telemetry HUD Overlay inside Virtual Screen OS */
 .cmd-vconky {
   position: absolute;
@@ -3871,8 +3913,54 @@
     overflow-y: auto !important;
     padding-bottom: 1.5rem;
   }
+  .cmd-vconky-mobile-bar {
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    right: 4px;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.35rem;
+    padding: 0.28rem 0.5rem;
+    background: rgba(3, 10, 22, 0.92);
+    border: 1px solid rgba(var(--deck-accent-rgb), 0.55);
+    border-left: 2px solid #6aff9c;
+    color: #dff6ff;
+    font-family: var(--deck-font-family);
+    font-size: 0.54rem;
+    font-weight: 700;
+    cursor: pointer;
+    text-align: left;
+  }
+  .cmd-vconky-mobile-bar__tag {
+    color: #6aff9c;
+    flex-shrink: 0;
+  }
+  .cmd-vdesktop-icons {
+    top: 2.25rem !important;
+  }
   .cmd-vconky {
-    display: none !important;
+    display: none;
+  }
+  .cmd-vconky.is-mobile-open {
+    display: block !important;
+    position: absolute !important;
+    top: 2.3rem !important;
+    left: 6px !important;
+    right: 6px !important;
+    width: auto !important;
+    max-height: calc(100% - 3rem) !important;
+    overflow-y: auto !important;
+    pointer-events: auto !important;
+    z-index: 960 !important;
+    background: rgba(3, 10, 22, 0.97) !important;
+    border: 1px solid var(--deck-accent) !important;
+    box-shadow: 0 18px 46px rgba(0, 0, 0, 0.92), 0 0 24px rgba(var(--deck-accent-rgb), 0.32) !important;
+  }
+  .cmd-vconky.is-mobile-open .cmd-vconky__mclose {
+    display: inline-flex !important;
   }
   .cmd-vwin {
     left: 0 !important;
