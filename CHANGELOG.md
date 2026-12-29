@@ -5,6 +5,15 @@ Format adheres to [Keep a Changelog](https://keepachangelog.com/) and [Semantic 
 
 ---
 
+## [3.1.7] — 2026-12-29 14:35:00 +08:00 (Persistent V-DISPLAY & `CyberBrowser v3.3` Mobile/Desktop Session State + Serverless Mobile Search/Reader + 0-Error CCTV CSP in `VirtualDisplay v3.6.0` & `CyberWorld 3D`)
+
+### Added & Fixed
+- **Upgraded `FuturisticSoftwares/VirtualDisplay` to `v3.6.0` & Synchronized `CyberWorld 3D` Embedded Bundle (`apps/world-3d/bundle/`):**
+  - Full `localStorage` + `visibilitychange`/`pagehide` auto-save and auto-restore for all open apps, window bounds, `CyberBrowser v3.3` tabs/history, and active `Cyber Anonymous Mode` identity — surviving mobile app switching and browser close/reopen, with 1-click `↻ REBOOT / FRESH SESSION` reset.
+  - Added keyless CORS serverless mobile fallback (`hn.algolia.com`, `api.github.com`, `en.wikipedia.org`) and updated public CSP `img-src`/`connect-src` for **0 CSP errors** across all live CCTV feeds and Reader images.
+
+---
+
 ## [3.1.6] — 2026-12-29 14:25:00 +08:00 (`CyberBrowser v3.3` Live Search & Reader + `Cyber CCTV` Visitor/Admin RBAC + Live Working `Cyber Anonymous Mode` Identity Engine in `VirtualDisplay v3.5.0` & `CyberWorld 3D`)
 
 ### Added & Fixed

@@ -3724,11 +3724,12 @@
           return;
         }
         if (isVisitor && cmd === 'logout') {
+          resetVDisplaySession(false);
           setTerminalRole('');
           toggleVirtualDisplay(false);
           syncTerminalLockUi();
           if (global.FS_WORLD && typeof global.FS_WORLD.close === 'function') global.FS_WORLD.close();
-          printLine('[PAM] Visitor session closed cleanly.', 'warn');
+          printLine('[PAM] Visitor session closed & V-Display session cleared cleanly.', 'warn');
           return;
         }
         playHudSfx('tty-deny');
@@ -5833,15 +5834,71 @@
     };
     let vAnonState = { active: false, slotIdx: 0, profileId: 'ID-01 CH', code: 'CH', exitLabel: 'Direct / Standby', hostname: '', maskedIp: '', mac: '', fpId: '', tz: '', lang: '', ua: '', rotations: 0, rotatedAt: '' };
     try {
-      const rawAnon = global.sessionStorage && global.sessionStorage.getItem(ANON_STORE_KEY);
+      const rawAnon = (global.localStorage && global.localStorage.getItem(ANON_STORE_KEY)) || (global.sessionStorage && global.sessionStorage.getItem(ANON_STORE_KEY));
       if (rawAnon) {
         const parsedAnon = JSON.parse(rawAnon);
         if (parsedAnon && typeof parsedAnon === 'object') vAnonState = Object.assign(vAnonState, parsedAnon);
       }
     } catch (_e) { /* default standby */ }
     const saveAnonState = () => {
-      try { if (global.sessionStorage) global.sessionStorage.setItem(ANON_STORE_KEY, JSON.stringify(vAnonState)); } catch (_e) { /* ignore */ }
+      try {
+        if (global.localStorage) global.localStorage.setItem(ANON_STORE_KEY, JSON.stringify(vAnonState));
+        if (global.sessionStorage) global.sessionStorage.setItem(ANON_STORE_KEY, JSON.stringify(vAnonState));
+      } catch (_e) { /* ignore */ }
     };
+
+    // Persistent V-DISPLAY Workspace & Mobile Session State Engine (Survives hiding/closing mobile browsers & app switching; resets cleanly on Reboot/Reset Session or logout!)
+    const VDISP_STATE_KEY = 'fs_vdisplay_state_v1';
+    const VBR_SESSION_KEY = 'fs_vbrowser_session_v33';
+    let vRestoringState = false;
+    function saveVDisplaySessionState(explicitOpenFlag) {
+      if (vRestoringState) return;
+      try {
+        if (!global.localStorage) return;
+        const openApps = [];
+        vOpenWindows.forEach((w, id) => {
+          if (id === 'vlock-notice') return;
+          openApps.push({
+            id,
+            minimized: Boolean(w.minimized),
+            maximized: Boolean(w.maximized),
+            left: w.el ? (w.el.style.left || '') : '',
+            top: w.el ? (w.el.style.top || '') : '',
+            width: w.el ? (w.el.style.width || '') : '',
+            height: w.el ? (w.el.style.height || '') : '',
+            z: w.el ? (Number(w.el.style.zIndex) || 10) : 10
+          });
+        });
+        openApps.sort((a, b) => a.z - b.z);
+        const roleNow = getTerminalRole();
+        const payload = {
+          open: typeof explicitOpenFlag === 'boolean' ? explicitOpenFlag : Boolean(vDisplayVisible),
+          full: Boolean(vDisplayFull),
+          visitorActive: roleNow === 'user' || roleNow === 'admin',
+          openApps,
+          savedAt: Date.now()
+        };
+        global.localStorage.setItem(VDISP_STATE_KEY, JSON.stringify(payload));
+      } catch (_e) { /* ignore quota */ }
+    }
+    function resetVDisplaySession(runRebootAnim) {
+      try {
+        if (global.localStorage) {
+          global.localStorage.removeItem(VDISP_STATE_KEY);
+          global.localStorage.removeItem(VBR_SESSION_KEY);
+          global.localStorage.removeItem(ANON_STORE_KEY);
+        }
+        if (global.sessionStorage) global.sessionStorage.removeItem(ANON_STORE_KEY);
+      } catch (_e) { /* ignore */ }
+      Array.from(vOpenWindows.keys()).forEach((id) => closeVirtualWindowById(id));
+      vAnonState = { active: false, slotIdx: 0, profileId: 'ID-01 CH', code: 'CH', exitLabel: 'Direct / Standby', hostname: '', maskedIp: '', mac: '', fpId: '', tz: '', lang: '', ua: '', rotations: 0, rotatedAt: '' };
+      syncAnonEverywhere();
+      if (runRebootAnim) {
+        vOsBootPlayed = false;
+        playVirtualOsBoot(true);
+        showToast('CyberDeckOS V-Display rebooted — fresh session started!');
+      }
+    }
     const vTrayAnonBtn = SEC.el('button', {
       type: 'button',
       id: 'cmd-vtray-anon-btn',
@@ -6364,7 +6421,7 @@
       SEC.el('button', { type: 'button', className: 'cmd-vctx-item', onClick: () => { vCtxMenuEl.classList.add('is-hidden'); minimizeAllVirtualWindows(); } }, [buildHudSvgIcon('vfiles', 'sm', ''), SEC.el('span', { text: 'Show Desktop (Minimize All)' })]),
       SEC.el('div', { className: 'cmd-vctx-sep' }),
       SEC.el('button', { type: 'button', className: 'cmd-vctx-item', onClick: () => { vCtxMenuEl.classList.add('is-hidden'); setVDisplayFullscreen(!vDisplayFull); } }, [buildHudSvgIcon('vstart', 'sm', ''), SEC.el('span', { text: 'Toggle Full Screen Monitor' })]),
-      SEC.el('button', { type: 'button', className: 'cmd-vctx-item', onClick: () => { vCtxMenuEl.classList.add('is-hidden'); playVirtualOsBoot(true); } }, [buildHudSvgIcon('vstart', 'sm', 'emerald'), SEC.el('span', { text: 'Reboot CyberDeckOS (Linux Boot)' })]),
+      SEC.el('button', { type: 'button', className: 'cmd-vctx-item', onClick: () => { vCtxMenuEl.classList.add('is-hidden'); resetVDisplaySession(true); } }, [buildHudSvgIcon('vstart', 'sm', 'emerald'), SEC.el('span', { text: 'Reboot CyberDeckOS (Fresh Session)' })]),
       SEC.el('button', { type: 'button', className: 'cmd-vctx-item', onClick: () => { vCtxMenuEl.classList.add('is-hidden'); vLockScreenEl.classList.remove('is-hidden'); } }, [buildHudSvgIcon('vlock', 'sm', 'amber'), SEC.el('span', { text: 'Lock Virtual OS Screen' })])
     ]);
     vDesktopEl.appendChild(vCtxMenuEl);
@@ -6434,7 +6491,7 @@
         SEC.el('button', { type: 'button', className: 'cmd-mini-btn cmd-mini-btn--ok', text: '↻ UPDATE GIT/NPM', onClick: () => { vStartMenuOpen = false; vStartMenuEl.classList.add('is-hidden'); runDeckRepoUpdate('all', 'all'); } }),
         SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: 'CONTROL CTR', onClick: () => { vStartMenuOpen = false; vStartMenuEl.classList.add('is-hidden'); launchVirtualApp('vcontrol'); } }),
         SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: 'BG MEDIA', onClick: () => { vStartMenuOpen = false; vStartMenuEl.classList.add('is-hidden'); vBgStudioOpen = true; vBgStudioEl.classList.remove('is-hidden'); } }),
-        SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: 'REBOOT OS', onClick: () => { vStartMenuOpen = false; vStartMenuEl.classList.add('is-hidden'); playVirtualOsBoot(true); } }),
+        SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: 'REBOOT / RESET', title: 'Start a fresh V-Display session & clear saved tabs/apps', onClick: () => { vStartMenuOpen = false; vStartMenuEl.classList.add('is-hidden'); resetVDisplaySession(true); } }),
         SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: 'LOCK', onClick: () => { vStartMenuOpen = false; vStartMenuEl.classList.add('is-hidden'); vLockScreenEl.classList.remove('is-hidden'); } }),
         SEC.el('button', { type: 'button', className: 'cmd-mini-btn cmd-mini-btn--amber', text: 'HIDE', onClick: () => toggleVirtualDisplay(false) })
       ])
@@ -6930,8 +6987,36 @@
           hist: [startUrl || 'cyber://home'],
           hIdx: 0
         });
-        const tabs = [makeTab('cyber://home', 'CyberBrowser v3.3')];
+        let tabs = [makeTab('cyber://home', 'CyberBrowser v3.3')];
         let activeTabId = tabs[0].id;
+        try {
+          const savedSess = JSON.parse((global.localStorage && global.localStorage.getItem(VBR_SESSION_KEY)) || 'null');
+          if (savedSess && Array.isArray(savedSess.tabs) && savedSess.tabs.length) {
+            tabs = savedSess.tabs.slice(0, 12).map((st) => ({
+              id: nextTabId++,
+              title: String(st.title || 'Tab').slice(0, 28),
+              url: String(st.url || 'cyber://home'),
+              mode: st.mode === 'reader' || st.mode === 'frame' ? st.mode : 'auto',
+              hist: Array.isArray(st.hist) && st.hist.length ? st.hist.slice(-15) : [String(st.url || 'cyber://home')],
+              hIdx: Math.max(0, Math.min((Array.isArray(st.hist) ? st.hist.length : 1) - 1, Number(st.hIdx) || 0))
+            }));
+            const savedActiveIdx = Math.max(0, Math.min(tabs.length - 1, Number(savedSess.activeIdx) || 0));
+            activeTabId = tabs[savedActiveIdx].id;
+            if (typeof savedSess.shieldOn === 'boolean') shieldOn = savedSess.shieldOn;
+          }
+        } catch (_e) { /* default fresh home tab */ }
+        const saveBrowserSession = () => {
+          try {
+            if (!global.localStorage) return;
+            const activeIdx = Math.max(0, tabs.findIndex((t) => t.id === activeTabId));
+            global.localStorage.setItem(VBR_SESSION_KEY, JSON.stringify({
+              tabs: tabs.map((t) => ({ title: t.title, url: t.url, mode: t.mode, hist: t.hist.slice(-12), hIdx: t.hIdx })),
+              activeIdx,
+              shieldOn,
+              savedAt: Date.now()
+            }));
+          } catch (_e) { /* ignore */ }
+        };
         const getActiveTab = () => tabs.find((t) => t.id === activeTabId) || tabs[0];
 
         const normalizeUrl = (raw) => {
@@ -7014,6 +7099,7 @@
             tab.hist.push(target);
             tab.hIdx = tab.hist.length - 1;
           }
+          saveBrowserSession();
           renderTabs();
           renderViewport();
         };
@@ -7036,7 +7122,7 @@
             const isAct = t.id === activeTabId;
             tabsBar.appendChild(SEC.el('div', {
               className: `cmd-vbr-tab${isAct ? ' is-active' : ''}`,
-              onClick: () => { activeTabId = t.id; renderTabs(); renderViewport(); }
+              onClick: () => { activeTabId = t.id; saveBrowserSession(); renderTabs(); renderViewport(); }
             }, [
               SEC.el('span', { className: 'cmd-vbr-tab__lbl', text: t.title }),
               ...(tabs.length > 1 ? [SEC.el('button', {
@@ -7049,6 +7135,7 @@
                   const idx = tabs.findIndex((x) => x.id === t.id);
                   if (idx >= 0) tabs.splice(idx, 1);
                   if (activeTabId === t.id) activeTabId = tabs[Math.max(0, idx - 1)].id;
+                  saveBrowserSession();
                   renderTabs();
                   renderViewport();
                 }
@@ -7063,6 +7150,7 @@
               const nt = makeTab('cyber://home', 'New Tab');
               tabs.push(nt);
               activeTabId = nt.id;
+              saveBrowserSession();
               renderTabs();
               renderViewport();
             }
@@ -7082,9 +7170,10 @@
           statusLeft.textContent = `SEARCHING: "${query}" • LIVE ENGINE`;
 
           const base = resolveReaderBase();
-          const [webRes, wikiRes] = await Promise.all([
+          const [webRes, wikiRes, hnRes] = await Promise.all([
             fetch(`${base}/api/public/web-reader?q=${encodeURIComponent(query)}`).then((r) => r.json()).catch(() => null),
-            fetch(`https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&srlimit=8&format=json&origin=*`).then((r) => r.json()).catch(() => null)
+            fetch(`https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&srlimit=8&format=json&origin=*`).then((r) => r.json()).catch(() => null),
+            fetch(`https://hn.algolia.com/api/v1/search?query=${encodeURIComponent(query)}&hitsPerPage=6`).then((r) => r.json()).catch(() => null)
           ]);
 
           const items = [];
@@ -7099,6 +7188,16 @@
               title: w.title,
               url: `https://en.m.wikipedia.org/wiki/${encodeURIComponent(w.title.replace(/ /g, '_'))}`,
               snippet: cleanSnip
+            });
+          });
+          const hnHits = Array.isArray(hnRes?.hits) ? hnRes.hits : [];
+          hnHits.forEach((h) => {
+            if (!h.url || !/^https?:\/\//i.test(h.url)) return;
+            items.push({
+              src: 'TECH',
+              title: h.title || h.url,
+              url: h.url,
+              snippet: `${h.points || 0} pts • ${h.num_comments || 0} discussions • Published ${String(h.created_at || '').slice(0, 10)}`
             });
           });
 
@@ -7146,6 +7245,58 @@
 
           const base = resolveReaderBase();
           let data = await fetch(`${base}/api/public/web-reader?url=${encodeURIComponent(tab.url)}`).then((r) => r.json()).catch(() => null);
+
+          if ((!data || !data.ok) && /github\.com\/[a-z0-9_.-]+/i.test(tab.url)) {
+            try {
+              const ghParts = new URL(tab.url).pathname.replace(/^\/+|\/+$/g, '').split('/');
+              if (ghParts.length === 1 && ghParts[0]) {
+                const [uInfo, repos] = await Promise.all([
+                  fetch(`https://api.github.com/users/${encodeURIComponent(ghParts[0])}`).then((r) => r.json()),
+                  fetch(`https://api.github.com/users/${encodeURIComponent(ghParts[0])}/repos?sort=updated&per_page=12`).then((r) => r.json()).catch(() => [])
+                ]);
+                if (uInfo && uInfo.login) {
+                  data = {
+                    ok: true,
+                    finalUrl: tab.url,
+                    xFrameBlocked: true,
+                    title: `${uInfo.name || uInfo.login} (@${uInfo.login}) · GitHub`,
+                    description: uInfo.bio || `Public Repos: ${uInfo.public_repos || 0} • Followers: ${uInfo.followers || 0}`,
+                    image: uInfo.avatar_url || '',
+                    headings: ['GitHub Profile', 'Latest Public Repositories'],
+                    paragraphs: [
+                      `${uInfo.name || uInfo.login} (${uInfo.type || 'User'}) — ${uInfo.bio || 'Verified GitHub Developer Profile.'}`,
+                      `Public Repositories: ${uInfo.public_repos ?? 0} | Followers: ${uInfo.followers ?? 0} | Location: ${uInfo.location || 'Global'}`
+                    ],
+                    links: (Array.isArray(repos) ? repos : []).map((rp) => ({
+                      text: `${rp.name}${rp.description ? ` — ${rp.description.slice(0, 64)}` : ''}`,
+                      url: rp.html_url
+                    }))
+                  };
+                }
+              } else if (ghParts.length >= 2) {
+                const rp = await fetch(`https://api.github.com/repos/${encodeURIComponent(ghParts[0])}/${encodeURIComponent(ghParts[1])}`).then((r) => r.json());
+                if (rp && rp.full_name) {
+                  data = {
+                    ok: true,
+                    finalUrl: tab.url,
+                    xFrameBlocked: true,
+                    title: `${rp.full_name} · GitHub`,
+                    description: rp.description || 'GitHub Repository',
+                    image: rp.owner?.avatar_url || '',
+                    headings: [rp.full_name, `Language: ${rp.language || 'Multi'}`, `Stars: ${rp.stargazers_count || 0}`],
+                    paragraphs: [
+                      rp.description || 'No description provided.',
+                      `Default Branch: ${rp.default_branch || 'main'} • Stars: ${rp.stargazers_count || 0} • Forks: ${rp.forks_count || 0} • Updated: ${String(rp.updated_at || '').slice(0, 10)}`
+                    ],
+                    links: [
+                      ...(rp.homepage ? [{ text: `Official Website (${rp.homepage})`, url: rp.homepage }] : []),
+                      { text: `Owner Profile (@${ghParts[0]})`, url: `https://github.com/${ghParts[0]}` }
+                    ]
+                  };
+                }
+              }
+            } catch (_e) { /* fall through */ }
+          }
 
           if ((!data || !data.ok) && /wikipedia\.org\/wiki\//i.test(tab.url)) {
             try {
@@ -8580,6 +8731,7 @@
       if (winObj.el && winObj.el.isConnected) winObj.el.remove();
       vOpenWindows.delete(appId);
       renderVTaskbarPills();
+      saveVDisplaySessionState();
     }
 
     function launchVirtualApp(appId) {
@@ -8835,6 +8987,7 @@
       vOpenWindows.set(appId, winObj);
       populateVirtualWindowBody(appId, bodyEl, winObj);
       renderVTaskbarPills();
+      saveVDisplaySessionState();
       if (appId === 'vhud-threats' && !cachedThreatFeed) fetchThreatsForDeck().then(() => populateVirtualWindowBody('vhud-threats', bodyEl, winObj));
       if (appId === 'vhud-sats' && !cachedSatFeed) fetchSatellitesForDeck().then(() => populateVirtualWindowBody('vhud-sats', bodyEl, winObj));
       return winObj;
@@ -9051,12 +9204,14 @@
         }
       }
       requestAnimationFrame(() => applyVDisplayConfigToDom());
+      saveVDisplaySessionState();
       playDeckSfx(vDisplayFull ? 'open' : 'tty-exec');
     }
 
     function toggleVirtualDisplay(forceShow, forceFull, forceBoot) {
       const wantShow = typeof forceShow === 'boolean' ? forceShow : !vDisplayVisible;
       if (!wantShow) {
+        saveVDisplaySessionState(false);
         vDisplayVisible = false;
         vDisplayFull = false;
         vStartMenuOpen = false;
@@ -9096,8 +9251,9 @@
       if (autoMobileFull) setVDisplayFullscreen(true);
       requestAnimationFrame(() => applyVDisplayConfigToDom());
       playVirtualOsBoot(Boolean(forceBoot), () => {
-        if (!isVisitorOnly && (global.innerWidth || 1280) > 920) ensureDefaultVirtualWindows();
+        if (!isVisitorOnly && (global.innerWidth || 1280) > 920 && !vOpenWindows.size) ensureDefaultVirtualWindows();
         applyVDisplayConfigToDom();
+        saveVDisplaySessionState(true);
       });
     }
 
@@ -9110,6 +9266,7 @@
     overlay._playBoot = playBootBanner;
     overlay._printNotice = (msg, kind) => printLine(msg, kind || 'warn');
     overlay._onClose = () => {
+      saveVDisplaySessionState(false);
       stopBootSplashResources();
       finishVirtualOsBoot();
       stopKbdRgbLoop();
@@ -9173,6 +9330,55 @@
     applyDeckPrefsToDom();
     renderDeckTabs();
     renderBottomDockCards();
+
+    // Auto-Save V-DISPLAY Workspace on Mobile App Switch, Screen Lock, Tab Hide & Close!
+    const flushMobileVState = () => {
+      if (vDisplayVisible || vOpenWindows.size > 0) saveVDisplaySessionState(vDisplayVisible);
+    };
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') flushMobileVState();
+    });
+    global.addEventListener('pagehide', flushMobileVState);
+    global.addEventListener('beforeunload', flushMobileVState);
+
+    // Auto-Restore Saved V-DISPLAY Session on Mobile/Desktop Reopen (Unless Fresh Reboot or ?reset=1!)
+    try {
+      const urlReset = /[?&]reset=1\b/i.test(global.location.search || '');
+      const urlShare = /[?&](shareloc|nav)=1\b/i.test(global.location.search || '');
+      const rawSaved = !urlReset && !urlShare && global.localStorage ? global.localStorage.getItem(VDISP_STATE_KEY) : null;
+      if (rawSaved) {
+        const saved = JSON.parse(rawSaved);
+        if (saved && saved.open && (saved.visitorActive || isWorldViewerAuthorized())) {
+          vRestoringState = true;
+          if (!isWorldViewerAuthorized() && saved.visitorActive) {
+            setTerminalRole('user');
+          }
+          vOsBootPlayed = true;
+          openOverlay(overlay);
+          syncTerminalLockUi();
+          toggleVirtualDisplay(true, Boolean(saved.full || (global.innerWidth || 1280) <= 920 || !isVAdmin()), false);
+          const appsToRestore = Array.isArray(saved.openApps) ? saved.openApps : [];
+          appsToRestore.forEach((item) => {
+            if (!item || !item.id) return;
+            if (!isVAdmin() && !VISITOR_ALLOWED_VAPPS.has(item.id)) return;
+            const w = launchVirtualApp(item.id);
+            if (w && w.el) {
+              if (item.left) w.el.style.left = item.left;
+              if (item.top) w.el.style.top = item.top;
+              if (item.width) w.el.style.width = item.width;
+              if (item.height) w.el.style.height = item.height;
+              if (item.maximized) { w.maximized = true; w.el.classList.add('is-maximized'); }
+              if (item.minimized) { w.minimized = true; w.el.classList.add('is-minimized'); }
+            }
+          });
+          renderVTaskbarPills();
+          vRestoringState = false;
+          saveVDisplaySessionState(true);
+        }
+      }
+    } catch (_e) {
+      vRestoringState = false;
+    }
     syncTerminalLockUi();
     return overlay;
   }
