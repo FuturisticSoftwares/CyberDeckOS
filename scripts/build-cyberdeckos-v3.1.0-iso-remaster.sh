@@ -183,6 +183,31 @@ cp -rf "${CD_ROOT}/desktop/plymouth/cyberdeckos/."           "${SQ_ROOT}/usr/sha
 cp -rf "${CD_ROOT}/desktop/login-theme/sddm-cyberdeckos-holo/." "${SQ_ROOT}/usr/share/sddm/themes/cyberdeckos-holo/"
 cp -f  "${CD_ROOT}/desktop/themes/cyberdeck-theme-switch.sh" "${SQ_ROOT}/usr/local/bin/cyberdeck-theme"
 
+# WHITEHATDEV PowerShell-Style Terminal Art Banner & Konsole Obsidian Glass Profile (Konsole + 09 TerminalDeck + Root Admin Terminal!)
+if [[ -f "${CD_ROOT}/desktop/terminal/cyberdeck-banner.sh" ]]; then
+  cp -f "${CD_ROOT}/desktop/terminal/cyberdeck-banner.sh" "${SQ_ROOT}/etc/profile.d/cyberdeck-banner.sh"
+  sed -i 's/\r$//' "${SQ_ROOT}/etc/profile.d/cyberdeck-banner.sh"
+  chmod +x "${SQ_ROOT}/etc/profile.d/cyberdeck-banner.sh"
+  for brc in "${SQ_ROOT}/etc/bash.bashrc" "${SQ_ROOT}/etc/skel/.bashrc" "${SQ_ROOT}/home/whitehat/.bashrc" "${SQ_ROOT}/root/.bashrc"; do
+    [[ -f "${brc}" ]] || continue
+    grep -q 'cyberdeck-banner.sh' "${brc}" 2>/dev/null || printf '\n[[ -f /etc/profile.d/cyberdeck-banner.sh ]] && source /etc/profile.d/cyberdeck-banner.sh\n' >> "${brc}"
+  done
+fi
+if [[ -f "${CD_ROOT}/desktop/terminal/CyberDeckOS.colorscheme" ]]; then
+  mkdir -p "${SQ_ROOT}/usr/share/konsole" "${SQ_ROOT}/etc/skel/.local/share/konsole" "${SQ_ROOT}/etc/skel/.config"
+  cp -f "${CD_ROOT}/desktop/terminal/CyberDeckOS.colorscheme" "${SQ_ROOT}/usr/share/konsole/"
+  cp -f "${CD_ROOT}/desktop/terminal/CyberDeckOS.profile"     "${SQ_ROOT}/usr/share/konsole/"
+  cp -f "${CD_ROOT}/desktop/terminal/CyberDeckOS.colorscheme" "${SQ_ROOT}/etc/skel/.local/share/konsole/"
+  cp -f "${CD_ROOT}/desktop/terminal/CyberDeckOS.profile"     "${SQ_ROOT}/etc/skel/.local/share/konsole/"
+  printf '[Desktop Entry]\nDefaultProfile=CyberDeckOS.profile\n\n[MainWindow]\nMenuBar=Disabled\nToolBarsMovable=Disabled\n' > "${SQ_ROOT}/etc/skel/.config/konsolerc"
+  if [[ -d "${SQ_ROOT}/home/whitehat" ]]; then
+    mkdir -p "${SQ_ROOT}/home/whitehat/.local/share/konsole" "${SQ_ROOT}/home/whitehat/.config"
+    cp -f "${CD_ROOT}/desktop/terminal/CyberDeckOS.colorscheme" "${SQ_ROOT}/home/whitehat/.local/share/konsole/"
+    cp -f "${CD_ROOT}/desktop/terminal/CyberDeckOS.profile"     "${SQ_ROOT}/home/whitehat/.local/share/konsole/"
+    cp -f "${SQ_ROOT}/etc/skel/.config/konsolerc"               "${SQ_ROOT}/home/whitehat/.config/konsolerc"
+  fi
+fi
+
 # Update ISO-level BIOS/ISOLINUX & UEFI/GRUB boot splash graphics & version labels!
 for gdst in "${ISO_ROOT}/isolinux/splash.png" "${ISO_ROOT}/boot/grub/splash.png" "${ISO_ROOT}/boot/grub/cyberdeck-bios-bg.jpg"; do
   if [[ -f "${gdst}" ]]; then
