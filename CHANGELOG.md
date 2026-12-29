@@ -5,6 +5,17 @@ Format adheres to [Keep a Changelog](https://keepachangelog.com/) and [Semantic 
 
 ---
 
+## [3.1.5] — 2026-12-29 14:05:00 +08:00 (Live VirtualBox UEFI Boot Proof for Packed `CyberDeckOS.iso` `v3.1.0 NEON APEX CINEMA` + Classic Sharp Sci-Fi HUD Borders in `VirtualDisplay v3.4.1` & `CyberWorld 3D`)
+
+### Verified & Restored
+- **Packed & Live-Boot-Verified Hybrid BIOS + UEFI `CyberDeckOS.iso` (`v3.1.0 NEON APEX CINEMA`, `3.284 GB`):**
+  - **SHA-256:** `0acd1466d6eaa07ff7a64832f65c12c5fa144b1d48a09d71caa4ae754a74a973`
+  - **El Torito Boot Records Verified:** BIOS (`/isolinux/isolinux.bin`, MBR isohybrid) + UEFI (`/boot/grub/efi.img`, GPT).
+  - **Live VirtualBox UEFI Boot Verified End-to-End:** Confirmed live progression through GRUB -> Plymouth v3.1 Hollywood Multi-Terminal Pop-Out HUD -> SDDM Auto-Login -> KDE Plasma 6 `v3.1.0 NEON APEX` Multi-Terminal SplashScreen -> Full KDE Plasma 6 Desktop with `CyberConky v3.5.2`, watermarked 4K wallpaper, official F-shield icons, and all 32+ applications (+ automatic Zero-Click GitHub Sync pulling `33 CyberForensics DFIR` & `34 My Leak Check`).
+- **Restored Classic Razor-Sharp Sci-Fi HUD Border Layout across `VirtualDisplay v3.4.1` and `CyberWorld 3D` V-DISPLAY (`0px` corners + Precision Corner Reticle L-Brackets + borderless hover-glow icons)** while keeping 100% of all latest features.
+
+---
+
 ## [3.1.4] — 2026-12-29 13:45:00 +08:00 (`34 My Leak Check` 1-Click Identity/IP/ISP/DNS/WebRTC/Machine Leak Inspector + Mobile Zero-Overlap V-DISPLAY & `VirtualDisplay v3.4.0`)
 
 ### Added & Fixed
