@@ -336,12 +336,22 @@ Current=cyberdeckos-holo
 CursorTheme=CyberDeck-Cursor
 EOF
 
-mkdir -p "${SQ_ROOT}/etc/skel/.config"
+mkdir -p "${SQ_ROOT}/etc/skel/.config" "${SQ_ROOT}/etc/xdg/autostart"
 cat > "${SQ_ROOT}/etc/skel/.config/ksplashrc" <<'EOF'
 [KSplash]
 Engine=KSplashQML
 Theme=org.futuristicsoftwares.cyberdeckos.splash
 EOF
+cp -f "${SQ_ROOT}/etc/skel/.config/ksplashrc" "${SQ_ROOT}/etc/xdg/ksplashrc"
+# Override stock KDE Breeze/BreezeDark/BreezeTwilight Splash.qml so the default KDE spinning gear intro NEVER shows!
+for bdir in "${SQ_ROOT}/usr/share/plasma/look-and-feel/org.kde.breeze.desktop" "${SQ_ROOT}/usr/share/plasma/look-and-feel/org.kde.breezedark.desktop" "${SQ_ROOT}/usr/share/plasma/look-and-feel/org.kde.breezetwilight.desktop"; do
+  if [[ -d "${bdir}/contents/splash" ]]; then
+    [[ ! -f "${bdir}/contents/splash/Splash.qml.kde-orig" && -f "${bdir}/contents/splash/Splash.qml" ]] && cp -f "${bdir}/contents/splash/Splash.qml" "${bdir}/contents/splash/Splash.qml.kde-orig" || true
+    cp -f "${SQ_ROOT}/usr/share/plasma/look-and-feel/org.futuristicsoftwares.cyberdeckos.splash/contents/splash/Splash.qml" "${bdir}/contents/splash/Splash.qml"
+  fi
+done
+# Disable stock KDE Plasma Welcome tour popup on live boot
+printf '[Desktop Entry]\nType=Application\nName=Plasma Welcome\nHidden=true\n' > "${SQ_ROOT}/etc/xdg/autostart/org.kde.plasma-welcome.desktop"
 
 # Desktop launchers for 23..32 + 19-cyberconky official logo
 write_dtp() {

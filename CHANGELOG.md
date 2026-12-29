@@ -5,6 +5,22 @@ Format adheres to [Keep a Changelog](https://keepachangelog.com/) and [Semantic 
 
 ---
 
+## [3.2.1] — 2026-12-29 20:05:00 +08:00 (NEON APEX ULTRA — 10 BIGGER Multi-Terminal Boot HUDs + Animated Subtle Grid + Minimal-Watermark 4K Wallpapers + Master/Ultra Safe Optimizers + GameMode/i386 + Debian `live-build` Pipeline)
+
+### Added, Upgraded & Live-Verified
+- **Packed & Replaced Bootable Hybrid BIOS + UEFI `CyberDeckOS.iso` (`3,787,948,032` bytes / `3.53 GiB`, Volume ID `CYBERDECKOS_V3_2_1`):**
+  - **SHA-256:** `583f26afeed96691f5edb7b320cde2c8d0f0ed73cb8e83afd32a9ba9db9b5dac`
+  - **Debian 13 (`trixie`) Upgraded + All 51 Built-In Python Modules Verified (`0 errors`)** + automatic daily `cyberdeck-apt-upgrade.timer` + `/etc/cyberdeck-versions.json` across all 34 built-in OS tools.
+- **10 BIGGER Staggered Pop-Out Cinematic Multi-Terminal Boot HUDs (`HUD-01`–`HUD-10`) + Softened Animated Grid (`anim-grid.png`):**
+  - Baked all 40 crisp 10-HUD frames + scrolling subtle grid + rotating radar cone directly into `live/initrd.img` (verified via `lsinitramfs` and live VirtualBox UEFI boot!) and matched in `CyberDeckOS-SplashScreen v3.2.1`.
+  - Softened GRUB/BIOS/UEFI splashes to whisper-quiet hairline grid (`v3.2.1`).
+- **Ultra-Minimalistic Bottom-Right Corner Watermarks on All 21 4K Wallpapers:**
+  - Replaced the large bottom-center boxed lower-third watermark with a sleek, borderless ~32%-opacity micro-signature tucked cleanly in the bottom-right corner above the KDE panel.
+- **Master Safe KDE Plasma + Ultra CyberSec/Forensics Optimizers & Steam/GameMode + Debian `live-build`:**
+  - Embedded `cyberdeckos-optimize.sh` (KWin `EGL` + `OpenGL` + `GLPreferBufferSwap=a` + `LatencyControl=false` + `AnimationSpeed=3`, preserving 100% of KDE Plasma visuals & transitions, `BFQ`/`none` I/O, `vm.swappiness=10`, Baloo OFF, `bluetooth`/`cups`/`avahi-daemon` disabled, `systemd-analyze` boot profiler), `cyberdeckos-ultra-optimize.sh` (`apparmor-utils`, `htop`, `iotop`, `sysstat`), `cyberdeck-install-steam` (`i386` multiarch + `contrib non-free` + Feral `gamemode 1.8.2-2`), **FS-ControlCenter v3.2.0**, and the full `live-build/` automated `Makefile` + chroot hook + package list system.
+
+---
+
 ## [3.1.8] — 2026-12-29 18:00:00 +08:00 (All 34 Built-In App Health Verifier & `/etc/cyberdeck-versions.json` Manifest + Japan/Global Smooth `Cyber CCTV v3.2` + Mobile `CyberConky v3.5.2` + `VirtualDisplay v3.7.0`)
 
 ### Added & Verified

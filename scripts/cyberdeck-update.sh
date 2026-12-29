@@ -1753,10 +1753,20 @@ update_apps() {
 
   sync_repo "CyberDeckOS-SplashScreen" "https://github.com/FuturisticSoftwares/CyberDeckOS-SplashScreen.git"
   if [[ -d "${SYNC_DIR}/CyberDeckOS-SplashScreen/contents" ]]; then
-    sudo mkdir -p /usr/share/plasma/look-and-feel/org.futuristicsoftwares.cyberdeckos.splash
+    sudo mkdir -p /usr/share/plasma/look-and-feel/org.futuristicsoftwares.cyberdeckos.splash /etc/xdg /etc/xdg/autostart
     sudo cp -rf "${SYNC_DIR}/CyberDeckOS-SplashScreen/." /usr/share/plasma/look-and-feel/org.futuristicsoftwares.cyberdeckos.splash/
+    # Replace ALL stock KDE Breeze splash QMLs so the default KDE spinning gear intro NEVER shows!
+    for bdir in /usr/share/plasma/look-and-feel/org.kde.breeze.desktop /usr/share/plasma/look-and-feel/org.kde.breezedark.desktop /usr/share/plasma/look-and-feel/org.kde.breezetwilight.desktop; do
+      if [[ -d "${bdir}/contents/splash" ]]; then
+        [[ ! -f "${bdir}/contents/splash/Splash.qml.kde-orig" && -f "${bdir}/contents/splash/Splash.qml" ]] && sudo cp -f "${bdir}/contents/splash/Splash.qml" "${bdir}/contents/splash/Splash.qml.kde-orig" || true
+        sudo cp -f "${SYNC_DIR}/CyberDeckOS-SplashScreen/contents/splash/Splash.qml" "${bdir}/contents/splash/Splash.qml"
+      fi
+    done
+    printf '[KSplash]\nEngine=KSplashQML\nTheme=org.futuristicsoftwares.cyberdeckos.splash\n' | sudo tee /etc/xdg/ksplashrc >/dev/null
     command -v kwriteconfig6 >/dev/null 2>&1 && kwriteconfig6 --file ksplashrc --group KSplash --key Theme org.futuristicsoftwares.cyberdeckos.splash 2>/dev/null || true
     command -v kwriteconfig6 >/dev/null 2>&1 && kwriteconfig6 --file ksplashrc --group KSplash --key Engine KSplashQML 2>/dev/null || true
+    # Disable stock KDE Plasma Welcome tour popup on first boot
+    printf '[Desktop Entry]\nType=Application\nName=Plasma Welcome\nHidden=true\n' | sudo tee /etc/xdg/autostart/org.kde.plasma-welcome.desktop >/dev/null
   fi
   drop_repo "CyberDeckOS-SplashScreen"
 
