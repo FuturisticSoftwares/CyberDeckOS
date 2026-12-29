@@ -82,14 +82,20 @@ write_state() {
   local active="$1" profile="$2" gov="$3"
   mkdir -p "${STATE_DIR}" "${LOG_DIR}"
   chmod 0755 "${STATE_DIR}"
+  local hp_n mm_n gm_s
+  hp_n="$(sysctl -n vm.nr_hugepages 2>/dev/null | head -n1 | tr -cd '0-9' || true)"; hp_n="${hp_n:-0}"
+  mm_n="$(sysctl -n vm.max_map_count 2>/dev/null | head -n1 | tr -cd '0-9' || true)"; mm_n="${mm_n:-65530}"
+  gm_s="$(systemctl is-active gamemoded 2>/dev/null || true)"
+  gm_s="$(printf '%s' "${gm_s:-standby}" | head -n1 | tr -d '\r\n"')"
+  [[ -z "${gm_s}" ]] && gm_s="standby"
   cat > "${STATE_JSON}" <<EOF
 {
   "active": ${active},
   "profile": "${profile}",
   "governor": "${gov}",
-  "hugepages": $(sysctl -n vm.nr_hugepages 2>/dev/null || echo 0),
-  "max_map_count": $(sysctl -n vm.max_map_count 2>/dev/null || echo 65530),
-  "gamemoded": "$(systemctl is-active gamemoded 2>/dev/null || echo standby)",
+  "hugepages": ${hp_n},
+  "max_map_count": ${mm_n},
+  "gamemoded": "${gm_s}",
   "updated_utc": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 }
 EOF

@@ -17,7 +17,11 @@ Format adheres to [Keep a Changelog](https://keepachangelog.com/) and [Semantic 
 - **Ultra-Minimalistic Bottom-Right Corner Watermarks on All 21 4K Wallpapers:**
   - Replaced the large bottom-center boxed lower-third watermark with a sleek, borderless ~32%-opacity micro-signature tucked cleanly in the bottom-right corner above the KDE panel.
 - **Master Safe KDE Plasma + Ultra CyberSec/Forensics Optimizers & Steam/GameMode + Debian `live-build`:**
-  - Embedded `cyberdeckos-optimize.sh` (KWin `EGL` + `OpenGL` + `GLPreferBufferSwap=a` + `LatencyControl=false` + `AnimationSpeed=3`, preserving 100% of KDE Plasma visuals & transitions, `BFQ`/`none` I/O, `vm.swappiness=10`, Baloo OFF, `bluetooth`/`cups`/`avahi-daemon` disabled, `systemd-analyze` boot profiler), `cyberdeckos-ultra-optimize.sh` (`apparmor-utils`, `htop`, `iotop`, `sysstat`), `cyberdeck-install-steam` (`i386` multiarch + `contrib non-free` + Feral `gamemode 1.8.2-2`), **FS-ControlCenter v3.2.0**, and the full `live-build/` automated `Makefile` + chroot hook + package list system.
+  - Embedded `cyberdeckos-optimize.sh` (KWin `EGL` + `OpenGL` + `GLPreferBufferSwap=a` + `LatencyControl=false` + `AnimationSpeed=3`, preserving 100% of KDE Plasma visuals & transitions, `BFQ`/`none` I/O, `vm.swappiness=10`, Baloo OFF, `bluetooth`/`cups`/`avahi-daemon` disabled, `systemd-analyze` boot profiler), `cyberdeckos-ultra-optimize.sh` (`apparmor-utils`, `htop`, `iotop`, `sysstat`), `cyberdeck-install-steam` (`i386` multiarch + `contrib non-free` + Feral `gamemode 1.8.2-2`), **FS-ControlCenter v3.2.0**, and the full `live-build/` automated `Makefile` + chroot hook + package list system with silent kernel boot flags.
+- **Full KDE Intro Override, `WHITEHATDEV` PowerShell-Style Terminal Banner & Bootable USB Flashdrive Guide (`9546ed4`, `e0e481d`, `91be860`):**
+  - Replaced stock KDE Breeze/BreezeDark/BreezeTwilight fallback `Splash.qml` + configured `/etc/xdg/ksplashrc` + hid `org.kde.plasma-welcome.desktop` so only the CyberDeckOS 10-HUD intro appears; throttled Plymouth to 12.5 FPS + lean `768×1216` `anim-grid.png` + `zstd` `initrd.img`.
+  - Matched the exact Windows PowerShell `WHITEHATDEV` Unicode block-art banner & `┌──F*ckTh3Syst3m(...)` prompt in `bash - Konsole Terminal`, `09 TerminalDeck`, and `24 Root Admin Terminal`.
+  - Added `docs/USB-BOOT-AND-COMPLETE-GUIDE.md` & Section 10 of `apps/cyberdeck-manual/handbook.md` for creating a Hybrid BIOS+UEFI Bootable CyberDeckOS USB Flashdrive (Rufus DD-mode, balenaEtcher, Ventoy, `dd`).
 
 ---
 

@@ -26,16 +26,27 @@ write_state() {
   local active="$1"
   mkdir -p "${STATE_DIR}" "${LOG_DIR}"
   chmod 0755 "${STATE_DIR}"
-  local ufw_s="unknown"
-  command -v ufw >/dev/null 2>&1 && ufw_s="$(ufw status 2>/dev/null | head -n1 | tr -d '"' || echo unknown)"
+  local ufw_s="baseline" kp_n="0" yp_n="0" aa_s="standby" sb_s="ready"
+  if command -v ufw >/dev/null 2>&1; then
+    ufw_s="$(timeout 4 ufw status 2>/dev/null | head -n1 | tr -d '\r\n"' || true)"
+    [[ -z "${ufw_s}" ]] && ufw_s="baseline"
+  fi
+  kp_n="$(sysctl -n kernel.kptr_restrict 2>/dev/null | head -n1 | tr -cd '0-9' || true)"; kp_n="${kp_n:-0}"
+  yp_n="$(sysctl -n kernel.yama.ptrace_scope 2>/dev/null | head -n1 | tr -cd '0-9' || true)"; yp_n="${yp_n:-0}"
+  aa_s="$(systemctl is-active apparmor 2>/dev/null || true)"
+  aa_s="$(printf '%s' "${aa_s:-standby}" | head -n1 | tr -d '\r\n"')"
+  [[ -z "${aa_s}" ]] && aa_s="standby"
+  if command -v firejail >/dev/null 2>&1; then sb_s="firejail"
+  elif command -v bwrap >/dev/null 2>&1; then sb_s="bubblewrap"
+  fi
   cat > "${STATE_JSON}" <<EOF
 {
   "active": ${active},
-  "kptr_restrict": $(sysctl -n kernel.kptr_restrict 2>/dev/null || echo 0),
-  "yama_ptrace": $(sysctl -n kernel.yama.ptrace_scope 2>/dev/null || echo 0),
+  "kptr_restrict": ${kp_n},
+  "yama_ptrace": ${yp_n},
   "ufw": "${ufw_s}",
-  "apparmor": "$(systemctl is-active apparmor 2>/dev/null || echo standby)",
-  "sandbox": "$(command -v firejail >/dev/null 2>&1 && echo firejail || (command -v bwrap >/dev/null 2>&1 && echo bubblewrap || echo ready))",
+  "apparmor": "${aa_s}",
+  "sandbox": "${sb_s}",
   "updated_utc": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 }
 EOF
@@ -50,11 +61,10 @@ case "${ACTION}" in
     echo "  CYBERDECK OS // ACTIVATING CYBER SECURITY MODE"
     echo "========================================================================"
     if [[ -x /usr/local/bin/cyberdeck-harden ]]; then
-      /usr/local/bin/cyberdeck-harden --apply || true
-    else
-      sysctl -q -w kernel.kptr_restrict=2 kernel.dmesg_restrict=1 kernel.yama.ptrace_scope=2 net.ipv4.conf.all.rp_filter=1 2>/dev/null || true
-      command -v ufw >/dev/null 2>&1 && ufw --force enable >/dev/null 2>&1 || true
+      timeout 12 /usr/local/bin/cyberdeck-harden --apply || true
     fi
+    sysctl -q -w kernel.kptr_restrict=2 kernel.dmesg_restrict=1 kernel.yama.ptrace_scope=2 net.ipv4.conf.all.rp_filter=1 net.ipv4.tcp_syncookies=1 2>/dev/null || true
+    command -v ufw >/dev/null 2>&1 && timeout 6 ufw --force enable >/dev/null 2>&1 || true
     # High-throughput packet capture & cracking CPU burst readiness
     sysctl -q -w net.core.netdev_max_backlog=5000 2>/dev/null || true
     sysctl -q -w net.core.rmem_max=16777216 2>/dev/null || true

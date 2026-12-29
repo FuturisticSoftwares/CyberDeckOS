@@ -33,7 +33,7 @@ if sys.platform.startswith("linux") and not os.environ.get("QT_QPA_PLATFORM"):
     elif os.environ.get("WAYLAND_DISPLAY"):
         os.environ["QT_QPA_PLATFORM"] = "wayland"
 
-APP_VERSION = "3.2.0"
+APP_VERSION = "3.3.0"
 THEME_STATE_PATH = Path.home() / ".config" / "cyberdeck-theme.conf"
 _PREV_CPU = [0, 0]
 
@@ -95,6 +95,26 @@ def sample_cpu_ram() -> tuple[float, float]:
     return cpu_pct, mem_pct
 
 
+def _read_state_json_safe(path: Path) -> dict:
+    """Resilient state JSON loader (tolerates legacy stray control chars in older state files)."""
+    try:
+        if not path.exists():
+            return {}
+        raw = path.read_text(encoding="utf-8", errors="ignore")
+        try:
+            return json.loads(raw)
+        except Exception:
+            # Collapse unexpected unescaped newlines inside quoted strings & parse
+            import re
+            fixed = re.sub(r'":\s*"([^"]*?)\n([^"]*?)"', lambda m: '": "' + m.group(1).strip() + '"', raw)
+            try:
+                return json.loads(fixed)
+            except Exception:
+                return {"active": ('"active": true' in raw.lower())}
+    except Exception:
+        return {}
+
+
 def read_backend_state() -> dict:
     st = {
         "gaming": False,
@@ -108,21 +128,13 @@ def read_backend_state() -> dict:
         "cpu_model": "Detecting...",
         "handheld": "desktop",
     }
-    try:
-        gp = Path("/run/cyberdeck-modes/gaming.json")
-        if gp.exists():
-            d = json.loads(gp.read_text(encoding="utf-8"))
-            st["gaming"] = bool(d.get("active", False))
-            st["gaming_profile"] = str(d.get("profile", "balanced"))
-    except Exception:
-        pass
-    try:
-        sp = Path("/run/cyberdeck-modes/security.json")
-        if sp.exists():
-            d = json.loads(sp.read_text(encoding="utf-8"))
-            st["security"] = bool(d.get("active", False))
-    except Exception:
-        pass
+    gd = _read_state_json_safe(Path("/run/cyberdeck-modes/gaming.json"))
+    if gd:
+        st["gaming"] = bool(gd.get("active", False))
+        st["gaming_profile"] = str(gd.get("profile", "desktop-max"))
+    sd = _read_state_json_safe(Path("/run/cyberdeck-modes/security.json"))
+    if sd:
+        st["security"] = bool(sd.get("active", False))
     try:
         kp = Path("/etc/cyberdeck/kernel-profile.conf")
         if kp.exists():
@@ -172,6 +184,8 @@ def run_gui() -> int:
         QMainWindow,
         QPlainTextEdit,
         QPushButton,
+        QScrollArea,
+        QSizePolicy,
         QStackedWidget,
         QVBoxLayout,
         QWidget,
@@ -238,8 +252,9 @@ def run_gui() -> int:
     class ControlCenterWindow(QMainWindow):
         def __init__(self):
             super().__init__()
-            self.setWindowTitle(f"FS-ControlCenter v{APP_VERSION} // CyberDeckOS Performance, Gaming & Security")
-            self.resize(1120, 700)
+            self.setWindowTitle(f"FS-ControlCenter v{APP_VERSION} // CyberDeckOS")
+            self.setMinimumSize(760, 500)
+            self.resize(900, 580)
             self.c1, self.c2, self.tname = read_theme_palette()
             self.sig = CmdSignals()
             self.sig.done.connect(self._on_cmd_done)
@@ -251,37 +266,37 @@ def run_gui() -> int:
             outer.setContentsMargins(0, 0, 0, 0)
             outer.setSpacing(0)
 
-            # Top Brand Bar
+            # Compact Top Brand Bar
             hdr = QFrame()
             hdr.setObjectName("topHdr")
-            hdr.setFixedHeight(44)
+            hdr.setFixedHeight(38)
             hl = QHBoxLayout(hdr)
-            hl.setContentsMargins(14, 0, 14, 0)
-            title = QLabel(f"◈ FS-CONTROLCENTER v{APP_VERSION}  //  CYBERDECK OS BACKEND ENGINE")
-            title.setStyleSheet("font-size: 13px; font-weight: 900; letter-spacing: 1px;")
-            self.hdr_badge = QLabel("HYBRID KERNEL // READY")
-            self.hdr_badge.setStyleSheet("font-size: 10px; font-weight: 700;")
+            hl.setContentsMargins(12, 0, 12, 0)
+            title = QLabel(f"◈ FS-CONTROLCENTER v{APP_VERSION}")
+            title.setStyleSheet("font-size: 12px; font-weight: 900; letter-spacing: 0.8px;")
+            self.hdr_badge = QLabel("HYBRID KERNEL • READY")
+            self.hdr_badge.setStyleSheet("font-size: 9.5px; font-weight: 700;")
             hl.addWidget(title)
             hl.addStretch(1)
             hl.addWidget(self.hdr_badge)
             outer.addWidget(hdr)
 
-            # Body Split: Sidebar + Stack + Console Output Drawer
+            # Body Split: Compact Sidebar + Scrollable Stack + Compact Console Drawer
             body = QHBoxLayout()
-            body.setContentsMargins(8, 8, 8, 8)
-            body.setSpacing(8)
+            body.setContentsMargins(6, 6, 6, 6)
+            body.setSpacing(6)
 
             self.nav = QListWidget()
-            self.nav.setFixedWidth(215)
+            self.nav.setFixedWidth(168)
             for item in (
                 "◈  Dashboard",
-                "🎮  Gaming & Proton",
+                "🎮  Gaming & Steam",
                 "🛡  Cyber Security",
-                "⚡  System Optimizer",
-                "🧬  Kernel Profiles",
-                "📦  Repo & Updates",
-                "📋  Logs & Diagnostics",
-                "✨  Transitions & HUD",
+                "⚡  Optimizer",
+                "🧬  Kernel",
+                "📦  Updates",
+                "📋  Logs & Info",
+                "✨  Transitions",
             ):
                 self.nav.addItem(item)
             self.nav.setCurrentRow(0)
@@ -289,14 +304,15 @@ def run_gui() -> int:
             body.addWidget(self.nav)
 
             right_col = QVBoxLayout()
-            right_col.setSpacing(8)
+            right_col.setSpacing(6)
             self.stack = QStackedWidget()
+            self.stack.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Expanding)
             right_col.addWidget(self.stack, 3)
 
             self.console = QPlainTextEdit()
             self.console.setReadOnly(True)
-            self.console.setFixedHeight(160)
-            self.console.setPlainText("[FS-ControlCenter] Backend ready. Existing Holographic HUD UI remains untouched.")
+            self.console.setFixedHeight(124)
+            self.console.setPlainText(f"[FS-ControlCenter v{APP_VERSION}] Compact Backend Ready — Gaming & Cyber Security toggles live.")
             right_col.addWidget(self.console, 1)
 
             body.addLayout(right_col, 1)
@@ -310,14 +326,36 @@ def run_gui() -> int:
             self.t_live.timeout.connect(self._tick_telemetry)
             self.t_live.start(1000)
 
+        def _wrap_scroll(self, inner: QWidget) -> QScrollArea:
+            sa = QScrollArea()
+            sa.setWidgetResizable(True)
+            sa.setFrameShape(QFrame.Shape.NoFrame)
+            sa.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+            sa.setWidget(inner)
+            return sa
+
+        def _desc(self, text: str) -> QLabel:
+            lbl = QLabel(text)
+            lbl.setWordWrap(True)
+            return lbl
+
+        def _grid_btns(self, buttons: list[QPushButton], cols: int = 2) -> QGridLayout:
+            gl = QGridLayout()
+            gl.setSpacing(6)
+            for idx, b in enumerate(buttons):
+                b.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+                gl.addWidget(b, idx // cols, idx % cols)
+            return gl
+
         def _card(self, heading: str) -> tuple[QFrame, QVBoxLayout]:
             f = QFrame()
             f.setObjectName("hudCard")
             vl = QVBoxLayout(f)
-            vl.setContentsMargins(12, 10, 12, 10)
-            vl.setSpacing(8)
+            vl.setContentsMargins(10, 8, 10, 8)
+            vl.setSpacing(6)
             lbl = QLabel(heading)
             lbl.setObjectName("cardHdr")
+            lbl.setWordWrap(True)
             vl.addWidget(lbl)
             return f, vl
 
@@ -325,258 +363,254 @@ def run_gui() -> int:
             # --- Page 0: Dashboard ---
             p0 = QWidget()
             v0 = QVBoxLayout(p0)
-            v0.setSpacing(8)
+            v0.setContentsMargins(2, 2, 2, 2)
+            v0.setSpacing(6)
 
             c_stat, l_stat = self._card("◈ LIVE SYSTEM & HARDWARE PROFILE")
-            self.dash_info = QLabel("Detecting CPU ISA, kernel profile & modes...")
-            self.dash_info.setWordWrap(True)
+            self.dash_info = self._desc("Detecting CPU ISA, kernel profile & modes...")
             l_stat.addWidget(self.dash_info)
             self.spark = TelemetrySparkline(self.c1, self.c2)
+            self.spark.setFixedHeight(86)
             l_stat.addWidget(self.spark)
             v0.addWidget(c_stat)
 
-            c_tog, l_tog = self._card("◈ INSTANT SUBSYSTEM TOGGLES (ZERO UI OVERWRITE)")
+            c_tog, l_tog = self._card("◈ INSTANT SUBSYSTEM TOGGLES (ZERO VISUAL LOSS)")
             g = QGridLayout()
-            self.chk_gaming = QCheckBox("🎮 GAMING MODE (Performance Governor, Hugepages, PipeWire 128q, GameMode)")
-            self.chk_security = QCheckBox("🛡 CYBER SECURITY MODE (KSPP Kernel Lock, UFW Firewall, AppArmor, Sandbox)")
-            self.chk_gaming.clicked.connect(lambda checked: self._run_priv("Gaming Mode", ["/usr/local/bin/cyberdeck-gaming-mode", "on" if checked else "off"]))
-            self.chk_security.clicked.connect(lambda checked: self._run_priv("Security Mode", ["/usr/local/bin/cyberdeck-security-mode", "on" if checked else "off"]))
+            g.setSpacing(6)
+            self.chk_gaming = QCheckBox("🎮 GAMING MODE (CPU Perf, GameMode, PipeWire 128q)")
+            self.pill_gaming = QLabel("○ STANDBY")
+            self.pill_gaming.setFixedWidth(96)
+            self.pill_gaming.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+            self.chk_security = QCheckBox("🛡 CYBER SECURITY MODE (KSPP Lock, UFW, AppArmor)")
+            self.pill_security = QLabel("○ BASELINE")
+            self.pill_security.setFixedWidth(96)
+            self.pill_security.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+            self.chk_gaming.clicked.connect(lambda checked: self._toggle_mode("gaming", checked))
+            self.chk_security.clicked.connect(lambda checked: self._toggle_mode("security", checked))
             g.addWidget(self.chk_gaming, 0, 0)
+            g.addWidget(self.pill_gaming, 0, 1)
             g.addWidget(self.chk_security, 1, 0)
+            g.addWidget(self.pill_security, 1, 1)
             l_tog.addLayout(g)
             v0.addWidget(c_tog)
             v0.addStretch(1)
-            self.stack.addWidget(p0)
+            self.stack.addWidget(self._wrap_scroll(p0))
 
             # --- Page 1: Gaming & Proton ---
             p1 = QWidget()
             v1 = QVBoxLayout(p1)
-            c1, l1 = self._card("🎮 GAMING MODE, HANDHELD & OPTIMIZED FS-PROTON")
-            l1.addWidget(QLabel("Boosts CPU/GPU clocks, enables Hugepages & vm.max_map_count, lowers PipeWire latency (~2.6ms), and installs GE-Proton + DXVK + MangoHUD."))
-            row1 = QHBoxLayout()
+            v1.setContentsMargins(2, 2, 2, 2)
+            v1.setSpacing(6)
+            c1, l1 = self._card("🎮 GAMING MODE, HANDHELD & PROTON")
+            l1.addWidget(self._desc("Boosts CPU/GPU clocks, sets vm.max_map_count & PipeWire 128q (~2.6ms), enables Feral GameMode, and manages Steam/Proton-GE."))
             b_gon = QPushButton("▶ GAMING MODE ON")
             b_goff = QPushButton("■ GAMING MODE OFF")
-            b_ghh = QPushButton("🕹 HANDHELD MODE (DECK / ALLY)")
-            b_gon.clicked.connect(lambda: self._run_priv("Gaming ON", ["/usr/local/bin/cyberdeck-gaming-mode", "on"]))
-            b_goff.clicked.connect(lambda: self._run_priv("Gaming OFF", ["/usr/local/bin/cyberdeck-gaming-mode", "off"]))
-            b_ghh.clicked.connect(lambda: self._run_priv("Handheld Mode", ["/usr/local/bin/cyberdeck-gaming-mode", "handheld"]))
-            for b in (b_gon, b_goff, b_ghh):
-                row1.addWidget(b)
-            l1.addLayout(row1)
-
-            row2 = QHBoxLayout()
-            b_pge = QPushButton("⬇ INSTALL LATEST PROTON-GE")
-            b_pwrap = QPushButton("⚙ CONFIGURE STEAM + MANGOHUD")
+            b_ghh = QPushButton("🕹 HANDHELD MODE")
+            b_pge = QPushButton("⬇ INSTALL PROTON-GE")
+            b_pwrap = QPushButton("⚙ CONFIGURE STEAM")
             b_pstat = QPushButton("ℹ PROTON STATUS")
-            b_pbuild = QPushButton("🔨 CUSTOM CPU-TUNED PROTON")
+            b_gon.clicked.connect(lambda: self._toggle_mode("gaming", True))
+            b_goff.clicked.connect(lambda: self._toggle_mode("gaming", False))
+            b_ghh.clicked.connect(lambda: self._run_priv("Handheld Mode", ["/usr/local/bin/cyberdeck-gaming-mode", "handheld"]))
             b_pge.clicked.connect(lambda: self._launch_konsole("INSTALL PROTON-GE", "/usr/local/bin/cyberdeck-proton install-ge"))
             b_pwrap.clicked.connect(lambda: self._run_user("Configure Steam", ["/usr/local/bin/cyberdeck-proton", "configure-steam"]))
             b_pstat.clicked.connect(lambda: self._run_user("Proton Status", ["/usr/local/bin/cyberdeck-proton", "status"]))
-            b_pbuild.clicked.connect(lambda: self._launch_konsole("CUSTOM PROTON BUILDER", "/usr/local/bin/cyberdeck-proton build-custom"))
-            for b in (b_pge, b_pwrap, b_pstat, b_pbuild):
-                row2.addWidget(b)
-            l1.addLayout(row2)
+            l1.addLayout(self._grid_btns([b_gon, b_goff, b_ghh, b_pge, b_pwrap, b_pstat], 2))
             v1.addWidget(c1)
 
-            c1b, l1b = self._card("🛰 BUILT-IN STEAM SUITE, SANDBOX & 30-FEED HOLOGRAPHIC TELEMETRY")
-            self.steam_tele_lbl = QLabel("Telemetry JSON root: /var/lib/cyberdeckos/*.json (30 live feeds)")
-            self.steam_tele_lbl.setWordWrap(True)
+            c1b, l1b = self._card("🛰 STEAM SUITE, i386 GAMEMODE & TELEMETRY")
+            self.steam_tele_lbl = self._desc("Pre-configured Debian i386 multiarch + Feral GameMode. Click Install Steam to add Steam + 32/64-bit Vulkan.")
             l1b.addWidget(self.steam_tele_lbl)
-            row3 = QHBoxLayout()
             b_st_inst = QPushButton("⬇ INSTALL STEAM (i386 + GAMEMODE)")
             b_st_run = QPushButton("🎮 LAUNCH STEAM")
-            b_st_sbx = QPushButton("🛡 STEAM FIREJAIL SANDBOX")
+            b_st_sbx = QPushButton("🛡 STEAM SANDBOX")
             b_st_rep = QPushButton("🔧 SELF-HEAL STEAM")
-            b_st_tel = QPushButton("📡 REFRESH 30 JSON FEEDS")
+            b_st_tel = QPushButton("📡 REFRESH 30 FEEDS")
+            b_pbuild = QPushButton("🔨 CUSTOM PROTON")
             b_st_inst.clicked.connect(lambda: self._launch_konsole("INSTALL STEAM + GAMEMODE", "sudo /usr/local/bin/cyberdeck-install-steam"))
-            b_st_run.clicked.connect(lambda: subprocess.Popen(["/usr/local/bin/cyberdeck-steam", "--fix-white"], start_new_session=True) if Path("/usr/local/bin/cyberdeck-steam").exists() else self._log("[INFO] Run INSTALL STEAM or cyberdeck-update first."))
-            b_st_sbx.clicked.connect(lambda: subprocess.Popen(["/usr/local/bin/cyberdeck-steam-sandbox"], start_new_session=True) if Path("/usr/local/bin/cyberdeck-steam-sandbox").exists() else self._log("[INFO] Steam sandbox not installed yet."))
+            b_st_run.clicked.connect(lambda: subprocess.Popen(["/usr/local/bin/cyberdeck-steam", "--fix-white"], start_new_session=True) if Path("/usr/local/bin/cyberdeck-steam").exists() else self._launch_konsole("STEAM", "steam"))
+            b_st_sbx.clicked.connect(lambda: subprocess.Popen(["/usr/local/bin/cyberdeck-steam-sandbox"], start_new_session=True) if Path("/usr/local/bin/cyberdeck-steam-sandbox").exists() else self._log("[INFO] Run Install Steam or 11 Update CyberDeck first."))
             b_st_rep.clicked.connect(lambda: self._run_priv("Steam Self-Heal", ["/usr/local/bin/cyberdeck-steam-repair", "--cloud-sync"]))
-            b_st_tel.clicked.connect(lambda: self._run_priv("Steam 30-Feed Telemetry", ["/usr/local/bin/cyberdeck-steam-telemetry", "--all", "--full"]))
-            for b in (b_st_inst, b_st_run, b_st_sbx, b_st_rep, b_st_tel):
-                row3.addWidget(b)
-            l1b.addLayout(row3)
+            b_st_tel.clicked.connect(lambda: self._run_priv("Steam Telemetry", ["/usr/local/bin/cyberdeck-steam-telemetry", "--all", "--full"]))
+            b_pbuild.clicked.connect(lambda: self._launch_konsole("CUSTOM PROTON", "/usr/local/bin/cyberdeck-proton build-custom"))
+            l1b.addLayout(self._grid_btns([b_st_inst, b_st_run, b_st_sbx, b_st_rep, b_st_tel, b_pbuild], 2))
             v1.addWidget(c1b)
             v1.addStretch(1)
-            self.stack.addWidget(p1)
+            self.stack.addWidget(self._wrap_scroll(p1))
 
             # --- Page 2: Cyber Security ---
             p2 = QWidget()
             v2 = QVBoxLayout(p2)
-            c2, l2 = self._card("🛡 CYBER SECURITY MODE, KSPP KERNEL & ANTI-TAMPER SEAL")
-            l2.addWidget(QLabel("Enforces KSPP kernel locks (kptr=2, ptrace=2, BPF lock), UFW default-deny firewall, AppArmor, Firejail sandbox & SHA-256 anti-tamper manifest."))
-            r2a = QHBoxLayout()
+            v2.setContentsMargins(2, 2, 2, 2)
+            v2.setSpacing(6)
+            c2, l2 = self._card("🛡 CYBER SECURITY MODE, KSPP KERNEL & ANTI-TAMPER")
+            l2.addWidget(self._desc("Enforces KSPP kernel locks (kptr=2, ptrace=2, rp_filter=1), UFW default-deny firewall, AppArmor, Firejail sandbox & SHA-256 verification."))
             b_son = QPushButton("🛡 SECURITY MODE ON")
+            b_soff = QPushButton("○ BASELINE MODE")
             b_aud = QPushButton("✓ 12-POINT KSPP AUDIT")
             b_ver = QPushButton("🔐 VERIFY SHA-256 SEAL")
             b_anon = QPushButton("🧅 ANONYMOUS TOR MODE")
-            b_son.clicked.connect(lambda: self._run_priv("Security ON", ["/usr/local/bin/cyberdeck-security-mode", "on"]))
+            b_leak = QPushButton("🔍 MY LEAK CHECK")
+            b_son.clicked.connect(lambda: self._toggle_mode("security", True))
+            b_soff.clicked.connect(lambda: self._toggle_mode("security", False))
             b_aud.clicked.connect(lambda: self._run_priv("KSPP Audit", ["/usr/local/bin/cyberdeck-harden", "--audit"]))
             b_ver.clicked.connect(lambda: self._run_priv("SHA-256 Verify", ["/usr/local/bin/cyberdeck-harden", "--verify"]))
             b_anon.clicked.connect(lambda: subprocess.Popen(["/usr/local/bin/cyber-anonymous-gui"], start_new_session=True) if Path("/usr/local/bin/cyber-anonymous-gui").exists() else self._log("cyber-anonymous-gui not found."))
-            for b in (b_son, b_aud, b_ver, b_anon):
-                r2a.addWidget(b)
-            l2.addLayout(r2a)
+            b_leak.clicked.connect(lambda: subprocess.Popen(["/usr/local/bin/cyberdeck-leakcheck"], start_new_session=True) if Path("/usr/local/bin/cyberdeck-leakcheck").exists() else self._log("cyberdeck-leakcheck not found."))
+            l2.addLayout(self._grid_btns([b_son, b_soff, b_aud, b_ver, b_anon, b_leak], 2))
             v2.addWidget(c2)
 
-            c2b, l2b = self._card("🔥 ADAPTIVE FIREWALL AUTO-RULES & ISOLATED SANDBOXES")
-            l2b.addWidget(QLabel("Switch dynamic UFW firewall rules (Standard / Public-WiFi / VPN-Only / Air-Gap Lockdown) or launch Firejail-isolated sessions."))
-            r2b = QHBoxLayout()
+            c2b, l2b = self._card("🔥 ADAPTIVE FIREWALL & ISOLATED SANDBOXES")
+            l2b.addWidget(self._desc("Switch dynamic UFW firewall profiles or launch Firejail-isolated analysis sessions."))
+            fw_btns = []
             for fw_mode in ("Standard", "Public-WiFi", "VPN-Only", "Lockdown"):
                 bf = QPushButton(f"FW: {fw_mode.upper()}")
                 bf.clicked.connect(lambda _c=False, m=fw_mode: self._run_priv(f"Firewall {m}", ["/usr/local/bin/cyberdeck-firewall-auto", "mode", m]))
-                r2b.addWidget(bf)
-            l2b.addLayout(r2b)
-            r2c = QHBoxLayout()
-            b_sb_b = QPushButton("🌐 SANDBOX BROWSER (FIREJAIL)")
-            b_sb_a = QPushButton("🧪 AIR-GAPPED ANALYSIS SHELL")
-            b_cc_t = QPushButton("💠 CYBERCONKY: HOLO-RINGS")
+                fw_btns.append(bf)
+            b_sb_b = QPushButton("🌐 SANDBOX BROWSER")
+            b_sb_a = QPushButton("🧪 AIR-GAP SHELL")
             b_sb_b.clicked.connect(lambda: subprocess.Popen(["/usr/local/bin/cyberdeck-sandbox-browser"], start_new_session=True) if Path("/usr/local/bin/cyberdeck-sandbox-browser").exists() else self._log("Run 11 Update CyberDeck first."))
-            b_sb_a.clicked.connect(lambda: self._launch_konsole("AIR-GAPPED ANALYSIS SANDBOX", "/usr/local/bin/cyberdeck-sandbox-analysis"))
-            b_cc_t.clicked.connect(lambda: subprocess.Popen(["/usr/local/bin/start-cyberconky", "holo-rings"], start_new_session=True) if Path("/usr/local/bin/start-cyberconky").exists() else self._log("start-cyberconky not installed yet."))
-            for b in (b_sb_b, b_sb_a, b_cc_t):
-                r2c.addWidget(b)
-            l2b.addLayout(r2c)
+            b_sb_a.clicked.connect(lambda: self._launch_konsole("AIR-GAPPED ANALYSIS", "/usr/local/bin/cyberdeck-sandbox-analysis"))
+            l2b.addLayout(self._grid_btns(fw_btns + [b_sb_b, b_sb_a], 2))
             v2.addWidget(c2b)
             v2.addStretch(1)
-            self.stack.addWidget(p2)
+            self.stack.addWidget(self._wrap_scroll(p2))
 
             # --- Page 3: System Optimizer ---
             p3 = QWidget()
             v3 = QVBoxLayout(p3)
-            c3, l3 = self._card("⚡ MASTER SAFE SYSTEM OPTIMIZER (PRESERVES 100% OF PLASMA DESIGN)")
-            l3.addWidget(QLabel("Tunes KWin EGL + Adaptive BufferSwap + LatencyControl=false (keeps all CyberDeckOS animations & transitions intact!), BFQ/NVMe I/O schedulers, vm.swappiness=10, Baloo OFF, trims bluetooth/avahi/cups, enables zstd ZRAM + Feral GameMode + CPU ISA flags."))
-            r3a = QHBoxLayout()
-            b_omast = QPushButton("🔥 MASTER SAFE BOOST (KEEP VISUALS)")
-            b_ofast = QPushButton("⚡ FAST TUNING (BFQ / EGL / SWAP=10)")
-            b_oboot = QPushButton("⏱ BOOT PROFILE (SYSTEMD-ANALYZE)")
+            v3.setContentsMargins(2, 2, 2, 2)
+            v3.setSpacing(6)
+            c3, l3 = self._card("⚡ MASTER SAFE OPTIMIZER (100% VISUALS PRESERVED)")
+            l3.addWidget(self._desc("Tunes KWin EGL + Adaptive BufferSwap + LatencyControl=false (keeps all CyberDeckOS animations intact), BFQ/NVMe I/O, vm.swappiness=10, Baloo OFF, zstd ZRAM & Feral GameMode."))
+            b_omast = QPushButton("🔥 MASTER SAFE BOOST")
+            b_oultr = QPushButton("🛡 ULTRA CYBERSEC OPT")
+            b_ofast = QPushButton("⚡ FAST TUNING (NO APT)")
+            b_oboot = QPushButton("⏱ BOOT SPEED PROFILE")
             b_gpu = QPushButton("🖥 GPU DRIVER MANAGER")
+            b_auto = QPushButton("⚙ AUTO-INSTALL WIZARD")
             b_omast.clicked.connect(lambda: self._launch_konsole("CYBERDECK MASTER SAFE OPTIMIZER", "sudo /usr/local/bin/cyberdeckos-optimize.sh --master"))
+            b_oultr.clicked.connect(lambda: self._launch_konsole("CYBERDECK ULTRA CYBERSEC OPTIMIZER", "sudo /usr/local/bin/cyberdeckos-ultra-optimize.sh"))
             b_ofast.clicked.connect(lambda: self._run_priv("Fast Safe Optimize", ["/usr/local/bin/cyberdeck-optimize", "--fast"]))
             b_oboot.clicked.connect(lambda: self._run_user("Boot Speed Profile", ["/usr/local/bin/cyberdeck-optimize", "--boot-audit"]))
             b_gpu.clicked.connect(lambda: subprocess.Popen(["/usr/local/bin/cyberdeck-gpu-gui"], start_new_session=True) if Path("/usr/local/bin/cyberdeck-gpu-gui").exists() else self._run_user("GPU Detect", ["/usr/local/bin/cyberdeck-gpu-detect"]))
-            for b in (b_omast, b_ofast, b_oboot, b_gpu):
-                r3a.addWidget(b)
-            l3.addLayout(r3a)
-            r3b = QHBoxLayout()
-            b_ofull = QPushButton("🚀 FULL GAMING + SEC OPTIMIZE")
-            b_auto = QPushButton("⚙ AUTO-INSTALLER WIZARD")
-            b_ofull.clicked.connect(lambda: self._launch_konsole("CYBERDECK FULL OPTIMIZER", "sudo /usr/local/bin/cyberdeck-optimize --all"))
             b_auto.clicked.connect(lambda: self._launch_konsole("FS-AUTO-INSTALLER", "sudo /usr/local/bin/cyberdeck-autoinstall --interactive"))
-            for b in (b_ofull, b_auto):
-                r3b.addWidget(b)
-            l3.addLayout(r3b)
+            l3.addLayout(self._grid_btns([b_omast, b_oultr, b_ofast, b_oboot, b_gpu, b_auto], 2))
             v3.addWidget(c3)
             v3.addStretch(1)
-            self.stack.addWidget(p3)
+            self.stack.addWidget(self._wrap_scroll(p3))
 
             # --- Page 4: Kernel Profiles ---
             p4 = QWidget()
             v4 = QVBoxLayout(p4)
-            c4, l4 = self._card("🧬 KERNEL PROFILES (FS-HYBRID / FS-GAMING / FS-SECURITY)")
-            l4.addWidget(QLabel("Switch live sysctl + GRUB boot kernel profiles, install Debian 13 PREEMPT_RT low-latency kernel, or build a CPU-specific ThinLTO + EEVDF/BORE kernel .deb."))
-            r4a = QHBoxLayout()
+            v4.setContentsMargins(2, 2, 2, 2)
+            v4.setSpacing(6)
+            c4, l4 = self._card("🧬 KERNEL PROFILES (HYBRID / GAMING / SECURITY)")
+            l4.addWidget(self._desc("Switch live sysctl + GRUB boot kernel profiles, inspect kernel state, or install Debian PREEMPT_RT low-latency kernel."))
             b_kh = QPushButton("⚖ FS-HYBRIDKERNEL")
             b_kg = QPushButton("🎮 FS-GAMINGKERNEL")
             b_ks = QPushButton("🛡 FS-SECURITYKERNEL")
+            b_kst = QPushButton("ℹ KERNEL STATUS")
+            b_krt = QPushButton("⬇ INSTALL RT KERNEL")
+            b_kbld = QPushButton("🔨 CUSTOM KERNEL")
             b_kh.clicked.connect(lambda: self._run_priv("FS-HybridKernel", ["/usr/local/bin/cyberdeck-kernel", "profile", "hybrid"]))
             b_kg.clicked.connect(lambda: self._run_priv("FS-GamingKernel", ["/usr/local/bin/cyberdeck-kernel", "profile", "gaming"]))
             b_ks.clicked.connect(lambda: self._run_priv("FS-SecurityKernel", ["/usr/local/bin/cyberdeck-kernel", "profile", "security"]))
-            for b in (b_kh, b_kg, b_ks):
-                r4a.addWidget(b)
-            l4.addLayout(r4a)
-
-            r4b = QHBoxLayout()
-            b_kst = QPushButton("ℹ KERNEL STATUS")
-            b_krt = QPushButton("⬇ INSTALL DEBIAN RT KERNEL")
-            b_kbld = QPushButton("🔨 CUSTOM x86-64-v3/v4/ZEN4 BUILDER")
             b_kst.clicked.connect(lambda: self._run_user("Kernel Status", ["/usr/local/bin/cyberdeck-kernel", "status"]))
             b_krt.clicked.connect(lambda: self._launch_konsole("INSTALL PREEMPT_RT KERNEL", "sudo /usr/local/bin/cyberdeck-kernel install-rt"))
             b_kbld.clicked.connect(lambda: self._launch_konsole("CUSTOM KERNEL BUILDER", "/usr/local/bin/cyberdeck-kernel build-custom"))
-            for b in (b_kst, b_krt, b_kbld):
-                r4b.addWidget(b)
-            l4.addLayout(r4b)
+            l4.addLayout(self._grid_btns([b_kh, b_kg, b_ks, b_kst, b_krt, b_kbld], 2))
             v4.addWidget(c4)
             v4.addStretch(1)
-            self.stack.addWidget(p4)
+            self.stack.addWidget(self._wrap_scroll(p4))
 
             # --- Page 5: Repo & Updates ---
             p5 = QWidget()
             v5 = QVBoxLayout(p5)
-            c5, l5 = self._card("📦 FUTURISTICSOFTWARES CHANNELS & UNIVERSAL UPDATER")
-            l5.addWidget(QLabel("Select update channel and sync all CyberDeckOS apps, themes, CyberExplorer, CyberConky, CyberBrowser & VirtualDisplay from GitHub."))
-            r5a = QHBoxLayout()
+            v5.setContentsMargins(2, 2, 2, 2)
+            v5.setSpacing(6)
+            c5, l5 = self._card("📦 CHANNELS & 1-CLICK GITHUB UPDATER")
+            l5.addWidget(self._desc("Select update channel and sync all 34 CyberDeckOS apps, themes, CyberConky, CyberBrowser & VirtualDisplay from GitHub."))
+            ch_btns = []
             for ch in ("stable", "gaming-edge", "testing"):
                 b = QPushButton(f"CHANNEL: {ch.upper()}")
                 b.clicked.connect(lambda _c=False, c=ch: self._run_priv(f"Channel {c}", ["python3", "/usr/lib/cyberdeckos/cyberdeck-backend-daemon.py", "SwitchRepoChannel", c]))
-                r5a.addWidget(b)
-            l5.addLayout(r5a)
-            b_upd = QPushButton("↻ RUN 1-CLICK AUTO-BOOTSTRAP GITHUB UPDATE")
+                ch_btns.append(b)
+            b_upd = QPushButton("↻ 1-CLICK GITHUB UPDATE")
             b_upd.clicked.connect(lambda: self._launch_konsole(
                 "CYBERDECK 1-CLICK UPDATER",
                 "curl -fsSL https://raw.githubusercontent.com/FuturisticSoftwares/CyberDeckOS/main/scripts/cyberdeck-update.sh | sudo tee /usr/local/bin/cyberdeck-update >/dev/null && sudo chmod +x /usr/local/bin/cyberdeck-update && /usr/local/bin/cyberdeck-update all --github-only --reexec",
             ))
-            l5.addWidget(b_upd)
+            l5.addLayout(self._grid_btns(ch_btns + [b_upd], 2))
             v5.addWidget(c5)
             v5.addStretch(1)
-            self.stack.addWidget(p5)
+            self.stack.addWidget(self._wrap_scroll(p5))
 
             # --- Page 6: Logs & Diagnostics ---
             p6 = QWidget()
             v6 = QVBoxLayout(p6)
+            v6.setContentsMargins(2, 2, 2, 2)
+            v6.setSpacing(6)
             c6, l6 = self._card("📋 DIAGNOSTICS & SYSTEM LOG INSPECTOR")
-            r6a = QHBoxLayout()
             b_lm = QPushButton("📜 MODES LOG")
             b_lc = QPushButton("📜 CYBERCONKY LOG")
             b_la = QPushButton("🧬 CPU & ISA INFO")
+            b_lv = QPushButton("📦 APP VERSIONS")
             b_lm.clicked.connect(lambda: self._show_file("/var/log/cyberdeck/modes.log"))
             b_lc.clicked.connect(lambda: self._show_file("/tmp/cyberconky.log"))
             b_la.clicked.connect(lambda: self._run_user("CPU Arch", ["/usr/local/bin/cyberdeck-cpu-arch"]))
-            for b in (b_lm, b_lc, b_la):
-                r6a.addWidget(b)
-            l6.addLayout(r6a)
+            b_lv.clicked.connect(lambda: self._show_file("/etc/cyberdeck-versions.json"))
+            l6.addLayout(self._grid_btns([b_lm, b_lc, b_la, b_lv], 2))
             v6.addWidget(c6)
             v6.addStretch(1)
-            self.stack.addWidget(p6)
+            self.stack.addWidget(self._wrap_scroll(p6))
 
-            # --- Page 7: AndroidOS-Style Application Transitions, Cursor Turbo & HUD Studio ---
+            # --- Page 7: AndroidOS-Style Application Transitions & HUD ---
             p7 = QWidget()
             v7 = QVBoxLayout(p7)
-            c7a, l7a = self._card("✨ APPLICATION TRANSITION ANIMATIONS (ANDROID OS STYLE • LIVE KWIN RELOAD)")
-            l7a.addWidget(QLabel("Select AndroidOS-style smooth window/app scale, glide, zoom, or zero-lag VirtualBox transition curves — applies instantly without reboot!"))
-            g7 = QGridLayout()
-            trans_presets = [
-                ("📱 ANDROID SMOOTH (0.45x Scale+Glide)", "android-smooth"),
-                ("⚡ ANDROID SNAPPY (0.22x Dev 0.5x)", "android-snappy"),
-                ("🔮 ANDROID ZOOM + MAGIC LAMP (0.55x)", "android-zoom"),
-                ("🌌 CYBER HUD 3D GLIDE (0.35x)", "hud-cyber-glide"),
-                ("🚀 VIRTUALBOX VM-TURBO (0.12x)", "vm-turbo"),
-                ("⚡ ZERO-MS INSTANT PRO (0.00x)", "zero-instant"),
-            ]
-            for idx, (blbl, bkey) in enumerate(trans_presets):
+            v7.setContentsMargins(2, 2, 2, 2)
+            v7.setSpacing(6)
+            c7a, l7a = self._card("✨ APPLICATION TRANSITIONS (ANDROID OS STYLE)")
+            l7a.addWidget(self._desc("Switch live KWin window scale/glide/zoom transition curves instantly without reboot."))
+            trans_btns = []
+            for blbl, bkey in (
+                ("📱 ANDROID SMOOTH (0.45x)", "android-smooth"),
+                ("⚡ ANDROID SNAPPY (0.22x)", "android-snappy"),
+                ("🔮 ANDROID ZOOM (0.55x)", "android-zoom"),
+                ("🌌 CYBER HUD GLIDE (0.35x)", "hud-cyber-glide"),
+                ("🚀 VM-TURBO (0.12x)", "vm-turbo"),
+                ("⚡ INSTANT PRO (0.00x)", "zero-instant"),
+            ):
                 bt = QPushButton(blbl)
                 bt.clicked.connect(lambda _c=False, k=bkey, l=blbl: self._run_user(l, ["/usr/local/bin/cyberdeck-transitions", "set", k]))
-                g7.addWidget(bt, idx // 2, idx % 2)
-            l7a.addLayout(g7)
+                trans_btns.append(bt)
+            l7a.addLayout(self._grid_btns(trans_btns, 2))
             v7.addWidget(c7a)
 
-            c7b, l7b = self._card("🖱 CURSOR HYPER-SPEED, 21 NEON/HACKER THEMES & HUD ASSETS")
-            l7b.addWidget(QLabel("Tune ultra-responsive cursor movement, switch 21 Neon / CyberNEON / Hacker / Cryo full-system themes, or browse transparent HUD borders, drawers & lower-thirds."))
-            r7b = QHBoxLayout()
-            b_cf = QPushButton("🖱 CURSOR HYPER-FAST (+0.40)")
+            c7b, l7b = self._card("🖱 CURSOR TURBO, 21 THEMES & HUD ASSETS")
+            b_cf = QPushButton("🖱 CURSOR HYPER-FAST")
             b_cn = QPushButton("🖱 CURSOR STANDARD")
             b_th = QPushButton("🎨 21 NEON / HACKER THEMES")
-            b_hud = QPushButton("💠 BROWSE HUD ASSETS PACK")
+            b_hud = QPushButton("💠 BROWSE HUD ASSETS")
             b_cf.clicked.connect(lambda: self._run_user("Cursor Hyper-Fast", ["/usr/local/bin/cyberdeck-transitions", "cursor-fast"]))
             b_cn.clicked.connect(lambda: self._run_user("Cursor Standard", ["/usr/local/bin/cyberdeck-transitions", "cursor-normal"]))
             b_th.clicked.connect(lambda: self._launch_konsole("CYBERDECK 21-THEME ENGINE", "/usr/local/bin/cyberdeck-theme"))
             b_hud.clicked.connect(lambda: subprocess.Popen(["/usr/local/bin/cyberdeck-explorer", "/usr/share/cyberdeckos/hud-overlays"], start_new_session=True) if Path("/usr/local/bin/cyberdeck-explorer").exists() else self._log("Browse /usr/share/cyberdeckos/hud-overlays"))
-            for b in (b_cf, b_cn, b_th, b_hud):
-                r7b.addWidget(b)
-            l7b.addLayout(r7b)
+            l7b.addLayout(self._grid_btns([b_cf, b_cn, b_th, b_hud], 2))
             v7.addWidget(c7b)
             v7.addStretch(1)
-            self.stack.addWidget(p7)
+            self.stack.addWidget(self._wrap_scroll(p7))
+
+        def _toggle_mode(self, mode: str, enable: bool):
+            action = "on" if enable else "off"
+            if mode == "gaming":
+                self.pill_gaming.setText("⟳ APPLYING")
+                self._run_priv("Gaming Mode", ["/usr/local/bin/cyberdeck-gaming-mode", action])
+            else:
+                self.pill_security.setText("⟳ APPLYING")
+                self._run_priv("Security Mode", ["/usr/local/bin/cyberdeck-security-mode", action])
 
         def _log(self, msg: str):
             self.console.appendPlainText(msg.rstrip())
@@ -638,7 +672,19 @@ def run_gui() -> int:
 
             g_txt = f"ACTIVE ({s['gaming_profile']})" if s["gaming"] else "STANDBY"
             sec_txt = "ACTIVE (LOCKED)" if s["security"] else "BASELINE KSPP"
-            self.hdr_badge.setText(f"{s['kernel_profile'].upper()}  •  ISA: {s['cpu_level'].upper()}  •  CHANNEL: {s['channel'].upper()}")
+            if s["gaming"]:
+                self.pill_gaming.setText("● ACTIVE")
+                self.pill_gaming.setStyleSheet("color:#6aff9c;border:1px solid #6aff9c;background:#082418;font-weight:800;padding:2px 6px;")
+            else:
+                self.pill_gaming.setText("○ STANDBY")
+                self.pill_gaming.setStyleSheet("color:#8eb0bc;border:1px solid #2b4a5e;background:#07131e;font-weight:700;padding:2px 6px;")
+            if s["security"]:
+                self.pill_security.setText("● LOCKED")
+                self.pill_security.setStyleSheet("color:#6aff9c;border:1px solid #6aff9c;background:#082418;font-weight:800;padding:2px 6px;")
+            else:
+                self.pill_security.setText("○ BASELINE")
+                self.pill_security.setStyleSheet("color:#8eb0bc;border:1px solid #2b4a5e;background:#07131e;font-weight:700;padding:2px 6px;")
+            self.hdr_badge.setText(f"{s['kernel_profile'].upper()} • {s['cpu_level'].upper()} • {s['channel'].upper()}")
             self.dash_info.setText(
                 f"CPU MODEL   : {s['cpu_model']}\n"
                 f"TARGET ISA  : {s['cpu_level']}  |  DEVICE: {s['handheld'].upper()}  |  GOVERNOR: {s['governor'].upper()}\n"

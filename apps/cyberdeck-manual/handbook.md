@@ -184,4 +184,15 @@ CyberDeckOS v3.2.0 keeps **100% of your KDE Plasma holographic design, transitio
 - **Ultra CyberSec & Forensics Optimizer (`cyberdeckos-ultra-optimize.sh`):** Run `~/cyberdeckos-ultra-optimize.sh` to enforce performance-safe AppArmor profiles (`aa-enforce`), set CPU governor to `performance`, configure `vm.swappiness=10` & `vm.vfs_cache_pressure=50`, tune packet-capture network buffers (`rmem_max`/`wmem_max`/`tcp_fastopen=3`), and monitor live bottlenecks with `vmstat 1`, `htop`, and `sudo iotop`.
 - **Automated Debian `live-build` ISO Pipeline (`CyberDeckOS/live-build/`):** One-command reproducible ISO builds via `make deps && make build` using `config/hooks/live/9000-cyberdeckos-optimize.hook.chroot` and `config/package-lists/cyberdeckos.list.chroot`.
 
+---
+
+## 10. Creating a Bootable `CyberDeckOS.iso` USB Flashdrive (BIOS + UEFI)
+
+`CyberDeckOS.iso` is compiled as a **Hybrid BIOS + UEFI Isohybrid** image ready for any 8 GB+ USB flash drive:
+
+1. **Verify SHA-256:** Compare `CyberDeckOS.iso` against `CyberDeckOS.iso.sha256` (`Get-FileHash` on Windows or `sha256sum -c` on Linux).
+2. **Flash to USB:** Use **Rufus (DD Image mode)**, **balenaEtcher**, **Ventoy**, or `sudo dd if=CyberDeckOS.iso of=/dev/sdX bs=4M status=progress oflag=sync`.
+3. **Boot Any PC:** Disable Secure Boot in BIOS/UEFI if needed, press the Boot Menu key (`F11`/`F12`/`F9`/`Esc`), select your USB drive, and choose **Live Boot (10-HUD Auto-Login)** or **Copy to RAM / Ultra-Fast**!
+
+
 
