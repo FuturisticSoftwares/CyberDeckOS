@@ -1,18 +1,18 @@
 // =============================================================================
-// CyberDeckOS PROFESSIONAL v3.2.0 (NEON APEX ULTRA) — 8-Terminal Staggered
-// Pop-Out Holographic Scanning HUD Plymouth Boot Animation (ZERO-FREEZE ENGINE)
+// CyberDeckOS PROFESSIONAL v3.2.1 (NEON APEX ULTRA) — 10 BIGGER Cinematic
+// Multi-Terminal Pop-Out Holographic Scanning Plymouth Boot Animation
 //
-// Performance Guarantee:
+// Performance Guarantee (ZERO-FREEZE IN VIRTUALBOX & BARE METAL):
 //   - ZERO Image.Text() or Image.Scale() calls inside refresh_callback()!
-//   - ALL 8 popping-out Sci-Fi Terminal HUDs (Web Crawler, Server/Anti-DDoS,
-//     OSINT Trace, Debian13/Ollama AI, Japan/Global CCTV, Anon/WireGuard,
-//     DFIR Case Lab, CyberBrowser/V-Display) pop open ONE-BY-ONE at staggered
-//     intervals with smooth ease-out slide-in, rotating radar sonar cone, dual
-//     neon laser scanbeams, drifting matrix rain & live crawling scan frames!
+//   - ALL 10 BIG Sci-Fi Terminal HUD Windows (4 BIG Left Flank + 4 BIG Right
+//     Flank + Top-Center Global Scan Telemetry + Bottom-Center Boot Stream)
+//     pop open ONE-BY-ONE in dramatic Hollywood sci-fi sequence with smooth
+//     ease-out slide-in, live 4-frame scrolling scanning logs, rotating radar
+//     sonar cone, counter-rotating holographic rings & dual neon scanbeams!
 // =============================================================================
 
-Window.SetBackgroundTopColor(0.006, 0.018, 0.062);
-Window.SetBackgroundBottomColor(0.012, 0.006, 0.045);
+Window.SetBackgroundTopColor(0.005, 0.015, 0.055);
+Window.SetBackgroundBottomColor(0.010, 0.005, 0.040);
 
 SW = Window.GetWidth();
 SH = Window.GetHeight();
@@ -28,8 +28,8 @@ bg_sprite.SetPosition(0, 0, -100);
 mat_img = Image("matrix-stream.png");
 mat_l = Sprite(mat_img);
 mat_r = Sprite(mat_img);
-mat_l.SetOpacity(0.50);
-mat_r.SetOpacity(0.50);
+mat_l.SetOpacity(0.42);
+mat_r.SetOpacity(0.42);
 
 beam_h_img = Image("scanbeam-h.png").Scale(SW, 22);
 beam_h = Sprite(beam_h_img);
@@ -40,11 +40,21 @@ beam_v = Sprite(beam_v_img);
 beam_v.SetPosition(0, 0, -35);
 
 // 3. Center Rotating Radar Sonar Cone + Triple Counter-Rotating Holographic Rings + Official F-Shield Emblem
-radar_img = Image("radar-cone.png");
-ring_outer_img = Image("ring-outer.png");
-ring_mid_img = Image("ring-mid.png");
-ring_inner_img = Image("ring-inner.png");
-logo_img = Image("logo.png");
+core_scale = SH / 1080.0;
+if (core_scale > 1.0) core_scale = 1.0;
+if (core_scale < 0.62) core_scale = 0.62;
+
+radar_raw = Image("radar-cone.png");
+ring_o_raw = Image("ring-outer.png");
+ring_m_raw = Image("ring-mid.png");
+ring_i_raw = Image("ring-inner.png");
+logo_raw = Image("logo.png");
+
+radar_img      = radar_raw.Scale(Math.Int(radar_raw.GetWidth() * core_scale), Math.Int(radar_raw.GetHeight() * core_scale));
+ring_outer_img = ring_o_raw.Scale(Math.Int(ring_o_raw.GetWidth() * core_scale), Math.Int(ring_o_raw.GetHeight() * core_scale));
+ring_mid_img   = ring_m_raw.Scale(Math.Int(ring_m_raw.GetWidth() * core_scale), Math.Int(ring_m_raw.GetHeight() * core_scale));
+ring_inner_img = ring_i_raw.Scale(Math.Int(ring_i_raw.GetWidth() * core_scale), Math.Int(ring_i_raw.GetHeight() * core_scale));
+logo_img       = logo_raw.Scale(Math.Int(logo_raw.GetWidth() * core_scale), Math.Int(logo_raw.GetHeight() * core_scale));
 
 radar_s = Sprite(radar_img);
 ring_outer_s = Sprite(ring_outer_img);
@@ -52,102 +62,129 @@ ring_mid_s = Sprite(ring_mid_img);
 ring_inner_s = Sprite(ring_inner_img);
 logo_s = Sprite(logo_img);
 
-core_y = CY - 44;
+core_y = Math.Int(SH * 0.45);
 radar_s.SetPosition(CX - radar_img.GetWidth() / 2, core_y - radar_img.GetHeight() / 2, 8);
 ring_outer_s.SetPosition(CX - ring_outer_img.GetWidth() / 2, core_y - ring_outer_img.GetHeight() / 2, 10);
 ring_mid_s.SetPosition(CX - ring_mid_img.GetWidth() / 2, core_y - ring_mid_img.GetHeight() / 2, 14);
 ring_inner_s.SetPosition(CX - ring_inner_img.GetWidth() / 2, core_y - ring_inner_img.GetHeight() / 2, 18);
 logo_s.SetPosition(CX - logo_img.GetWidth() / 2, core_y - logo_img.GetHeight() / 2, 24);
 
-// 4. Center Title Banner (v3.2.0 NEON APEX ULTRA) + Neon Progress Bar
-banner_img = Image("title-banner.png");
-banner_s = Sprite(banner_img);
-banner_s.SetPosition(CX - banner_img.GetWidth() / 2, CY + 128, 30);
+// 4. Center Title Banner (v3.2.1) + Compact Center Neon Progress Bar (fits cleanly between BIG left & right flanks)
+center_w = Math.Int(SW * 0.295);
+if (center_w > 560) center_w = 560;
+if (center_w < 290) center_w = 290;
 
-bar_track_img = Image("bar-track.png");
-bar_fill_img = Image("bar-fill.png");
+ban_raw = Image("title-banner.png");
+ban_h = Math.Int(center_w * ban_raw.GetHeight() / ban_raw.GetWidth());
+banner_img = ban_raw.Scale(center_w, ban_h);
+banner_s = Sprite(banner_img);
+banner_y = core_y + Math.Int(ring_outer_img.GetHeight() / 2) + 8;
+banner_s.SetPosition(CX - center_w / 2, banner_y, 30);
+
+bar_w = Math.Int(center_w * 0.90);
+bar_track_img = Image("bar-track.png").Scale(bar_w, 12);
+bar_fill_img  = Image("bar-fill.png").Scale(bar_w - 4, 8);
 bar_track_s = Sprite(bar_track_img);
 bar_fill_s = Sprite();
-bar_x = CX - bar_track_img.GetWidth() / 2;
-bar_y = CY + 230;
+bar_x = CX - bar_w / 2;
+bar_y = banner_y + ban_h + 6;
 bar_track_s.SetPosition(bar_x, bar_y, 30);
 bar_fill_s.SetPosition(bar_x + 2, bar_y + 2, 32);
 
-// 5. EIGHT Staggered Pop-Out Sci-Fi Terminal HUD Windows (4 Left Flank + 4 Right Flank)
-//    Adaptively sized to fit 1024x768, 1280x720, 1366x768 & 1920x1080 cleanly with ZERO center overlap!
-pw_target = Math.Int(SW * 0.255);
-if (pw_target > 440) pw_target = 440;
-if (pw_target < 245) pw_target = 245;
+// 5. TEN BIGGER Staggered Pop-Out Sci-Fi Terminal HUD Windows!
+//    - 4 BIG Left Flank + 4 BIG Right Flank (33.5% width each -> ~640x246 on 1080p!)
+//    - 1 BIG Top-Center Live Global Scan Console + 1 BIG Bottom-Center Kernel Boot Console!
+margin_x = Math.Int(SW * 0.008);
+if (margin_x < 6) margin_x = 6;
+margin_y = Math.Int(SH * 0.012);
+if (margin_y < 8) margin_y = 8;
+gap_y = Math.Int(SH * 0.010);
+if (gap_y < 6) gap_y = 6;
 
-gap_y = Math.Int(SH * 0.018);
-if (gap_y < 8) gap_y = 8;
-margin_y = Math.Int(SH * 0.028);
-if (margin_y < 14) margin_y = 14;
-ph_target = Math.Int((SH - margin_y * 2 - gap_y * 3) / 4);
-if (ph_target > 168) ph_target = 168;
-if (ph_target < 110) ph_target = 110;
+pw_flank = Math.Int(SW * 0.335);
+if (pw_flank > 640) pw_flank = 640;
+if (pw_flank < 310) pw_flank = 310;
 
-for (f = 0; f < 3; f++) {
-    f_crawl[f]   = Image("hud-crawl-"   + f + ".png").Scale(pw_target, ph_target);
-    f_server[f]  = Image("hud-server-"  + f + ".png").Scale(pw_target, ph_target);
-    f_osint[f]   = Image("hud-osint-"   + f + ".png").Scale(pw_target, ph_target);
-    f_ai[f]      = Image("hud-ai-"      + f + ".png").Scale(pw_target, ph_target);
-    f_cctv[f]    = Image("hud-cctv-"    + f + ".png").Scale(pw_target, ph_target);
-    f_anon[f]    = Image("hud-anon-"    + f + ".png").Scale(pw_target, ph_target);
-    f_dfir[f]    = Image("hud-dfir-"    + f + ".png").Scale(pw_target, ph_target);
-    f_browser[f] = Image("hud-browser-" + f + ".png").Scale(pw_target, ph_target);
+ph_flank = Math.Int((SH - margin_y * 2 - gap_y * 3) / 4);
+if (ph_flank > 252) ph_flank = 252;
+if (ph_flank < 140) ph_flank = 140;
+
+pw_mid = SW - (pw_flank + margin_x) * 2 - 16;
+if (pw_mid > 610) pw_mid = 610;
+if (pw_mid < 290) pw_mid = 290;
+ph_top = Math.Int(SH * 0.185);
+if (ph_top > 196) ph_top = 196;
+if (ph_top < 118) ph_top = 118;
+ph_bot = Math.Int(SH * 0.185);
+if (ph_bot > 196) ph_bot = 196;
+if (ph_bot < 118) ph_bot = 118;
+
+for (f = 0; f < 4; f++) {
+    f_crawl[f]   = Image("hud-crawl-"   + f + ".png").Scale(pw_flank, ph_flank);
+    f_server[f]  = Image("hud-server-"  + f + ".png").Scale(pw_flank, ph_flank);
+    f_packet[f]  = Image("hud-packet-"  + f + ".png").Scale(pw_flank, ph_flank);
+    f_osint[f]   = Image("hud-osint-"   + f + ".png").Scale(pw_flank, ph_flank);
+    f_vuln[f]    = Image("hud-vuln-"    + f + ".png").Scale(pw_flank, ph_flank);
+    f_anon[f]    = Image("hud-anon-"    + f + ".png").Scale(pw_flank, ph_flank);
+    f_cctv[f]    = Image("hud-cctv-"    + f + ".png").Scale(pw_flank, ph_flank);
+    f_kernel[f]  = Image("hud-kernel-"  + f + ".png").Scale(pw_flank, ph_flank);
+    f_topfeed[f] = Image("hud-topfeed-" + f + ".png").Scale(pw_mid, ph_top);
+    f_bootlog[f] = Image("hud-bootlog-" + f + ".png").Scale(pw_mid, ph_bot);
 }
 
-hud1 = Sprite(f_crawl[0]);
-hud2 = Sprite(f_server[0]);
-hud3 = Sprite(f_osint[0]);
-hud4 = Sprite(f_ai[0]);
-hud5 = Sprite(f_cctv[0]);
-hud6 = Sprite(f_anon[0]);
-hud7 = Sprite(f_dfir[0]);
-hud8 = Sprite(f_browser[0]);
+hud1  = Sprite(f_crawl[0]);
+hud2  = Sprite(f_server[0]);
+hud3  = Sprite(f_packet[0]);
+hud4  = Sprite(f_osint[0]);
+hud5  = Sprite(f_vuln[0]);
+hud6  = Sprite(f_anon[0]);
+hud7  = Sprite(f_cctv[0]);
+hud8  = Sprite(f_kernel[0]);
+hud9  = Sprite(f_topfeed[0]);
+hud10 = Sprite(f_bootlog[0]);
 
-margin_x = Math.Int(SW * 0.018);
-if (margin_x < 12) margin_x = 12;
 lx = margin_x;
-rx = SW - pw_target - margin_x;
+rx = SW - pw_flank - margin_x;
+mx = CX - pw_mid / 2;
 
 row0_y = margin_y;
-row1_y = margin_y + (ph_target + gap_y);
-row2_y = margin_y + (ph_target + gap_y) * 2;
-row3_y = margin_y + (ph_target + gap_y) * 3;
+row1_y = margin_y + (ph_flank + gap_y);
+row2_y = margin_y + (ph_flank + gap_y) * 2;
+row3_y = margin_y + (ph_flank + gap_y) * 3;
+top_y  = margin_y;
+bot_y  = SH - ph_bot - margin_y;
 
 hud1.SetOpacity(0); hud2.SetOpacity(0); hud3.SetOpacity(0); hud4.SetOpacity(0);
 hud5.SetOpacity(0); hud6.SetOpacity(0); hud7.SetOpacity(0); hud8.SetOpacity(0);
+hud9.SetOpacity(0); hud10.SetOpacity(0);
 
 msg_s = Sprite();
-
 angle = 0.0;
 tick = 0;
 bar_progress = 0.08;
 last_frame_idx = -1;
 last_bar_w = -1;
 
-fun animate_panel(spr, tx, ty, start_tick, from_left) {
+fun animate_panel(spr, tx, ty, start_tick, dir_mode) {
+    // dir_mode: 1=from left, 2=from right, 3=from top, 4=from bottom
     if (tick < start_tick) {
         spr.SetOpacity(0);
         return;
     }
     dt = tick - start_tick;
-    if (dt < 14) {
-        t = dt / 14.0;
+    if (dt < 12) {
+        t = dt / 12.0;
         ease = 1.0 - (1.0 - t) * (1.0 - t);
-        off = Math.Int((1.0 - ease) * 52);
-        if (from_left) {
-            spr.SetPosition(tx - off, ty, 20);
-        } else {
-            spr.SetPosition(tx + off, ty, 20);
-        }
-        spr.SetOpacity(ease * 0.95);
+        off = Math.Int((1.0 - ease) * 64);
+        if (dir_mode == 1)      spr.SetPosition(tx - off, ty, 20);
+        else if (dir_mode == 2) spr.SetPosition(tx + off, ty, 20);
+        else if (dir_mode == 3) spr.SetPosition(tx, ty - off, 20);
+        else                    spr.SetPosition(tx, ty + off, 20);
+        spr.SetOpacity(ease * 0.96);
     } else {
-        bob = Math.Int(Math.Sin((tick + start_tick) * 0.065) * 2);
+        bob = Math.Int(Math.Sin((tick + start_tick) * 0.06) * 2);
         spr.SetPosition(tx, ty + bob, 20);
-        spr.SetOpacity(0.95);
+        spr.SetOpacity(0.96);
     }
 }
 
@@ -155,43 +192,47 @@ fun refresh_callback() {
     tick++;
 
     // Dual neon laser scanbeams & drifting matrix streams
-    by = (tick * 8) % (SH + 40) - 20;
-    bx = (tick * 10) % (SW + 40) - 20;
+    by = (tick * 9) % (SH + 40) - 20;
+    bx = (tick * 11) % (SW + 40) - 20;
     beam_h.SetPosition(0, by, -40);
     beam_v.SetPosition(bx, 0, -35);
 
     my = (tick * 2) % 240;
-    mat_l.SetPosition(margin_x + pw_target + 16, my, -60);
-    mat_r.SetPosition(rx - 220, SH - 420 - my, -60);
+    mat_l.SetPosition(mx, my, -60);
+    mat_r.SetPosition(mx + pw_mid - 200, SH - 420 - my, -60);
 
-    // Pop open ALL 8 Sci-Fi Terminal HUDs ONE-BY-ONE in dramatic staggered sequence!
-    animate_panel(hud1, lx, row0_y,  4, 1);
-    animate_panel(hud2, rx, row0_y, 12, 0);
-    animate_panel(hud5, lx, row1_y, 20, 1);
-    animate_panel(hud6, rx, row1_y, 28, 0);
-    animate_panel(hud7, lx, row2_y, 36, 1);
-    animate_panel(hud8, rx, row2_y, 44, 0);
-    animate_panel(hud3, lx, row3_y, 52, 1);
-    animate_panel(hud4, rx, row3_y, 60, 0);
+    // Pop open ALL 10 BIG Sci-Fi Terminal HUD Windows ONE-BY-ONE like a Hollywood movie!
+    animate_panel(hud1,  lx, row0_y,  3, 1);  // [HUD-01] Web Crawler & Spider
+    animate_panel(hud2,  rx, row0_y, 10, 2);  // [HUD-02] Data Server & Port Scanner
+    animate_panel(hud9,  mx, top_y,  17, 3);  // [HUD-09] Global Web & DC Scan Feed
+    animate_panel(hud3,  lx, row1_y, 24, 1);  // [HUD-03] Live Packet Sniffer & BGP
+    animate_panel(hud5,  rx, row1_y, 31, 2);  // [HUD-05] OWASP & Vulnerability Scanner
+    animate_panel(hud4,  lx, row2_y, 38, 1);  // [HUD-04] OSINT Attribution & Trace
+    animate_panel(hud6,  rx, row2_y, 45, 2);  // [HUD-06] Anon Shield & WireGuard
+    animate_panel(hud7,  lx, row3_y, 52, 1);  // [HUD-07] Japan & Global CCTV Matrix
+    animate_panel(hud8,  rx, row3_y, 59, 2);  // [HUD-08] Kernel, KWin EGL, Steam & AI
+    animate_panel(hud10, mx, bot_y,  66, 4);  // [HUD-10] Live Kernel Boot Stream
 
-    // Cycle live terminal scan frames smoothly with zero runtime allocations
-    fidx = Math.Int(tick / 28) % 3;
+    // Cycle 4 live scanning terminal frames smoothly with ZERO runtime allocations!
+    fidx = Math.Int(tick / 20) % 4;
     if (fidx != last_frame_idx) {
         last_frame_idx = fidx;
         hud1.SetImage(f_crawl[fidx]);
         hud2.SetImage(f_server[fidx]);
-        hud3.SetImage(f_osint[fidx]);
-        hud4.SetImage(f_ai[fidx]);
-        hud5.SetImage(f_cctv[fidx]);
+        hud3.SetImage(f_packet[fidx]);
+        hud4.SetImage(f_osint[fidx]);
+        hud5.SetImage(f_vuln[fidx]);
         hud6.SetImage(f_anon[fidx]);
-        hud7.SetImage(f_dfir[fidx]);
-        hud8.SetImage(f_browser[fidx]);
+        hud7.SetImage(f_cctv[fidx]);
+        hud8.SetImage(f_kernel[fidx]);
+        hud9.SetImage(f_topfeed[fidx]);
+        hud10.SetImage(f_bootlog[fidx]);
     }
 
-    // Smooth radar sonar sweep + triple counter-rotating holographic rings (throttled for VirtualBox speed!)
+    // Smooth radar sonar sweep + triple counter-rotating holographic rings (throttled for VM fluidity)
     if ((tick % 2) == 0) {
-        angle += 0.062;
-        rc = radar_img.Rotate(angle * 1.6);
+        angle += 0.065;
+        rc = radar_img.Rotate(angle * 1.65);
         radar_s.SetImage(rc);
         radar_s.SetPosition(CX - rc.GetWidth() / 2, core_y - rc.GetHeight() / 2, 8);
 
@@ -207,18 +248,19 @@ fun refresh_callback() {
         ring_inner_s.SetImage(ri);
         ring_inner_s.SetPosition(CX - ri.GetWidth() / 2, core_y - ri.GetHeight() / 2, 18);
 
-        logo_s.SetOpacity(0.82 + 0.18 * Math.Sin(tick * 0.14));
+        logo_s.SetOpacity(0.84 + 0.16 * Math.Sin(tick * 0.15));
     }
 
-    if (bar_progress < 0.96) {
-        bar_progress += 0.0034;
+    if (bar_progress < 0.97) {
+        bar_progress += 0.0036;
     }
-    fw = Math.Int(476 * bar_progress);
-    if (fw < 14) fw = 14;
-    if (fw > 476) fw = 476;
+    max_fw = bar_w - 4;
+    fw = Math.Int(max_fw * bar_progress);
+    if (fw < 12) fw = 12;
+    if (fw > max_fw) fw = max_fw;
     if (fw - last_bar_w >= 4 || last_bar_w < 0) {
         last_bar_w = fw;
-        bar_fill_s.SetImage(bar_fill_img.Crop(0, 0, fw, 10));
+        bar_fill_s.SetImage(bar_fill_img.Crop(0, 0, fw, 8));
     }
 }
 
@@ -233,9 +275,9 @@ Plymouth.SetBootProgressFunction(boot_progress_callback);
 
 fun message_callback(text) {
     if (text != "") {
-        mi = Image.Text("[SYS] " + text, 0.22, 0.93, 1.0, 0.95, "JetBrains Mono 10");
+        mi = Image.Text("[SYS] " + text, 0.22, 0.93, 1.0, 0.92, "JetBrains Mono 9");
         msg_s.SetImage(mi);
-        msg_s.SetPosition(CX - mi.GetWidth() / 2, bar_y + 24, 34);
+        msg_s.SetPosition(CX - mi.GetWidth() / 2, bar_y + 18, 34);
     }
 }
 Plymouth.SetMessageFunction(message_callback);

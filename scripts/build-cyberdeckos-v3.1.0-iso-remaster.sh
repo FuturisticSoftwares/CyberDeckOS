@@ -571,8 +571,8 @@ if [[ -n "${NEW_INITRD}" && -f "${NEW_INITRD}" ]]; then
     [[ -f "${tgt_initrd}" ]] && cp -f "${NEW_INITRD}" "${tgt_initrd}" && echo "  [OK] Updated $(basename "${tgt_initrd}") with 8-HUD Plymouth v3.2.0 initramfs!"
   done
   if command -v lsinitramfs >/dev/null 2>&1; then
-    echo "  [VERIFY] 8-HUD Plymouth v3.2.0 sprites inside live/initrd.img:"
-    lsinitramfs "${NEW_INITRD}" | grep -E 'plymouth/themes/cyberdeckos/(cyberdeckos\.script|hud-crawl-0|hud-server-0|hud-osint-0|hud-ai-0|hud-cctv-0|hud-anon-0|hud-dfir-0|hud-browser-0|radar-cone|title-banner)' || true
+    echo "  [VERIFY] 10-HUD Plymouth v3.2.1 sprites inside live/initrd.img:"
+    lsinitramfs "${NEW_INITRD}" | grep -E 'plymouth/themes/cyberdeckos/(cyberdeckos\.script|hud-crawl-0|hud-server-0|hud-packet-0|hud-osint-0|hud-vuln-0|hud-anon-0|hud-cctv-0|hud-kernel-0|hud-topfeed-0|hud-bootlog-0|radar-cone|title-banner)' || true
   fi
 fi
 
