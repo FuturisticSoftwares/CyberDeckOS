@@ -5,6 +5,15 @@ Format adheres to [Keep a Changelog](https://keepachangelog.com/) and [Semantic 
 
 ---
 
+## [3.1.3] — 2026-12-29 13:15:00 +08:00 (`33 CyberForensics DFIR & CERT Case Builder` Ethical Lawful Investigation Suite + `VirtualDisplay v3.3.0` + `CyberBrowser v3.2` Live Frame Fix)
+
+### Added & Fixed
+- **Added `33 CyberForensics DFIR & CERT Case Builder` (`apps/cyberdeck-dfir/cyberdeck_dfir.py`, `/usr/local/bin/cyberdeck-dfir`, `33-cyberforensics-dfir.desktop`):**
+  - 4-tab PyQt6 + CLI lawful defensive DFIR tool: Phishing Email Header Forensics, Scam Domain & RDAP Abuse Contact Triage, Public Crypto Fraud Wallet Triage, and SHA-256 Chain-of-Custody Law-Enforcement & CERT Dossier Export (PNP-ACG, NBI-CCD, DICT-CERT, FBI IC3, Registrar/ISP Abuse Desks).
+- **Upgraded `FuturisticSoftwares/VirtualDisplay` to `v3.3.0`** (22 apps including `DFIR Case Lab` + `CyberBrowser v3.2`) and fixed `security-core.js` DOM Sentinel allowlist so `CyberBrowser v3.2` inside `CyberWorld 3D` V-DISPLAY renders pages live with zero errors.
+
+---
+
 ## [3.1.2] — 2026-12-29 12:55:00 +08:00 (Ultra-Precision `[NAV & SHARE]` GNSS Fusion & Crosshair Pinning + Built-In Multi-Tab `CyberBrowser v3.2` Inside `VirtualDisplay v3.2.0` & `CyberWorld 3D`)
 
 ### Added & Fixed

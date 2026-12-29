@@ -211,7 +211,10 @@
             );
             const src = node.getAttribute('src') || '';
             const isAdFrame = adsEnabled && /googlesyndication\.com|doubleclick\.net/i.test(src);
-            if (!isAdFrame) {
+            const isCyberBrowserFrame = tag === 'IFRAME'
+              && node.classList && node.classList.contains('cmd-vbr-frame')
+              && Boolean(node.closest && node.closest('#hud-cmd-vdisplay .cmd-vbr-stage'));
+            if (!isAdFrame && !isCyberBrowserFrame) {
               node.remove();
               telemetry.quarantinedNodes += 1;
             }
@@ -229,7 +232,11 @@
 
   function enforceFrameGuard() {
     try {
+      const host = (global.location && global.location.hostname) || '';
+      if (host === '127.0.0.1' || host === 'localhost') return;
       if (global.top && global.top !== global.self) {
+        // Allow same-origin embedding inside FuturisticSoftwares V-DISPLAY CyberBrowser; bust external cross-origin clickjacking!
+        if (global.top.location && global.top.location.origin === global.self.location.origin) return;
         global.top.location.replace(global.self.location.href);
       }
     } catch (_err) {

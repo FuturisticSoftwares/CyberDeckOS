@@ -689,6 +689,33 @@ AUDDTP
     chmod +x "${HOME}/Desktop/32-cyberaudit-studio.desktop"
     echo "[APPLIED] 32 CyberAudit Studio v3.0.0 (Concurrent Web/Spider/Nmap/Nikto/ZAP/Burp/Defense Workbench) installed!"
   fi
+  # Install 33 CyberForensics DFIR & CERT Case Builder (Ethical Phishing, Scam Domain/RDAP, Crypto Triage & SHA-256 Law-Enforcement Dossier)
+  if [[ -d "${src}/apps/cyberdeck-dfir" ]]; then
+    sudo mkdir -p /opt/cyberdeck/cyberdeck-dfir
+    sudo cp -rf "${src}/apps/cyberdeck-dfir/." /opt/cyberdeck/cyberdeck-dfir/
+    sudo chmod +x /opt/cyberdeck/cyberdeck-dfir/cyberdeck_dfir.py
+    sudo tee /usr/local/bin/cyberdeck-dfir >/dev/null <<'DFIRBIN'
+#!/usr/bin/env bash
+exec python3 /opt/cyberdeck/cyberdeck-dfir/cyberdeck_dfir.py "$@"
+DFIRBIN
+    sudo chmod +x /usr/local/bin/cyberdeck-dfir
+    sudo ln -sf /usr/local/bin/cyberdeck-dfir /usr/local/bin/cyberdfir
+    sudo tee /usr/share/applications/cyberdeck-dfir.desktop >/dev/null <<'DFIRDTP'
+[Desktop Entry]
+Type=Application
+Name=33 CyberForensics DFIR
+Comment=Ethical Phishing Email Header Forensics, Scam Domain RDAP Abuse Lookup, Crypto Triage & SHA-256 CERT/Law-Enforcement Dossier Builder
+Exec=/usr/local/bin/cyberdeck-dfir
+Icon=/usr/share/pixmaps/cyberdeckos-logo.png
+Terminal=false
+StartupWMClass=cyberdeck-dfir
+Categories=Network;Security;System;X-CyberDeck-Forensics;X-CyberDeck-NetSec;X-CyberDeck-HUD;
+DFIRDTP
+    mkdir -p "${HOME}/Desktop"
+    cp -f /usr/share/applications/cyberdeck-dfir.desktop "${HOME}/Desktop/33-cyberforensics-dfir.desktop"
+    chmod +x "${HOME}/Desktop/33-cyberforensics-dfir.desktop"
+    echo "[APPLIED] 33 CyberForensics DFIR & CERT Case Builder v1.0.0 installed!"
+  fi
   # Install AndroidOS-Style Application Transition Animations Engine + Modular HUD Assets + v3.0.0 Boot Graphics
   if [[ -f "${src}/scripts/cyberdeck-transitions.sh" ]]; then
     sudo cp -f "${src}/scripts/cyberdeck-transitions.sh" /usr/local/bin/cyberdeck-transitions

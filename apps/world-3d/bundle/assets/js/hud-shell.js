@@ -5711,6 +5711,10 @@
         add('circle', { cx: 8.5, cy: 7, r: 2, fill: 'currentColor' });
         add('circle', { cx: 15.5, cy: 12, r: 2, fill: 'currentColor' });
         add('circle', { cx: 10.5, cy: 17, r: 2, fill: 'currentColor' });
+      } else if (id === 'vdfir') {
+        add('path', { d: 'M12 2.5L4.5 5.8v6.2c0 4.8 3.2 8.2 7.5 9.5 4.3-1.3 7.5-4.7 7.5-9.5V5.8z' });
+        add('circle', { cx: 11.5, cy: 11.5, r: 2.8 });
+        add('path', { d: 'M13.7 13.7l2.6 2.6' });
       } else if (id === 'vbrowser') {
         add('circle', { cx: 12, cy: 12, r: 9 });
         add('ellipse', { cx: 12, cy: 12, rx: 4, ry: 9 });
@@ -6089,6 +6093,7 @@
       { id: 'vworld', tone: 'emerald', label: 'WORLD 3D', cat: 'hud', w: 980, h: 580 },
       { id: 'vaudit', tone: 'emerald', label: 'CyberAudit', cat: 'sec', w: 680, h: 460 },
       { id: 'vshield', tone: 'danger', label: 'Anti-DDoS', cat: 'sec', w: 660, h: 450 },
+      { id: 'vdfir', tone: 'emerald', label: 'DFIR Case Lab', cat: 'sec', w: 720, h: 490 },
       { id: 'vtrace', tone: 'amber', label: 'CyberTrace', cat: 'sec', w: 640, h: 440 },
       { id: 'vproxy', tone: '', label: 'ProxyChains', cat: 'sec', w: 620, h: 440 },
       { id: 'vvpn', tone: 'emerald', label: 'VPN / WG', cat: 'sec', w: 600, h: 430 },
@@ -6851,6 +6856,169 @@
           SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: '📋 COPY', onClick: () => { navigator.clipboard?.writeText(shieldPre.textContent).catch(() => {}); showToast('Hardening kit copied'); } })
         ]));
         bodyEl.appendChild(shieldPre);
+        return;
+      }
+
+      if (appId === 'vdfir') {
+        const dfirStage = SEC.el('div', { className: 'cmd-vstart-list' });
+        let dfirMode = 'email';
+        const sha256Hex = async (txt) => {
+          try {
+            const buf = await global.crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(txt || '')));
+            return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+          } catch (_e) { return 'SHA256-UNAVAILABLE'; }
+        };
+        const renderDfirTab = () => {
+          dfirStage.textContent = '';
+          if (dfirMode === 'email') {
+            const ta = SEC.el('textarea', { className: 'cmd-vpad-area cmd-vwg-area', placeholder: 'Paste raw scam/phishing email headers (Received:, From:, Return-Path:, Authentication-Results:)...' });
+            const out = SEC.el('pre', { className: 'cmd-vapp-pre', text: '01 // PASSIVE EMAIL HEADER FORENSICS (100% LOCAL)\nExtracts SMTP relay chain, public originating IPs, SPF/DKIM/DMARC verdicts, From vs Return-Path spoofing flags, and SHA-256 evidence digest.' });
+            const analyze = async () => {
+              const raw = ta.value || '';
+              const unfolded = raw.replace(/\r?\n[ \t]+/g, ' ');
+              const lines = unfolded.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+              const pick = (p) => (lines.find((l) => l.toLowerCase().startsWith(p)) || '').slice(p.length).trim() || '(none)';
+              const fromH = pick('from:');
+              const rpH = pick('return-path:');
+              const rtH = pick('reply-to:');
+              const authH = lines.filter((l) => l.toLowerCase().startsWith('authentication-results:')).map((l) => l.slice(23).trim()).join(' | ') || '(not present)';
+              const recvs = lines.filter((l) => l.toLowerCase().startsWith('received:'));
+              const ips = Array.from(new Set((recvs.join(' ').match(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g) || []).filter((ip) => !/^(10\.|127\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.)/.test(ip))));
+              const getDom = (s) => ((s.match(/[a-z0-9._%+-]+@([a-z0-9.-]+\.[a-z]{2,24})/i) || [])[1] || '').toLowerCase();
+              const flags = [];
+              const fd = getDom(fromH); const rpd = getDom(rpH); const rtd = getDom(rtH);
+              if (fd && rpd && fd !== rpd) flags.push(`SPOOF FLAG: From (${fd}) != Return-Path (${rpd})`);
+              if (fd && rtd && fd !== rtd) flags.push(`REDIRECT FLAG: Reply-To (${rtd}) != From (${fd})`);
+              if (/spf=(fail|softfail|none)/i.test(authH)) flags.push('SPF check failed/missing');
+              if (/dkim=(fail|none)/i.test(authH)) flags.push('DKIM signature failed/missing');
+              if (/dmarc=(fail|none)/i.test(authH)) flags.push('DMARC alignment failed/missing');
+              const hash = await sha256Hex(raw);
+              out.textContent = [
+                `=== EMAIL HEADER FORENSICS (${new Date().toISOString().slice(0, 19).replace('T', ' ')} UTC) ===`,
+                `FROM            : ${fromH}`,
+                `RETURN-PATH     : ${rpH}`,
+                `REPLY-TO        : ${rtH}`,
+                `AUTH RESULTS    : ${authH}`,
+                `SMTP RELAY HOPS : ${recvs.length}`,
+                `PUBLIC RELAY IPs: ${ips.join(', ') || 'None detected'}`,
+                `EVIDENCE SHA-256: ${hash}`,
+                '',
+                flags.length ? `SPOOFING FLAGS:\n  • ${flags.join('\n  • ')}` : '[OK] No obvious From/Return-Path spoofing flags detected.'
+              ].join('\n');
+            };
+            dfirStage.appendChild(ta);
+            dfirStage.appendChild(SEC.el('div', { className: 'cmd-action-row' }, [
+              SEC.el('button', { type: 'button', className: 'cmd-mini-btn cmd-mini-btn--ok', text: '▶ ANALYZE HEADERS', onClick: analyze })
+            ]));
+            dfirStage.appendChild(out);
+          } else if (dfirMode === 'scam') {
+            const inp = SEC.el('input', { type: 'text', className: 'cmd-search-input', placeholder: 'Suspicious scam/phishing domain or public IPv4...' });
+            const out = SEC.el('pre', { className: 'cmd-vapp-pre', text: '02 // SCAM DOMAIN, HOMOGLYPH & RDAP ABUSE CONTACT TRIAGE\nChecks DNS (A/MX/NS/TXT/SPF), Punycode lookalikes (xn--), GeoIP/ASN custodian & RDAP Registrar Abuse Desk.' });
+            const runTriage = async () => {
+              const clean = (inp.value || '').trim().replace(/^https?:\/\//i, '').split('/')[0].split(':')[0].toLowerCase();
+              if (!clean) return;
+              out.textContent = `[DFIR] Running passive DNS, GeoIP & RDAP abuse desk lookup for ${clean}...`;
+              const lines = [`=== DFIR SCAM & ABUSE TRIAGE: ${clean} ===`];
+              if (clean.includes('xn--')) lines.push('[HIGH RISK] Punycode / Homoglyph lookalike domain detected (xn--).');
+              let ip = /^\d{1,3}(\.\d{1,3}){3}$/.test(clean) ? clean : '';
+              if (!ip) {
+                const [a, mx, txt] = await Promise.all([
+                  fetch(`https://dns.google/resolve?name=${encodeURIComponent(clean)}&type=A`).then((r) => r.json()).catch(() => ({})),
+                  fetch(`https://dns.google/resolve?name=${encodeURIComponent(clean)}&type=MX`).then((r) => r.json()).catch(() => ({})),
+                  fetch(`https://dns.google/resolve?name=${encodeURIComponent(clean)}&type=TXT`).then((r) => r.json()).catch(() => ({}))
+                ]);
+                const ips = (a.Answer || []).filter((x) => x.type === 1).map((x) => x.data);
+                ip = ips[0] || '';
+                lines.push(`DNS A IPs    : ${ips.join(', ') || 'None'}`);
+                lines.push(`DNS MX       : ${(mx.Answer || []).slice(0, 3).map((x) => x.data).join(' | ') || 'None'}`);
+                lines.push(`SPF POLICY   : ${(txt.Answer || []).some((x) => /v=spf1/i.test(x.data)) ? 'Present' : 'None'}`);
+              }
+              if (ip) {
+                const g = await fetch(`https://ipwho.is/${encodeURIComponent(ip)}`).then((r) => r.json()).catch(() => null);
+                if (g && g.success !== false) {
+                  lines.push(`HOSTING ASN  : AS${g.connection?.asn || '?'} • ${g.connection?.isp || g.connection?.org || 'N/A'}`);
+                  lines.push(`LOCATION     : ${g.city || '?'}, ${g.country || '?'} (${g.latitude}, ${g.longitude})`);
+                }
+              }
+              lines.push('REPORT LINKS : Google Safe Browsing / Hosting Abuse Desk / PNP-ACG / NBI-CCD / FBI IC3');
+              out.textContent = lines.join('\n');
+            };
+            dfirStage.appendChild(SEC.el('div', { className: 'cmd-action-row' }, [
+              inp,
+              SEC.el('button', { type: 'button', className: 'cmd-mini-btn cmd-mini-btn--ok', text: '▶ TRIAGE TARGET', onClick: runTriage })
+            ]));
+            dfirStage.appendChild(out);
+          } else if (dfirMode === 'crypto') {
+            const inp = SEC.el('input', { type: 'text', className: 'cmd-search-input', placeholder: 'Scam/Fraud public wallet address (BTC / ETH 0x... / TRON T... / SOL)...' });
+            const out = SEC.el('pre', { className: 'cmd-vapp-pre', text: '03 // PUBLIC CRYPTO FRAUD WALLET TRIAGE\nValidates chain format (BTC/ETH/TRON/SOL) and generates official public explorer & exchange freeze guidance.' });
+            const runCry = () => {
+              const w = (inp.value || '').trim();
+              if (!w) return;
+              let chain = 'Unrecognized format'; let exp = '';
+              if (/^(bc1[a-z0-9]{25,62}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})$/.test(w)) { chain = 'Bitcoin (BTC)'; exp = `https://blockstream.info/address/${w}`; }
+              else if (/^0x[a-fA-F0-9]{40}$/.test(w)) { chain = 'Ethereum / EVM (ETH / BSC / Polygon)'; exp = `https://etherscan.io/address/${w}`; }
+              else if (/^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(w)) { chain = 'TRON (TRX / USDT-TRC20)'; exp = `https://tronscan.org/#/address/${w}`; }
+              else if (/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(w)) { chain = 'Solana (SOL)'; exp = `https://solscan.io/account/${w}`; }
+              out.textContent = [
+                `WALLET ADDRESS : ${w}`,
+                `DETECTED CHAIN : ${chain}`,
+                exp ? `PUBLIC EXPLORER: ${exp}` : 'Verify wallet address checksum.',
+                'LAW ENFORCEMENT: Record TXIDs & deposit exchange endpoints inside CERT Dossier Tab for lawful freeze requests.'
+              ].join('\n');
+            };
+            dfirStage.appendChild(SEC.el('div', { className: 'cmd-action-row' }, [
+              inp,
+              SEC.el('button', { type: 'button', className: 'cmd-mini-btn cmd-mini-btn--ok', text: '▶ TRIAGE WALLET', onClick: runCry })
+            ]));
+            dfirStage.appendChild(out);
+          } else {
+            const titleIn = SEC.el('input', { type: 'text', className: 'cmd-search-input', placeholder: 'Case Title (e.g. Phishing / Financial Fraud Incident)...' });
+            const iocTa = SEC.el('textarea', { className: 'cmd-vpad-area cmd-vwg-area', placeholder: 'Paste all observed IOCs: URLs, IPs, Domains, Email Headers, Wallet Addresses, UTC timestamps...' });
+            const dosPre = SEC.el('pre', { className: 'cmd-vapp-pre', text: '04 // LAW-ENFORCEMENT & CERT CHAIN-OF-CUSTODY DOSSIER BUILDER\nGenerates cryptographic SHA-256 sealed report ready for PNP-ACG, NBI-CCD, DICT-CERT, FBI IC3 & ISP Abuse Desks.' });
+            const genDos = async () => {
+              const ts = new Date().toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
+              const raw = `${ts}\n${titleIn.value}\n${iocTa.value}`;
+              const digest = await sha256Hex(raw);
+              dosPre.textContent = [
+                '====================================================================',
+                '  FUTURISTICSOFTWARES DFIR // CERT & LAW-ENFORCEMENT CASE DOSSIER',
+                '====================================================================',
+                `CASE ID          : FS-DFIR-${digest.slice(0, 12).toUpperCase()}`,
+                `TIMESTAMP (UTC)  : ${ts}`,
+                `CASE TITLE       : ${titleIn.value || 'Cyber Incident Referral'}`,
+                `EVIDENCE SHA-256 : ${digest}`,
+                '--------------------------------------------------------------------',
+                'INDICATORS & EVIDENCE LOG:',
+                (iocTa.value || '(none)').trim(),
+                '--------------------------------------------------------------------',
+                'OFFICIAL AGENCIES: PNP-ACG (acg.pnp.gov.ph) | NBI-CCD (ccd@nbi.gov.ph)',
+                '                   DICT-CERT (cert-ph@dict.gov.ph) | FBI IC3 (ic3.gov)',
+                '===================================================================='
+              ].join('\n');
+            };
+            dfirStage.appendChild(titleIn);
+            dfirStage.appendChild(iocTa);
+            dfirStage.appendChild(SEC.el('div', { className: 'cmd-action-row' }, [
+              SEC.el('button', { type: 'button', className: 'cmd-mini-btn cmd-mini-btn--ok', text: '✓ SEAL SHA-256 DOSSIER', onClick: genDos }),
+              SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: '⬇ EXPORT .TXT', onClick: () => { const b = new Blob([dosPre.textContent], { type: 'text/plain;charset=utf-8' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'FS-DFIR-CERT-Dossier.txt'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1200); } })
+            ]));
+            dfirStage.appendChild(dosPre);
+          }
+        };
+        bodyEl.appendChild(SEC.el('div', { className: 'cmd-deck-sec-lbl', text: '33 CYBERFORENSICS DFIR // ETHICAL SCAM, PHISHING & CERT EVIDENCE LAB' }));
+        bodyEl.appendChild(SEC.el('div', { className: 'cmd-vapp-tabs' }, [
+          ['01 EMAIL HEADERS', 'email'],
+          ['02 SCAM DOMAIN/RDAP', 'scam'],
+          ['03 CRYPTO TRIAGE', 'crypto'],
+          ['04 CERT DOSSIER', 'dossier']
+        ].map(([lbl, m]) => SEC.el('button', {
+          type: 'button',
+          className: 'cmd-mini-btn',
+          text: lbl,
+          onClick: () => { dfirMode = m; renderDfirTab(); playDeckSfx('tty-key'); }
+        }))));
+        bodyEl.appendChild(dfirStage);
+        renderDfirTab();
         return;
       }
 
