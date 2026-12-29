@@ -19,10 +19,15 @@ SH = Window.GetHeight();
 CX = SW / 2;
 CY = SH / 2;
 
-// 1. Background Neon Perspective Grid
+// 1. Sleek Deep Obsidian Vignette + Animated Translucent Subtle Grid (drifts smoothly!)
 bg_img = Image("background.png");
 bg_sprite = Sprite(bg_img.Scale(SW, SH));
 bg_sprite.SetPosition(0, 0, -100);
+
+grid_img = Image("anim-grid.png");
+grid_s = Sprite(grid_img);
+grid_s.SetPosition(0, 0, -90);
+grid_s.SetOpacity(0.82);
 
 // 2. Drifting Matrix Streams + Dual Neon Laser Scanbeams
 mat_img = Image("matrix-stream.png");
@@ -190,6 +195,12 @@ fun animate_panel(spr, tx, ty, start_tick, dir_mode) {
 
 fun refresh_callback() {
     tick++;
+
+    // Smoothly scroll subtle holographic grid diagonally + gentle breathing opacity!
+    gx = -((tick * 2) % 96);
+    gy = -((tick * 1) % 96);
+    grid_s.SetPosition(gx, gy, -90);
+    grid_s.SetOpacity(0.55 + 0.25 * Math.Sin(tick * 0.05));
 
     // Dual neon laser scanbeams & drifting matrix streams
     by = (tick * 9) % (SH + 40) - 20;
