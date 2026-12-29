@@ -1,8 +1,8 @@
-// CyberDeckOS PROFESSIONAL v2.5.0 (CyberShield Apex) — Unified Holographic Plymouth Boot Splash
-// Visual Identity: Deep Space Black (#020612), Cryo Cyan (#38ecff), Emerald (#6aff9c), Electric Violet (#9b00ff)
+// CyberDeckOS PROFESSIONAL v3.0.0 (NEON APEX) — Next-Gen Multi-Ring Holographic Plymouth Boot Animation
+// Visual Identity: Deep Space Black (#020612), Cryo Cyan (#38ecff), CyberNEON Magenta (#ff2cf5), Emerald (#6aff9c)
 
-Window.SetBackgroundTopColor(0.01, 0.025, 0.07);
-Window.SetBackgroundBottomColor(0.0, 0.01, 0.04);
+Window.SetBackgroundTopColor(0.008, 0.02, 0.06);
+Window.SetBackgroundBottomColor(0.015, 0.006, 0.045);
 
 bg_img = Image("background.png");
 bg_scaled = bg_img.Scale(Window.GetWidth(), Window.GetHeight());
@@ -10,65 +10,67 @@ bg_sprite = Sprite(bg_scaled);
 bg_sprite.SetPosition(0, 0, -100);
 
 cx = Window.GetWidth() / 2;
-cy = Window.GetHeight() / 2 - 20;
+cy = Window.GetHeight() / 2 - 26;
 
 ring_outer_img = Image("ring-outer.png");
 ring_inner_img = Image("ring-inner.png");
+ring_mid_img = ring_inner_img.Scale(Math.Int(ring_outer_img.GetWidth() * 0.84), Math.Int(ring_outer_img.GetHeight() * 0.84));
 logo_img = Image("logo.png");
-if (logo_img.GetWidth() > 140) {
-    logo_img = logo_img.Scale(128, 128);
+if (logo_img.GetWidth() > 132) {
+    logo_img = logo_img.Scale(124, 124);
 }
 
 ring_outer_sprite = Sprite();
+ring_mid_sprite = Sprite();
 ring_inner_sprite = Sprite();
 logo_sprite = Sprite(logo_img);
-logo_sprite.SetPosition(cx - logo_img.GetWidth() / 2, cy - logo_img.GetHeight() / 2, 20);
+logo_sprite.SetPosition(cx - logo_img.GetWidth() / 2, cy - logo_img.GetHeight() / 2, 25);
 
-title_img = Image.Text("CYBERDECK OS PROFESSIONAL v2.5.0", 0.22, 0.93, 1.0, 1.0, "JetBrains Mono Bold 15");
+title_img = Image.Text("CYBERDECK OS PROFESSIONAL v3.0.0", 0.22, 0.93, 1.0, 1.0, "JetBrains Mono Bold 16");
 title_sprite = Sprite(title_img);
-title_sprite.SetPosition(cx - title_img.GetWidth() / 2, cy + 146, 30);
+title_sprite.SetPosition(cx - title_img.GetWidth() / 2, cy + 148, 30);
 
-sub_img = Image.Text("CYBERSHIELD APEX  •  FUTURISTICSOFTWARES.DEV  •  WHITE HAT OS", 0.42, 1.0, 0.61, 1.0, "JetBrains Mono Bold 10");
+sub_img = Image.Text("NEON APEX  •  ZERO-TRACE DEFENSE OS  •  FUTURISTICSOFTWARES.DEV", 1.0, 0.25, 0.92, 1.0, "JetBrains Mono Bold 10");
 sub_sprite = Sprite(sub_img);
-sub_sprite.SetPosition(cx - sub_img.GetWidth() / 2, cy + 172, 30);
+sub_sprite.SetPosition(cx - sub_img.GetWidth() / 2, cy + 175, 30);
 
-progress_bar_bg = Image.Text("INITIALIZING HARDENED KERNEL, ZERO-LEAK TOR SHIELD & HOLOGRAPHIC HUD...", 0.55, 0.85, 0.98, 1.0, "JetBrains Mono 10");
+progress_bar_bg = Image.Text("[BOOT] INITIALIZING HARDENED KERNEL, NEON HUD, OLLAMA AI & ZERO-LEAK SHIELD...", 0.42, 1.0, 0.62, 1.0, "JetBrains Mono 10");
 progress_sprite = Sprite(progress_bar_bg);
-progress_sprite.SetPosition(cx - progress_bar_bg.GetWidth() / 2, cy + 216, 30);
+progress_sprite.SetPosition(cx - progress_bar_bg.GetWidth() / 2, cy + 222, 30);
 
-// Animated Boot Progress Bar
-bar_w = 340;
-bar_h = 5;
-bar_track_img = Image("ring-inner.png").Scale(bar_w, bar_h);
+bar_w = 380;
 bar_fill_sprite = Sprite();
 bar_progress = 0.08;
-
 angle = 0.0;
 tick = 0;
 
 fun refresh_callback() {
     tick++;
-    angle += 0.032;
+    angle += 0.036;
 
     rot_out = ring_outer_img.Rotate(angle);
     ring_outer_sprite.SetImage(rot_out);
     ring_outer_sprite.SetPosition(cx - rot_out.GetWidth() / 2, cy - rot_out.GetHeight() / 2, 5);
 
-    rot_in = ring_inner_img.Rotate(-angle * 1.55);
-    ring_inner_sprite.SetImage(rot_in);
-    ring_inner_sprite.SetPosition(cx - rot_in.GetWidth() / 2, cy - rot_in.GetHeight() / 2, 10);
+    rot_mid = ring_mid_img.Rotate(-angle * 1.35);
+    ring_mid_sprite.SetImage(rot_mid);
+    ring_mid_sprite.SetPosition(cx - rot_mid.GetWidth() / 2, cy - rot_mid.GetHeight() / 2, 10);
 
-    pulse = 0.80 + 0.20 * Math.Sin(tick * 0.09);
+    rot_in = ring_inner_img.Rotate(angle * 2.1);
+    ring_inner_sprite.SetImage(rot_in);
+    ring_inner_sprite.SetPosition(cx - rot_in.GetWidth() / 2, cy - rot_in.GetHeight() / 2, 15);
+
+    pulse = 0.78 + 0.22 * Math.Sin(tick * 0.11);
     logo_sprite.SetOpacity(pulse);
 
-    if (bar_progress < 0.96) {
-        bar_progress += 0.0022;
+    if (bar_progress < 0.97) {
+        bar_progress += 0.0028;
     }
     fill_w = Math.Int(bar_w * bar_progress);
-    if (fill_w < 12) fill_w = 12;
-    bar_spr_img = Image.Text("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━", 0.22, 0.93, 1.0, 0.95, "JetBrains Mono Bold 8").Crop(0, 0, fill_w, 12);
+    if (fill_w < 16) fill_w = 16;
+    bar_spr_img = Image.Text("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━", 0.22, 0.93, 1.0, 0.98, "JetBrains Mono Bold 8").Crop(0, 0, fill_w, 12);
     bar_fill_sprite.SetImage(bar_spr_img);
-    bar_fill_sprite.SetPosition(cx - bar_w / 2, cy + 196, 28);
+    bar_fill_sprite.SetPosition(cx - bar_w / 2, cy + 199, 28);
 }
 
 Plymouth.SetRefreshFunction(refresh_callback);
@@ -81,8 +83,8 @@ fun boot_progress_callback(duration, progress) {
 Plymouth.SetBootProgressFunction(boot_progress_callback);
 
 fun message_callback(text) {
-    msg_img = Image.Text(text, 0.42, 1.0, 0.61, 1.0, "JetBrains Mono 10");
+    msg_img = Image.Text("[BOOT] " + text, 0.42, 1.0, 0.62, 1.0, "JetBrains Mono 10");
     progress_sprite.SetImage(msg_img);
-    progress_sprite.SetPosition(cx - msg_img.GetWidth() / 2, cy + 216, 30);
+    progress_sprite.SetPosition(cx - msg_img.GetWidth() / 2, cy + 222, 30);
 }
 Plymouth.SetMessageFunction(message_callback);

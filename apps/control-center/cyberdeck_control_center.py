@@ -33,7 +33,7 @@ if sys.platform.startswith("linux") and not os.environ.get("QT_QPA_PLATFORM"):
     elif os.environ.get("WAYLAND_DISPLAY"):
         os.environ["QT_QPA_PLATFORM"] = "wayland"
 
-APP_VERSION = "1.0.0"
+APP_VERSION = "3.0.0"
 THEME_STATE_PATH = Path.home() / ".config" / "cyberdeck-theme.conf"
 _PREV_CPU = [0, 0]
 
@@ -281,6 +281,7 @@ def run_gui() -> int:
                 "🧬  Kernel Profiles",
                 "📦  Repo & Updates",
                 "📋  Logs & Diagnostics",
+                "✨  Transitions & HUD",
             ):
                 self.nav.addItem(item)
             self.nav.setCurrentRow(0)
@@ -527,6 +528,45 @@ def run_gui() -> int:
             v6.addWidget(c6)
             v6.addStretch(1)
             self.stack.addWidget(p6)
+
+            # --- Page 7: AndroidOS-Style Application Transitions, Cursor Turbo & HUD Studio ---
+            p7 = QWidget()
+            v7 = QVBoxLayout(p7)
+            c7a, l7a = self._card("✨ APPLICATION TRANSITION ANIMATIONS (ANDROID OS STYLE • LIVE KWIN RELOAD)")
+            l7a.addWidget(QLabel("Select AndroidOS-style smooth window/app scale, glide, zoom, or zero-lag VirtualBox transition curves — applies instantly without reboot!"))
+            g7 = QGridLayout()
+            trans_presets = [
+                ("📱 ANDROID SMOOTH (0.45x Scale+Glide)", "android-smooth"),
+                ("⚡ ANDROID SNAPPY (0.22x Dev 0.5x)", "android-snappy"),
+                ("🔮 ANDROID ZOOM + MAGIC LAMP (0.55x)", "android-zoom"),
+                ("🌌 CYBER HUD 3D GLIDE (0.35x)", "hud-cyber-glide"),
+                ("🚀 VIRTUALBOX VM-TURBO (0.12x)", "vm-turbo"),
+                ("⚡ ZERO-MS INSTANT PRO (0.00x)", "zero-instant"),
+            ]
+            for idx, (blbl, bkey) in enumerate(trans_presets):
+                bt = QPushButton(blbl)
+                bt.clicked.connect(lambda _c=False, k=bkey, l=blbl: self._run_user(l, ["/usr/local/bin/cyberdeck-transitions", "set", k]))
+                g7.addWidget(bt, idx // 2, idx % 2)
+            l7a.addLayout(g7)
+            v7.addWidget(c7a)
+
+            c7b, l7b = self._card("🖱 CURSOR HYPER-SPEED, 21 NEON/HACKER THEMES & HUD ASSETS")
+            l7b.addWidget(QLabel("Tune ultra-responsive cursor movement, switch 21 Neon / CyberNEON / Hacker / Cryo full-system themes, or browse transparent HUD borders, drawers & lower-thirds."))
+            r7b = QHBoxLayout()
+            b_cf = QPushButton("🖱 CURSOR HYPER-FAST (+0.40)")
+            b_cn = QPushButton("🖱 CURSOR STANDARD")
+            b_th = QPushButton("🎨 21 NEON / HACKER THEMES")
+            b_hud = QPushButton("💠 BROWSE HUD ASSETS PACK")
+            b_cf.clicked.connect(lambda: self._run_user("Cursor Hyper-Fast", ["/usr/local/bin/cyberdeck-transitions", "cursor-fast"]))
+            b_cn.clicked.connect(lambda: self._run_user("Cursor Standard", ["/usr/local/bin/cyberdeck-transitions", "cursor-normal"]))
+            b_th.clicked.connect(lambda: self._launch_konsole("CYBERDECK 21-THEME ENGINE", "/usr/local/bin/cyberdeck-theme"))
+            b_hud.clicked.connect(lambda: subprocess.Popen(["/usr/local/bin/cyberdeck-explorer", "/usr/share/cyberdeckos/hud-overlays"], start_new_session=True) if Path("/usr/local/bin/cyberdeck-explorer").exists() else self._log("Browse /usr/share/cyberdeckos/hud-overlays"))
+            for b in (b_cf, b_cn, b_th, b_hud):
+                r7b.addWidget(b)
+            l7b.addLayout(r7b)
+            v7.addWidget(c7b)
+            v7.addStretch(1)
+            self.stack.addWidget(p7)
 
         def _log(self, msg: str):
             self.console.appendPlainText(msg.rstrip())

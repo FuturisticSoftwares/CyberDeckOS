@@ -16,8 +16,8 @@
 # =============================================================================
 set -u
 
-CD_VERSION="2.5.0"
-CD_CODENAME="CyberShield Apex"
+CD_VERSION="3.0.0"
+CD_CODENAME="NEON APEX"
 CD_EDITION="CyberDeckOS PROFESSIONAL"
 CD_ORG="FuturisticSoftwares (Team White Hat / PinoyUnknown)"
 CD_REPO="https://github.com/FuturisticSoftwares/CyberDeckOS"
@@ -121,6 +121,7 @@ cmd_version() {
   printf "    %-26s : ${C_CYN}%-10s${C_RST} %s\n" "CyberUnmask Lab"          "$(get_py_version_var /opt/cyberdeck/cyberdeck-unmask/cyberdeck_unmask.py v1.0.0)"       "Lawful VPN/Proxy/Router Pivot & Log Correlator"
   printf "    %-26s : ${C_CYN}%-10s${C_RST} %s\n" "CyberShield Anti-DDoS"    "$(get_py_version_var /opt/cyberdeck/cyberdeck-antiddos/cyberdeck_antiddos.py v1.1.0)"   "4-Layer Kernel/L7 Scrubbing & Anycast Defender"
   printf "    %-26s : ${C_CYN}%-10s${C_RST} %s\n" "Operator Field Manual"    "$(get_py_version_var /opt/cyberdeck/cyberdeck-manual/cyberdeck_manual.py v2.5.0)"         "Complete Anonymity, VPN, Anti-DDoS & OSINT Guide"
+  printf "    %-26s : ${C_CYN}%-10s${C_RST} %s\n" "CyberAudit Studio"        "$(get_py_version_var /opt/cyberdeck/cyberaudit-studio/cyberaudit_studio.py v3.0.0)"       "Concurrent Web/Spider/Nmap/Nikto/ZAP/Burp Suite"
   printf "    %-26s : ${C_CYN}%-10s${C_RST} %s\n" "CyberConky HUD"           "$(get_py_version_var /opt/cyberdeck/cyberconky/cyberconky.py v3.5.0)"     "Zero-Fork HUD, Live Logs, VPN/WARP & BTOP/HTOP"
   printf "    %-26s : ${C_CYN}%-10s${C_RST} %s\n" "CyberDeck VPN/WARP Hub"   "$(get_py_version_var /opt/cyberdeck/vpn-hub/cyberdeck_vpn_gui.py v1.0.0)" "WireGuard, CloudWARP, CF-Tunnel, OVPN & SSH"
   printf "    %-26s : ${C_CYN}%-10s${C_RST} %s\n" "CyberExplorer HUD"        "$(get_py_version_var /opt/cyberdeck/cyberexplorer/cyberdeck_explorer.py v1.2.0)" "Live Image/SVG/Video Thumbnail File Explorer"
@@ -242,6 +243,8 @@ cmd_apps() {
   app_row "29" "CyberUnmask Attribution"    "cyberdeck unmask [ip|log]"  "cyberdeck-unmask"        "Lawful VPN/Proxy/Router pivot & CERT dossier"
   app_row "30" "CyberShield Anti-DDoS"      "cyberdeck antiddos"         "cyberdeck-antiddos"      "4-layer kernel/L7 scrubbing & Anycast defender"
   app_row "31" "Operator Field Manual"      "cyberdeck manual"           "cyberdeck-manual"        "Complete Anonymity, VPN, Anti-DDoS & OSINT Guide"
+  app_row "32" "CyberAudit Studio v3.0"     "cyberdeck webaudit"         "cyberdeck-audit"         "All-in-1 Web/Spider/Nmap/Nikto/ZAP/Burp/Defense"
+  app_row "TR" "AndroidOS Transitions"      "cyberdeck transitions"      "cyberdeck-transitions"   "6 AndroidOS app transition curves + fast cursor"
   app_row "NW" "CyberDeck NetWatch Live"    "cyberdeck netwatch"         "cyberdeck-netwatch"      "Real-time process-to-remote-IP socket monitor"
   app_row "FW" "Adaptive Firewall Engine"   "cyberdeck-firewall-auto"    "cyberdeck-firewall-auto" "4 modes: Standard/Public-WiFi/VPN-Only/Lockdown"
   app_row "SB" "Firejail Browser Sandbox"   "cyberdeck-sandbox-browser"  "cyberdeck-sandbox-browser" "Isolated browser blocking ~/.ssh & ~/.gnupg"
@@ -592,6 +595,12 @@ case "${SUB,,}" in
     ;;
   manual|--manual|guide|--guide|docs|--docs|handbook)
     exec /usr/local/bin/cyberdeck-manual "$@"
+    ;;
+  webaudit|--webaudit|cyberaudit|--cyberaudit|spider|webscan)
+    exec /usr/local/bin/cyberdeck-audit "$@"
+    ;;
+  transitions|--transitions|anim|--anim|cursor|--cursor)
+    exec /usr/local/bin/cyberdeck-transitions "$@"
     ;;
   about|--about|mission|--mission|privacy|--privacy)
     if [[ -t 1 && "${1:-}" != "--gui" ]]; then

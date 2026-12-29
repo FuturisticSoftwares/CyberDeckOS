@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# CyberDeckOS PROFESSIONAL v2.4.3 — Full Debian 13 + VirtualBox Hyper-Turbo Optimizer
+# CyberDeckOS PROFESSIONAL v3.0.0 (NEON APEX) — Full Debian 13 + VirtualBox Hyper-Turbo Optimizer
 # Runs underneath your existing Holographic UI without touching a single UI pixel!
 # Commands:
 #   sudo cyberdeck-optimize              # Apply full optimization stack
@@ -213,8 +213,15 @@ BALOOSK
     [[ -d "${uhome}" ]] || continue
     mkdir -p "${uhome}/.config"
     if command -v kwriteconfig6 >/dev/null 2>&1; then
-      # 6.5x snappier window open/close/minimize/task-switch animations!
-      su - "${u}" -c "kwriteconfig6 --file kdeglobals --group KDE --key AnimationDurationFactor 0.15" 2>/dev/null || true
+      # AndroidOS-Snappy 0.22x window scale transitions + Hyper-Responsive Cursor (+0.40) + Low-Latency KWin!
+      if [[ ! -f "${uhome}/.config/cyberdeck-transitions.conf" ]]; then
+        su - "${u}" -c "kwriteconfig6 --file kdeglobals --group KDE --key AnimationDurationFactor 0.22" 2>/dev/null || true
+        su - "${u}" -c "kwriteconfig6 --file kwinrc --group Plugins --key scaleEnabled true" 2>/dev/null || true
+        su - "${u}" -c "kwriteconfig6 --file kwinrc --group Plugins --key slideEnabled true" 2>/dev/null || true
+        su - "${u}" -c "kwriteconfig6 --file kwinrc --group Effect-scale --key Duration 170" 2>/dev/null || true
+      fi
+      su - "${u}" -c "kwriteconfig6 --file kcminputrc --group Mouse --key XLbInptPointerAcceleration 0.40" 2>/dev/null || true
+      su - "${u}" -c "kwriteconfig6 --file kcminputrc --group Mouse --key cursorTheme CyberDeck-Cursor" 2>/dev/null || true
       su - "${u}" -c "kwriteconfig6 --file kwinrc --group Compositing --key LatencyPolicy Low" 2>/dev/null || true
       su - "${u}" -c "kwriteconfig6 --file kwinrc --group Compositing --key WindowsBlockCompositing true" 2>/dev/null || true
       su - "${u}" -c "kwriteconfig6 --file kwinrc --group Compositing --key MaxFPS 60" 2>/dev/null || true
@@ -222,7 +229,7 @@ BALOOSK
       # Eliminate Baloo background CPU/Disk thrashing
       su - "${u}" -c "kwriteconfig6 --file baloofilerc --group 'Basic Settings' --key Indexing-Enabled false" 2>/dev/null || true
       if [[ "${is_vm}" == "true" ]]; then
-        # VirtualBox 128MB SVGA II Turbo: disable software-rendered blur/contrast/translucency/popups (cuts kwin_wayland CPU ~75%!)
+        # VirtualBox 128MB SVGA II Turbo: disable heavy software-rendered blur/contrast/translucency (cuts kwin_wayland CPU ~75%, keeps Android scale smooth!)
         for eff in blurEnabled contrastEnabled kwin4_effect_translucencyEnabled slidingpopupsEnabled kwin4_effect_fadeEnabled sheetEnabled magiclampEnabled wobblywindowsEnabled; do
           su - "${u}" -c "kwriteconfig6 --file kwinrc --group Plugins --key ${eff} false" 2>/dev/null || true
         done
@@ -256,12 +263,14 @@ install_gpu_and_microcode() {
 }
 
 install_gaming_stack() {
-  echo "[3/5] Installing Steam, GameMode, MangoHUD, Vulkan, DXVK, Wine & Lutris Gaming Stack..."
+  echo "[3/5] Installing Steam, GameMode, MangoHUD, Vulkan, DXVK, Wine, Lutris & Full Universal Media Codecs (MP4/MKV/WebM/GIF/PNG/JPEG/AVIF)..."
   dpkg --add-architecture i386 2>/dev/null || true
   DEBIAN_FRONTEND=noninteractive apt-get update -qq || true
   DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
     gamemode mangohud mesa-vulkan-drivers mesa-vulkan-drivers:i386 \
-    vulkan-tools dxvk wine winetricks lutris gamescope 2>/dev/null || true
+    vulkan-tools dxvk wine winetricks lutris gamescope \
+    mpv vlc ffmpeg gstreamer1.0-libav gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly \
+    gwenview webp-pixbuf-loader qt6-image-formats-plugins libheif1 libavcodec-extra 2>/dev/null || true
   DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends steam-installer 2>/dev/null || \
     DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends steam 2>/dev/null || true
   systemctl enable --now gamemoded >/dev/null 2>&1 || true
@@ -270,7 +279,7 @@ install_gaming_stack() {
   if [[ -x /usr/local/bin/cyberdeck-proton ]]; then
     su - "${user_name}" -c "/usr/local/bin/cyberdeck-proton configure-steam" || true
   fi
-  echo "[OK] Gaming stack ready! Run 'cyberdeck-proton install-ge' to install latest Proton-GE."
+  echo "[OK] Gaming + Universal Video/GIF/PNG/JPEG Media Codecs ready! Run 'cyberdeck-proton install-ge' for latest Proton-GE."
 }
 
 install_cybersec_stack() {

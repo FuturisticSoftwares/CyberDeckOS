@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# CyberDeckOS PROFESSIONAL v4.0 — Unified Full-System 16-Theme HUD Engine
+# CyberDeckOS PROFESSIONAL v5.0 (NEON APEX) — Unified Full-System 21-Theme HUD Engine
 # Transforms EVERY visual element simultaneously on every theme switch:
 #   • KDE Window Title Bars & Window Bars ([WM] + [Colors:Header] in kdeglobals)
 #   • Taskbars, Kickoff Application Drawer, HUD Panel Drawers, Cards & Tooltips
@@ -325,6 +325,26 @@ apply_theme() {
       scheme="CyberDeckArcticFrost"; wp="${WP_DIR}/cyberdeck-arctic-frost.jpg"; cc_acc="titanium"; icon_pack="CyberDeck-HUD-Titanium"
       p_hex="#0ea5e9"; s_hex="#38ecff"; d_hex="#0284c7"; bg_hex="#0b1929"; bg2_hex="#122740"; fg_hex="#ecf8ff"; muted_hex="#8bc4e8"; tbg_hex="#0f2238"
       p_rgb="14,165,233"; s_rgb="56,236,255"; bg_rgb="11,25,41"; bg2_rgb="18,39,64"; fg_rgb="236,248,255"; muted_rgb="139,196,232"; tbg_rgb="15,34,56" ;;
+    neon|neon-pulse)
+      scheme="CyberDeckNeonTokyo"; wp="${WP_DIR}/cyberdeck-neon-pulse.jpg"; cc_acc="cryo-cyan"; icon_pack="CyberDeck-HUD-NeonTokyo"
+      p_hex="#00f5ff"; s_hex="#ff2cf5"; d_hex="#184d78"; bg_hex="#050616"; bg2_hex="#0c0e2b"; fg_hex="#ecfbff"; muted_hex="#92b9e8"; tbg_hex="#080a22"
+      p_rgb="0,245,255"; s_rgb="255,44,245"; bg_rgb="5,6,22"; bg2_rgb="12,14,43"; fg_rgb="236,251,255"; muted_rgb="146,185,232"; tbg_rgb="8,10,34" ;;
+    cyber-neon|cyberneon)
+      scheme="CyberDeckNeonTokyo"; wp="${WP_DIR}/cyberdeck-cyber-neon.jpg"; cc_acc="neon-pink"; icon_pack="CyberDeck-HUD-NeonTokyo"
+      p_hex="#ff2cf5"; s_hex="#00f5ff"; d_hex="#6e1170"; bg_hex="#0d0318"; bg2_hex="#1b0730"; fg_hex="#ffe8ff"; muted_hex="#d18ce0"; tbg_hex="#160526"
+      p_rgb="255,44,245"; s_rgb="0,245,255"; bg_rgb="13,3,24"; bg2_rgb="27,7,48"; fg_rgb="255,232,255"; muted_rgb="209,140,224"; tbg_rgb="22,5,38" ;;
+    hacker|hacker-terminal)
+      scheme="CyberDeckEmeraldMatrix"; wp="${WP_DIR}/cyberdeck-hacker-terminal.jpg"; cc_acc="emerald"; icon_pack="CyberDeck-HUD-Emerald"
+      p_hex="#00ff66"; s_hex="#38ffb4"; d_hex="#094a22"; bg_hex="#020a04"; bg2_hex="#05180a"; fg_hex="#d8ffe6"; muted_hex="#5ec484"; tbg_hex="#041208"
+      p_rgb="0,255,102"; s_rgb="56,255,180"; bg_rgb="2,10,4"; bg2_rgb="5,24,10"; fg_rgb="216,255,230"; muted_rgb="94,196,132"; tbg_rgb="4,18,8" ;;
+    synthwave|synthwave-plasma)
+      scheme="CyberDeckUltraviolet"; wp="${WP_DIR}/cyberdeck-synthwave-plasma.jpg"; cc_acc="ultraviolet"; icon_pack="CyberDeck-HUD-Ultraviolet"
+      p_hex="#ff66c4"; s_hex="#ffce46"; d_hex="#631b5e"; bg_hex="#11041f"; bg2_hex="#22093d"; fg_hex="#ffebf8"; muted_hex="#d493c5"; tbg_hex="#1a0630"
+      p_rgb="255,102,196"; s_rgb="255,206,70"; bg_rgb="17,4,31"; bg2_rgb="34,9,61"; fg_rgb="255,235,248"; muted_rgb="212,147,197"; tbg_rgb="26,6,48" ;;
+    zeroday|zeroday-ghost)
+      scheme="CyberDeckStealthCarbon"; wp="${WP_DIR}/cyberdeck-zeroday-ghost.jpg"; cc_acc="carbon"; icon_pack="CyberDeck-HUD-Carbon"
+      p_hex="#a0f8ff"; s_hex="#6aff9c"; d_hex="#1b3a4b"; bg_hex="#04070d"; bg2_hex="#09111c"; fg_hex="#edfaff"; muted_hex="#7ea4b8"; tbg_hex="#070d17"
+      p_rgb="160,248,255"; s_rgb="106,255,156"; bg_rgb="4,7,13"; bg2_rgb="9,17,28"; fg_rgb="237,250,255"; muted_rgb="126,164,184"; tbg_rgb="7,13,23" ;;
     *)
       echo "[ERROR] Unknown theme '${theme}'." >&2
       exit 1
@@ -461,7 +481,7 @@ if [[ $# -ge 1 ]]; then
 fi
 
 echo "=========================================================================="
-echo "  CYBERDECK OS v4.0 // UNIFIED 16-THEME FULL-SYSTEM HUD ENGINE"
+echo "  CYBERDECK OS v5.0 // UNIFIED 21-THEME FULL-SYSTEM NEON & HACKER HUD ENGINE"
 echo "  (Recolors Title Bars, Taskbars, Drawers, Fonts, Icons, Logos & All Apps!)"
 echo "=========================================================================="
 echo "   1) cryo-cyan        (Cryo Cyan & Emerald)"
@@ -480,8 +500,13 @@ echo "  13) deep-ocean       (Abyssal Sapphire Blue)"
 echo "  14) orbital-sleep    (Orbital Ring Cyan)"
 echo "  15) titanium-light   (Titanium Daylight Blue)"
 echo "  16) arctic-frost     (Arctic Frost Daylight)"
+echo "  17) neon-pulse       (NEON Electric Cyan & Magenta)"
+echo "  18) cyber-neon       (CyberNEON Hyper-Magenta & Cyan)"
+echo "  19) hacker-terminal  (Hacker Matrix Neon Green)"
+echo "  20) synthwave-plasma (Synthwave Neon Pink & Gold)"
+echo "  21) zeroday-ghost    (Zero-Day Ghost Stealth Ice)"
 echo "=========================================================================="
-read -rp "Select theme [1-16]: " choice
+read -rp "Select theme [1-21]: " choice
 read -rp "Keep Live Holographic Animated Wallpaper? [y/N]: " keep_live
 lf=""
 [[ "${keep_live,,}" == "y" || "${keep_live,,}" == "yes" ]] && lf="--live"
@@ -502,5 +527,10 @@ case "${choice}" in
   14) apply_theme "orbital-sleep" "${lf}" ;;
   15) apply_theme "titanium-light" "${lf}" ;;
   16) apply_theme "arctic-frost" "${lf}" ;;
+  17) apply_theme "neon-pulse" "${lf}" ;;
+  18) apply_theme "cyber-neon" "${lf}" ;;
+  19) apply_theme "hacker-terminal" "${lf}" ;;
+  20) apply_theme "synthwave-plasma" "${lf}" ;;
+  21) apply_theme "zeroday-ghost" "${lf}" ;;
   *) echo "Cancelled." ;;
 esac

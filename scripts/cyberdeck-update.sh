@@ -661,14 +661,74 @@ ASYNTMR
     sudo systemctl enable cyberdeck-autosync.timer 2>/dev/null || true
     echo "[APPLIED] Zero-Click Boot-Time Auto-Sync (cyberdeck-autosync.timer) enabled!"
   fi
+  # Install 32 CyberAudit Studio — Unified Concurrent Web Analysis, Vuln Scanner, Spider, Nmap, Nikto, OWASP ZAP, Burp & Gov/Server Defense (v3.0.0)
+  if [[ -d "${src}/apps/cyberaudit-studio" ]]; then
+    sudo mkdir -p /opt/cyberdeck/cyberaudit-studio
+    sudo cp -rf "${src}/apps/cyberaudit-studio/." /opt/cyberdeck/cyberaudit-studio/
+    sudo chmod +x /opt/cyberdeck/cyberaudit-studio/cyberaudit_studio.py
+    sudo tee /usr/local/bin/cyberdeck-audit >/dev/null <<'AUDBIN'
+#!/usr/bin/env bash
+exec python3 /opt/cyberdeck/cyberaudit-studio/cyberaudit_studio.py "$@"
+AUDBIN
+    sudo chmod +x /usr/local/bin/cyberdeck-audit
+    sudo ln -sf /usr/local/bin/cyberdeck-audit /usr/local/bin/cyberaudit
+    sudo tee /usr/share/applications/cyberdeck-audit.desktop >/dev/null <<'AUDDTP'
+[Desktop Entry]
+Type=Application
+Name=32 CyberAudit Studio
+GenericName=All-in-One Web Analysis, Spider, Nmap, Nikto, OWASP ZAP & Burp Workbench
+Comment=Concurrent Web Vulnerability Scanner, Web Crawler/Spider, Network Mapper, Nikto, OWASP ZAP, Burp Suite, Gov/Server Defense & Local Ollama AI
+Exec=/usr/local/bin/cyberdeck-audit gui
+Icon=/usr/share/pixmaps/cyberdeckos-logo.png
+Terminal=false
+StartupWMClass=cyberdeck-audit
+Categories=Network;Security;System;Development;X-CyberDeck-WebSec;X-CyberDeck-NetSec;X-CyberDeck-HUD;
+AUDDTP
+    mkdir -p "${HOME}/Desktop"
+    cp -f /usr/share/applications/cyberdeck-audit.desktop "${HOME}/Desktop/32-cyberaudit-studio.desktop"
+    chmod +x "${HOME}/Desktop/32-cyberaudit-studio.desktop"
+    echo "[APPLIED] 32 CyberAudit Studio v3.0.0 (Concurrent Web/Spider/Nmap/Nikto/ZAP/Burp/Defense Workbench) installed!"
+  fi
+  # Install AndroidOS-Style Application Transition Animations Engine + Modular HUD Assets + v3.0.0 Boot Graphics
+  if [[ -f "${src}/scripts/cyberdeck-transitions.sh" ]]; then
+    sudo cp -f "${src}/scripts/cyberdeck-transitions.sh" /usr/local/bin/cyberdeck-transitions
+    sudo sed -i 's/\r$//' /usr/local/bin/cyberdeck-transitions
+    sudo chmod +x /usr/local/bin/cyberdeck-transitions
+    /usr/local/bin/cyberdeck-transitions cursor-fast >/dev/null 2>&1 || true
+    [[ -f "${HOME}/.config/cyberdeck-transitions.conf" ]] || /usr/local/bin/cyberdeck-transitions set android-snappy >/dev/null 2>&1 || true
+    echo "[APPLIED] AndroidOS-Style Application Transition Animations & Hyper-Fast Cursor Engine installed!"
+  fi
+  if [[ -d "${src}/desktop/hud-overlays" ]]; then
+    sudo mkdir -p /usr/share/cyberdeckos/hud-overlays
+    sudo cp -rf "${src}/desktop/hud-overlays/." /usr/share/cyberdeckos/hud-overlays/
+    sudo chmod 0644 /usr/share/cyberdeckos/hud-overlays/* 2>/dev/null || true
+    echo "[APPLIED] Modular CyberDeckOS HUD Assets Pack (Drawers, Lower-Thirds, Borders, Transparent Panels & Layouts) synced!"
+  fi
+  if [[ -d "${src}/desktop/boot" ]]; then
+    sudo mkdir -p /usr/share/cyberdeckos/boot
+    sudo cp -rf "${src}/desktop/boot/." /usr/share/cyberdeckos/boot/
+    [[ -d /boot/grub && -f "${src}/desktop/boot/cyberdeck-bios-bg.jpg" ]] && sudo cp -f "${src}/desktop/boot/cyberdeck-bios-bg.jpg" /boot/grub/cyberdeck-bios-bg.jpg 2>/dev/null || true
+  fi
+  if [[ -d "${src}/desktop/wallpapers" ]]; then
+    sudo mkdir -p /usr/share/backgrounds/cyberdeckos
+    sudo cp -rf "${src}/desktop/wallpapers/." /usr/share/backgrounds/cyberdeckos/
+    sudo chmod 0644 /usr/share/backgrounds/cyberdeckos/*.jpg 2>/dev/null || true
+    echo "[APPLIED] All 21 Watermarked CyberDeckOS Wallpapers (including NEON, CyberNEON & Hacker Terminal) synced!"
+  fi
+  # Ensure Local Ollama AI Daemon is Active & Universal Media/Video/GIF/PNG/JPEG Codecs are Ready
+  if command -v ollama >/dev/null 2>&1; then
+    sudo systemctl enable --now ollama >/dev/null 2>&1 || true
+  fi
   # Best-effort installation of essential Linux DFIR, OSINT, Live Tracking & Metadata Forensics tools
   if command -v apt-get >/dev/null 2>&1; then
     local _dfir_missing=()
     for _pkg in nmap tshark tcpdump whois dnsutils mtr-tiny traceroute arp-scan netdiscover ngrep \
                 iftop nethogs bmon nload vnstat iptraf-ng sslscan fierce auditd lynis jq \
                 sleuthkit binwalk foremost hashdeep yara libimage-exiftool-perl mat2 radare2 \
-                dnsrecon nikto sqlmap hydra john aircrack-ng clamav chkrootkit rkhunter \
-                tor torsocks proxychains4 macchanger xclip; do
+                dnsrecon nikto whatweb gobuster ffuf dirb mitmproxy sqlmap hydra john aircrack-ng \
+                clamav chkrootkit rkhunter tor torsocks proxychains4 macchanger xclip \
+                mpv vlc ffmpeg gstreamer1.0-libav gstreamer1.0-plugins-good gstreamer1.0-plugins-bad \
+                gstreamer1.0-plugins-ugly gwenview webp-pixbuf-loader qt6-image-formats-plugins libheif1; do
       dpkg -s "${_pkg}" >/dev/null 2>&1 || _dfir_missing+=("${_pkg}")
     done
     if [[ ${#_dfir_missing[@]} -gt 0 ]]; then
@@ -1499,7 +1559,7 @@ update_browser() {
 #!/usr/bin/env bash
 export OLLAMA_HOST="http://127.0.0.1:11434"
 export OLLAMA_MODELS="/var/lib/ollama/models"
-TURBO_FLAGS="--enable-webgl --ignore-gpu-blocklist --enable-unsafe-swiftshader --enable-accelerated-2d-canvas --enable-gpu-rasterization --num-raster-threads=4 --enable-smooth-scrolling --disable-background-networking --disable-component-update --disable-sync --disable-breakpad --no-pings --disable-renderer-backgrounding --no-sandbox"
+TURBO_FLAGS="--enable-webgl --ignore-gpu-blocklist --enable-unsafe-swiftshader --enable-accelerated-2d-canvas --enable-gpu-rasterization --enable-accelerated-video-decode --autoplay-policy=no-user-gesture-required --num-raster-threads=4 --enable-smooth-scrolling --disable-background-networking --disable-component-update --disable-sync --disable-breakpad --no-pings --disable-renderer-backgrounding --no-sandbox"
 if grep -qiE "virtualbox|vmware|qemu|kvm|bochs|innotek|oracle" /sys/class/dmi/id/product_name /sys/class/dmi/id/sys_vendor 2>/dev/null || grep -qiE "vmwgfx|virtio|bochs|qxl" /sys/class/drm/card*/device/uevent 2>/dev/null; then
   TURBO_FLAGS="${TURBO_FLAGS} --use-gl=angle --use-angle=swiftshader"
 else

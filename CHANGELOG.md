@@ -5,6 +5,25 @@ Format adheres to [Keep a Changelog](https://keepachangelog.com/) and [Semantic 
 
 ---
 
+## [3.0.0] — 2026-12-29 11:55:00 +08:00 (CyberDeckOS PROFESSIONAL — "NEON APEX": `32 CyberAudit Studio` All-in-One Concurrent Web/Spider/Nmap/Nikto/ZAP/Burp/Defense Workbench, AndroidOS-Style App Transitions, 21 NEON/CyberNEON/Hacker Themes, Modular HUD Assets Pack, Watermarked Wallpapers, Universal Video/GIF/Image/Gaming Codecs & v3.0.0 Boot/BIOS/Splash)
+
+### Added & Upgraded
+- **`32 CyberAudit Studio` (`apps/cyberaudit-studio/cyberaudit_studio.py`, `cyberdeck-audit`, `cyberdeck webaudit`):**
+  - Unified 6-tab multi-threaded security & defense workbench capable of running **Web Vulnerability & Security Header Audits**, **Same-Origin Web Crawling/Spidering**, **Network Mapping (`nmap`)**, **`nikto`**, **`whatweb`**, **`sslscan`**, **`gobuster`/`ffuf`**, **OWASP ZAP**, **Burp Suite**, **MitmProxy**, **Server/Datacenter/Government Defense Controls**, and **100% Offline Local Ollama AI Remediation Analysis** simultaneously without freezing.
+- **AndroidOS-Style Application Transition Animations & Hyper-Responsive Cursor (`scripts/cyberdeck-transitions.sh`, `22 CyberDeck Control Center v3.0.0` Page 7 `✨ Transitions & HUD`):**
+  - Added 6 live-switching KWin application transition curves (`android-smooth`, `android-snappy`, `android-zoom`, `hud-cyber-glide`, `vm-turbo`, `zero-instant`) selectable straight inside **Control Center -> `✨ Transitions & HUD`** with live `qdbus6` KWin reload + **Hyper-Fast Cursor Tuning (`+0.40`, `LatencyPolicy=Low`, hardware cursor enabled)**.
+- **21 Full-System Themes (NEON, CyberNEON, Hacker Terminal, Synthwave Plasma, Zero-Day Ghost) + Modular HUD Assets Pack + Watermarked Wallpapers:**
+  - Upgraded `cyberdeck-theme-switch.sh` to **21 unified themes** with 5 brand-new high-res watermarked wallpapers (`cyberdeck-neon-pulse.jpg`, `cyberdeck-cyber-neon.jpg`, `cyberdeck-hacker-terminal.jpg`, `cyberdeck-synthwave-plasma.jpg`, `cyberdeck-zeroday-ghost.jpg`) stamped with **`FUTURISTICSOFTWARES.DEV • WHITE HAT DEVELOPERS • CABIN CASTLE`**.
+  - Added 10 modular futuristic SVG HUD elements (`desktop/hud-overlays/` -> `/usr/share/cyberdeckos/hud-overlays/`): Transparent HUD Window Panel Drawers, CyberNEON & Hacker Drawers, Broadcast Lower-Thirds, Full-Screen Neon/Hacker HUD Borders, Glass Overlay Panels, Radar Reticles, and Command Deck Layouts.
+- **Upgraded BIOS / UEFI / GRUB / Plymouth / SDDM / KDE Splash Animations to `v3.0.0 NEON APEX`:**
+  - Regenerated BIOS (`splash-bios-640x480.png`), UEFI (`splash-uefi-1024x768.png`), GRUB (`cyberdeck-bios-bg.jpg`), Plymouth triple-ring neon boot animation (`cyberdeckos.script` + `background.png`), SDDM (`Main.qml`), and `CyberDeckOS-SplashScreen v3.0.0`.
+- **Universal Media, Video/GIF/PNG/JPEG, Steam Gaming & Local Ollama AI Readiness:**
+  - Automated installation of `mpv`, `vlc`, `ffmpeg`, `gstreamer1.0-libav`, `gstreamer1.0-plugins-good/bad/ugly`, `gwenview`, `webp-pixbuf-loader`, `qt6-image-formats-plugins`, `libheif1`, Steam/Proton-GE/Vulkan/DXVK/GameMode, hardware-accelerated CyberBrowser media flags (`--enable-accelerated-video-decode`), and automatic `ollama` daemon enablement.
+- **Updated Official Mission & Zero-Trace Identity (`26 About CyberDeckOS`):**
+  - Expanded mission charter detailing protection of websites, servers, data servers, data centers, government websites/servers, and citizens against cyber criminals, lawful back-tracking & attribution, and zero-trace system anonymity.
+
+---
+
 ## [2.5.0] — 2026-12-29 03:20:00 +08:00 (CyberDeckOS PROFESSIONAL — "CyberShield Apex" Browser/Tor Self-Loop Auto-Heal, WireGuard/CloudWARP Fixes, v2.5.0 Holographic Boot/SDDM/KDE Splash, Zero-Click Boot Auto-Sync & `31 CyberDeckOS Field Manual`)
 
 ### Fixed & Upgraded
