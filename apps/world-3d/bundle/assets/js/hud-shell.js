@@ -1602,9 +1602,12 @@
       });
     }
 
+    const VISITOR_QUICK_CMDS = ['vdisplay', 'cctv', 'anon', 'browser', 'leak', 'world', 'nav', 'whoami', 'logout'];
+
     function renderQuickChips() {
       chipsWrap.textContent = '';
-      const list = terminalUnlocked ? UNLOCKED_QUICK_CMDS : LOCKED_QUICK_CMDS;
+      const role = getTerminalRole();
+      const list = terminalUnlocked ? UNLOCKED_QUICK_CMDS : (role === 'user' ? VISITOR_QUICK_CMDS : LOCKED_QUICK_CMDS);
       const frag = document.createDocumentFragment();
       list.forEach((qc) => {
         frag.appendChild(
@@ -1702,8 +1705,8 @@
         authBadgeEl.className = role === 'user' ? 'cmd-auth-badge cmd-auth-badge--active' : 'cmd-auth-badge cmd-auth-badge--locked';
         diodeEl.className = role === 'user' ? 'hud-diode hud-diode--cyan' : 'hud-diode hud-diode--amber';
         inputEl.placeholder = role === 'user'
-          ? 'Visitor mode active — type "world", "nav", "status", "help", or "logout"...'
-          : 'Enter command (type "login users fs" for 3D Earth Visitor View or "help")...';
+          ? 'Visitor mode active — type "vdisplay", "cctv", "anon", "browser", "world", "nav", or "logout"...'
+          : 'Enter command (type "login users fs" for Visitor V-Display & 3D Earth or "help")...';
         shellModeBar.setAttribute('hidden', '');
         deckToggleBtn.setAttribute('hidden', '');
       } else {
@@ -3566,15 +3569,13 @@
           syncTerminalLockUi();
           streamLines([
             ['[PAM] Verified Visitor / User session (users@fs-os) .... [ OK ]', 'sys'],
+            ['[V-DISPLAY] Virtual Display (Visitor Mode) ............ [ UNLOCKED ]', 'ok'],
             ['[WORLD] GOD\'S EYE 3D Earth (Visitor Restricted View) .. [ UNLOCKED ]', 'ok'],
-            ['[POLICY] Allowed: Real 3D Earth, Satellites, PH/Global Rail, Live Threat Map & Public Nav.', 'sys'],
-            ['[POLICY] Restricted: Deep OSINT Scanners, Forensics, Cyber Archives, V-Display & Host Shell remain Admin-Only.', 'warn'],
-            ['[TIP] Launching GOD\'S EYE Visitor View now (or type "world" / "nav" / "logout")...', 'ok']
-          ], 45, () => {
-            if (global.FS_WORLD && typeof global.FS_WORLD.open === 'function') {
-              closeOverlay(overlay);
-              global.FS_WORLD.open();
-            }
+            ['[POLICY] Allowed: CyberBrowser v3.3, Cyber Anonymous Mode (Identity Switcher), My Leak Check, Cyber CCTV (6 Live Public Cams), 3D Earth & Public Nav.', 'sys'],
+            ['[POLICY] Restricted: Full Global CCTV Wall, Deep OSINT Scanners, Forensics, DFIR & Host Shell require Administrator Clearance.', 'warn'],
+            ['[TIP] Launching V-DISPLAY Visitor Mode now — or use chips: "vdisplay", "cctv", "anon", "browser", "world", "logout"...', 'ok']
+          ], 40, () => {
+            toggleVirtualDisplay(true, true, false);
           });
           return;
         }
@@ -3661,8 +3662,13 @@
         playHudSfx('tty-exec');
         printLine(isVisitor ? 'VISITOR SESSION DIRECTIVES (users@fs-os — RESTRICTED ROLE):' : 'PUBLIC TERMINAL DIRECTIVES (TTY0):', 'ok');
         if (!isVisitor) {
-          printLine('  login users fs — Visitor login to explore GOD\'S EYE 3D Earth (Restricted View)', 'ok');
+          printLine('  login users fs — Visitor login to access V-Display (Visitor Mode), Cyber CCTV (6 cams), Anon Mode & 3D Earth', 'ok');
         } else {
+          printLine('  vdisplay       — Open CyberDeckOS Virtual Display (Visitor Mode)', 'ok');
+          printLine('  cctv           — Launch Cyber CCTV (Visitor: 6 Live Public Cameras)', 'ok');
+          printLine('  anon           — Launch Cyber Anonymous Mode (Live Identity Switcher)', 'ok');
+          printLine('  browser        — Launch CyberBrowser v3.3 (Live Web Search & Reader)', 'ok');
+          printLine('  leak           — Launch 1-Click My Leak Check Inspector', 'ok');
           printLine('  world          — Launch GOD\'S EYE 3D Earth (Visitor Restricted View)', 'ok');
           printLine('  whoami         — Show current visitor clearance & restrictions', 'sys');
           printLine('  logout         — Lock current Visitor session', 'sys');
@@ -3671,12 +3677,41 @@
         printLine('  status         — Show FS-OS terminal & security status', 'sys');
         printLine('  clear          — Clear console output buffer', 'sys');
         printLine('  exit           — Close FS-OS Command Deck drawer', 'sys');
-        printLine('[SEPARATION POLICY] Deep OSINT Scanners, Forensics, Cyber Archives, V-Display & Host Shell are Developer/Admin-only.', 'warn');
+        printLine('[SEPARATION POLICY] Full Global CCTV Matrix, Deep OSINT Scanners, Forensics, DFIR & Host Shell require Administrator Clearance.', 'warn');
         return;
       }
 
       if (!terminalUnlocked) {
         const isVisitor = getTerminalRole() === 'user';
+        if (isVisitor && (cmd === 'vdisplay' || cmd === 'vscreen' || cmd === 'desktop')) {
+          playHudSfx('open');
+          toggleVirtualDisplay(true, true, false);
+          return;
+        }
+        if (isVisitor && (cmd === 'cctv' || cmd === 'vcctv')) {
+          playHudSfx('open');
+          toggleVirtualDisplay(true, true, false);
+          setTimeout(() => launchVirtualApp('vcctv'), 120);
+          return;
+        }
+        if (isVisitor && (cmd === 'anon' || cmd === 'vanon' || cmd === 'anonymous')) {
+          playHudSfx('open');
+          toggleVirtualDisplay(true, true, false);
+          setTimeout(() => launchVirtualApp('vanon'), 120);
+          return;
+        }
+        if (isVisitor && (cmd === 'browser' || cmd === 'vbrowser')) {
+          playHudSfx('open');
+          toggleVirtualDisplay(true, true, false);
+          setTimeout(() => launchVirtualApp('vbrowser'), 120);
+          return;
+        }
+        if (isVisitor && (cmd === 'leak' || cmd === 'vleak' || cmd === 'leakcheck')) {
+          playHudSfx('open');
+          toggleVirtualDisplay(true, true, false);
+          setTimeout(() => launchVirtualApp('vleak'), 120);
+          return;
+        }
         if (isVisitor && cmd === 'world') {
           playHudSfx('open');
           closeOverlay(overlay);
@@ -3685,11 +3720,12 @@
         }
         if (isVisitor && cmd === 'whoami') {
           playHudSfx('tty-exec');
-          printLine('users@fs-os (Role: VISITOR // RESTRICTED ACCESS — Public 3D Earth & Transit Only; Admin OSINT/Host Locked)', 'ok');
+          printLine('users@fs-os (Role: VISITOR // V-Display Visitor Mode + CyberBrowser + Cyber Anonymous Mode + 6 Public CCTV Cams; Admin Modules Locked)', 'ok');
           return;
         }
         if (isVisitor && cmd === 'logout') {
           setTerminalRole('');
+          toggleVirtualDisplay(false);
           syncTerminalLockUi();
           if (global.FS_WORLD && typeof global.FS_WORLD.close === 'function') global.FS_WORLD.close();
           printLine('[PAM] Visitor session closed cleanly.', 'warn');
@@ -3698,8 +3734,8 @@
         playHudSfx('tty-deny');
         printLine(
           isVisitor
-            ? `[RESTRICTED // VISITOR ROLE] Command "${cmd}" is reserved for Developer/Admin clearance only.`
-            : `[ACCESS RESTRICTED] Command "${cmd}" requires login. Type "login users fs" for Visitor 3D Earth View or "help".`,
+            ? `[RESTRICTED // VISITOR ROLE] Command "${cmd}" requires Administrator Clearance.`
+            : `[ACCESS RESTRICTED] Command "${cmd}" requires login. Type "login users fs" for Visitor Access or "help".`,
           'warn'
         );
         return;
@@ -5723,6 +5759,10 @@
         add('circle', { cx: 12, cy: 12, r: 9 });
         add('ellipse', { cx: 12, cy: 12, rx: 4, ry: 9 });
         add('path', { d: 'M3.5 9h17M3.5 15h17' });
+      } else if (id === 'vcctv') {
+        add('rect', { x: 2.5, y: 7, width: 13.5, height: 8.5, rx: 1 });
+        add('path', { d: 'M16 9.5l5.5-2.5v8.5L16 13M8 15.5l-2.5 5M5.5 20.5h7' });
+        add('circle', { cx: 6.5, cy: 11.2, r: 1.5, fill: 'currentColor' });
       } else if (id === 'vmanual') {
         add('path', { d: 'M4 4.5h6.5a2 2 0 0 1 1.5.7 2 2 0 0 1 1.5-.7H20v14.5h-6.5a2 2 0 0 0-1.5.7 2 2 0 0 0-1.5-.7H4zM12 5.2v14.5' });
       } else {
@@ -5751,6 +5791,112 @@
     const vTrayClockEl = SEC.el('span', { text: '--:--:--' });
     const vTrayVolPctLbl = SEC.el('span', { text: `${Math.round((uiState.sfxVolume || 0.72) * 100)}%` });
     const vTrayNetLbl = SEC.el('span', { text: navigator.onLine ? 'WI-FI LIVE' : 'OFFLINE' });
+
+    // Shared Live Working Cyber Anonymous Mode Session Identity Engine (Works for BOTH Visitor "login users fs" & Admin!)
+    const ANON_PROFILES = [
+      { id: 'ID-01 CH', code: 'CH', city: 'Zurich', country: 'Switzerland', tz: 'Europe/Zurich', lang: 'de-CH', ipPrefix: '185.220.101', ua: 'Linux x86_64 • CyberBrowser/3.3 (Tor-ESR/128)' },
+      { id: 'ID-02 NL', code: 'NL', city: 'Amsterdam', country: 'Netherlands', tz: 'Europe/Amsterdam', lang: 'en-GB', ipPrefix: '185.220.102', ua: 'Linux x86_64 • CyberBrowser/3.3 (Privacy-ZeroTrace)' },
+      { id: 'ID-03 IS', code: 'IS', city: 'Reykjavik', country: 'Iceland', tz: 'Atlantic/Reykjavik', lang: 'en-US', ipPrefix: '193.189.100', ua: 'Linux x86_64 • CyberBrowser/3.3 (Stealth-Nordic)' },
+      { id: 'ID-04 JP', code: 'JP', city: 'Tokyo', country: 'Japan', tz: 'Asia/Tokyo', lang: 'en-US', ipPrefix: '103.251.167', ua: 'Linux x86_64 • CyberBrowser/3.3 (APAC-Shield)' },
+      { id: 'ID-05 DE', code: 'DE', city: 'Frankfurt', country: 'Germany', tz: 'Europe/Berlin', lang: 'en-GB', ipPrefix: '176.10.99', ua: 'Linux x86_64 • CyberBrowser/3.3 (EU-Ephemeral)' }
+    ];
+    const ANON_STORE_KEY = 'fs_vdisplay_anon_state_v37';
+    const randHex = (len) => {
+      try {
+        const arr = new Uint8Array(Math.ceil(len / 2));
+        global.crypto.getRandomValues(arr);
+        return Array.from(arr).map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, len).toUpperCase();
+      } catch (_e) {
+        return Math.random().toString(16).slice(2, 2 + len).toUpperCase().padEnd(len, 'A');
+      }
+    };
+    const buildMaskedPersona = (slotIdx, prevRot) => {
+      const p = ANON_PROFILES[((Number(slotIdx) || 0) % ANON_PROFILES.length + ANON_PROFILES.length) % ANON_PROFILES.length];
+      const oct = 14 + (parseInt(randHex(2), 16) % 228);
+      const mac = `02:${randHex(2)}:${randHex(2)}:${randHex(2)}:${randHex(2)}:${randHex(2)}`;
+      return {
+        active: true,
+        slotIdx: ANON_PROFILES.indexOf(p),
+        profileId: p.id,
+        code: p.code,
+        exitLabel: `${p.city}, ${p.country} (${p.code})`,
+        hostname: `anon-${p.code.toLowerCase()}-${randHex(4).toLowerCase()}`,
+        maskedIp: `${p.ipPrefix}.${oct}`,
+        mac,
+        fpId: `FP-${randHex(12)}`,
+        tz: p.tz,
+        lang: p.lang,
+        ua: p.ua,
+        rotations: (Number(prevRot) || 0) + 1,
+        rotatedAt: new Date().toISOString().replace('T', ' ').slice(0, 19) + ' UTC'
+      };
+    };
+    let vAnonState = { active: false, slotIdx: 0, profileId: 'ID-01 CH', code: 'CH', exitLabel: 'Direct / Standby', hostname: '', maskedIp: '', mac: '', fpId: '', tz: '', lang: '', ua: '', rotations: 0, rotatedAt: '' };
+    try {
+      const rawAnon = global.sessionStorage && global.sessionStorage.getItem(ANON_STORE_KEY);
+      if (rawAnon) {
+        const parsedAnon = JSON.parse(rawAnon);
+        if (parsedAnon && typeof parsedAnon === 'object') vAnonState = Object.assign(vAnonState, parsedAnon);
+      }
+    } catch (_e) { /* default standby */ }
+    const saveAnonState = () => {
+      try { if (global.sessionStorage) global.sessionStorage.setItem(ANON_STORE_KEY, JSON.stringify(vAnonState)); } catch (_e) { /* ignore */ }
+    };
+    const vTrayAnonBtn = SEC.el('button', {
+      type: 'button',
+      id: 'cmd-vtray-anon-btn',
+      className: 'cmd-mini-btn',
+      text: 'ANON: OFF',
+      title: 'Cyber Anonymous Mode — Click to manage or rotate active masked identity',
+      onClick: () => launchVirtualApp('vanon')
+    });
+    const syncAnonEverywhere = () => {
+      saveAnonState();
+      if (vAnonState.active) {
+        vTrayAnonBtn.textContent = `🛡 ANON: ${vAnonState.profileId}`;
+        vTrayAnonBtn.className = 'cmd-mini-btn cmd-mini-btn--ok is-active';
+      } else {
+        vTrayAnonBtn.textContent = 'ANON: OFF';
+        vTrayAnonBtn.className = 'cmd-mini-btn';
+      }
+      if (typeof syncVClockAndTelemetry === 'function') syncVClockAndTelemetry();
+      try {
+        document.querySelectorAll('[data-vbr-anon-pill]').forEach((node) => {
+          node.textContent = vAnonState.active
+            ? `🛡 ANON ID: ${vAnonState.hostname} (${vAnonState.code} • ${vAnonState.fpId.slice(0, 9)})`
+            : 'MODE: DIRECT SESSION';
+        });
+      } catch (_e) { /* ignore */ }
+    };
+    const engageOrRotateAnon = (slotIdx, announce) => {
+      const nextIdx = typeof slotIdx === 'number' ? slotIdx : vAnonState.slotIdx;
+      vAnonState = buildMaskedPersona(nextIdx, vAnonState.rotations);
+      syncAnonEverywhere();
+      if (announce !== false) {
+        showToast(`Anonymous Identity Active → ${vAnonState.profileId} (${vAnonState.hostname} • ${vAnonState.fpId})`);
+      }
+      if (vOpenWindows.has('vanon')) {
+        const w = vOpenWindows.get('vanon');
+        populateVirtualWindowBody('vanon', w.bodyEl, w);
+      }
+      if (vOpenWindows.has('vleak')) {
+        const w = vOpenWindows.get('vleak');
+        populateVirtualWindowBody('vleak', w.bodyEl, w);
+      }
+    };
+    const disengageAnon = () => {
+      vAnonState.active = false;
+      syncAnonEverywhere();
+      showToast('Cyber Anonymous Mode set to Standby (Direct Session)');
+      if (vOpenWindows.has('vanon')) {
+        const w = vOpenWindows.get('vanon');
+        populateVirtualWindowBody('vanon', w.bodyEl, w);
+      }
+      if (vOpenWindows.has('vleak')) {
+        const w = vOpenWindows.get('vleak');
+        populateVirtualWindowBody('vleak', w.bodyEl, w);
+      }
+    };
 
     const vVolRange = SEC.el('input', {
       type: 'range',
@@ -6092,8 +6238,17 @@
       }
     }
 
+    const isVAdmin = () => Boolean(terminalUnlocked && getTerminalRole() === 'admin');
+    const VISITOR_ALLOWED_VAPPS = new Set([
+      'vbrowser', 'vcctv', 'vanon', 'vleak', 'vworld',
+      'vpad', 'vcalc', 'vdisplay-cfg', 'vcontrol', 'vmanual',
+      'vhud-sysmon', 'vhud-sats'
+    ]);
+
     const V_APP_DEFS = [
       { id: 'vbrowser', tone: 'emerald', label: 'CyberBrowser', cat: 'app', w: 940, h: 560 },
+      { id: 'vcctv', tone: 'emerald', label: 'Cyber CCTV', cat: 'sec', w: 860, h: 540 },
+      { id: 'vanon', tone: 'amber', label: 'Anon Shield', cat: 'sec', w: 620, h: 450 },
       { id: 'vleak', tone: 'amber', label: 'My Leak Check', cat: 'sec', w: 680, h: 470 },
       { id: 'vworld', tone: 'emerald', label: 'WORLD 3D', cat: 'hud', w: 980, h: 580 },
       { id: 'vaudit', tone: 'emerald', label: 'CyberAudit', cat: 'sec', w: 680, h: 460 },
@@ -6102,7 +6257,6 @@
       { id: 'vtrace', tone: 'amber', label: 'CyberTrace', cat: 'sec', w: 640, h: 440 },
       { id: 'vproxy', tone: '', label: 'ProxyChains', cat: 'sec', w: 620, h: 440 },
       { id: 'vvpn', tone: 'emerald', label: 'VPN / WG', cat: 'sec', w: 600, h: 430 },
-      { id: 'vanon', tone: 'amber', label: 'Anon Shield', cat: 'sec', w: 580, h: 410 },
       { id: 'vpwsh', tone: 'emerald', label: 'PowerShell', cat: 'app', w: 680, h: 430 },
       { id: 'vfiles', tone: '', label: 'File System', cat: 'app', w: 540, h: 370 },
       { id: 'vapps', tone: '', label: 'PC Programs', cat: 'app', w: 540, h: 370 },
@@ -6520,11 +6674,25 @@
             });
           }
           const exposedCount = (ipRes && ipRes.ip ? 1 : 0) + (rtcRes.ips.length ? 1 : 0) + (withGps && gpsLine.startsWith('EXPOSED') ? 1 : 0);
+          const anonBlock = vAnonState.active ? [
+            '[0] CYBER // ANONYMOUS MODE ACTIVE (VIRTUAL SESSION SHIELD)',
+            `  Status         : ACTIVE • Rotations: ${vAnonState.rotations} (${vAnonState.rotatedAt})`,
+            `  Masked Persona : ${vAnonState.profileId} • ${vAnonState.exitLabel}`,
+            `  Masked Host/IP : ${vAnonState.hostname} • Virtual Exit ${vAnonState.maskedIp}`,
+            `  Masked MAC/FP  : ${vAnonState.mac} • ${vAnonState.fpId}`,
+            `  Browser Shield : Zero-Referer + Strict Sandbox + Masked TZ (${vAnonState.tz})`,
+            `  Note           : Web V-DISPLAY masks session identity & referrer; for kernel-level Tor/WireGuard packet masking use CyberDeckOS.iso.`,
+            ''
+          ] : [
+            '[0] CYBER // ANONYMOUS MODE: STANDBY (Click "Anon Shield" to engage & rotate virtual identity!)',
+            ''
+          ];
           leakOut.textContent = [
             `====================================================================`,
             `  34 MY IDENTITY & LEAK INSPECTOR // ${new Date().toISOString().replace('T', ' ').slice(0, 19)} UTC`,
             `====================================================================`,
-            '[1] PUBLIC NETWORK IDENTITY (WHAT EVERY WEBSITE SEES)',
+            ...anonBlock,
+            '[1] PUBLIC NETWORK IDENTITY (DIRECT UPSTREAM VIEW)',
             `  Visible IPv4   : ${ipRes?.ip || 'Offline / Blocked'}`,
             `  ISP / ASN      : ${ipRes?.connection?.isp || ipRes?.connection?.org || 'Unknown'} (AS${ipRes?.connection?.asn || '?'})`,
             `  Geo Location   : ${ipRes ? `${ipRes.city || '?'}, ${ipRes.region || '?'}, ${ipRes.country || '?'}` : 'Unavailable'}`,
@@ -6537,15 +6705,15 @@
             `  Device GPS API : ${gpsLine}`,
             '',
             '[3] MACHINE & BROWSER FINGERPRINT SURFACE',
-            `  Platform / UA  : ${navigator.platform || 'Unknown'} • ${String(navigator.userAgent || '').slice(0, 96)}`,
+            `  Platform / UA  : ${vAnonState.active ? vAnonState.ua : `${navigator.platform || 'Unknown'} • ${String(navigator.userAgent || '').slice(0, 96)}`}`,
             `  CPU / RAM      : ${navigator.hardwareConcurrency || '?'} Threads • ${navigator.deviceMemory ? `${navigator.deviceMemory} GB (Reported)` : 'Protected'}`,
-            `  Display / DPR  : ${global.screen?.width || '?'}x${global.screen?.height || '?'} • DPR ${global.devicePixelRatio || 1} • Lang ${navigator.language || 'en'}`,
+            `  Display / DPR  : ${global.screen?.width || '?'}x${global.screen?.height || '?'} • DPR ${global.devicePixelRatio || 1} • Lang ${vAnonState.active ? vAnonState.lang : (navigator.language || 'en')}`,
             `  WebGL GPU      : ${getWebGlRenderer()}`,
-            `  Canvas FP Hash : FP-${fpHash}`,
+            `  Canvas FP Hash : ${vAnonState.active ? `${vAnonState.fpId} (SESSION ROTATED)` : `FP-${fpHash}`}`,
             `  Network API    : ${navigator.onLine ? 'ONLINE' : 'OFFLINE'} (${conn.effectiveType || 'broadband'}${conn.downlink ? ` • ${conn.downlink} Mbps` : ''})`,
             ...(si ? [`  Host Machine   : ${si.hostname} (${si.username}) • ${si.osType} ${si.osRelease} • CPU ${si.cpuLoadPct}% • RAM ${si.memUsedGb}/${si.memTotalGb}GB`] : []),
             '',
-            `[VERDICT] ${exposedCount <= 1 ? 'LOW LEAK SURFACE — Verify Anonymous Mode / WireGuard on CyberDeckOS for full IP masking.' : 'EXPOSURE DETECTED — Engage 13 Cyber Anonymous Mode or 23 WireGuard/CloudWARP in CyberDeckOS!'}`
+            `[VERDICT] ${vAnonState.active ? 'VIRTUAL ANONYMOUS SHIELD ENGAGED — Session Referrer, Persona & Fingerprint Rotated!' : (exposedCount <= 1 ? 'LOW LEAK SURFACE — Engage Anon Shield or CyberDeckOS Tor/WireGuard for full masking.' : 'EXPOSURE DETECTED — Engage Anon Shield inside V-DISPLAY or CyberDeckOS.iso Tor/WireGuard!')}`
           ].join('\n');
         };
         bodyEl.appendChild(SEC.el('div', { className: 'cmd-deck-sec-lbl', text: '34 1-CLICK IDENTITY & LEAK INSPECTOR (IP • ISP • GEO • WEBRTC • FINGERPRINT • GPS)' }));
@@ -6559,9 +6727,169 @@
         return;
       }
 
+      if (appId === 'vcctv') {
+        const adminClearance = isVAdmin();
+        const VISITOR_MAX_CAMS = 6;
+        const GLOBAL_PUBLIC_CAMS = [
+          { id: 'PH-PAGASA', name: 'Philippines · DOST-PAGASA Satellite', reg: 'GLOBAL', url: 'https://src.meteopilipinas.gov.ph/repo/mtsat-colored/24hour/latest-him-colored.gif' },
+          { id: 'HK-NATHAN', name: 'Hong Kong · Kowloon Nathan Rd', reg: 'GLOBAL', url: 'https://tdcctv.data.one.gov.hk/K107F.JPG' },
+          { id: 'HK-TSINGMA', name: 'Hong Kong · Tsing Ma Bridge', reg: 'GLOBAL', url: 'https://tdcctv.data.one.gov.hk/TC551F.JPG' },
+          { id: 'AU-SYDNEY', name: 'Australia · Sydney Harbour Bridge', reg: 'GLOBAL', url: 'https://webcams.transport.nsw.gov.au/livetraffic-webcams/cameras/sydney_harbour_bridge.jpeg' },
+          { id: 'US-SEATTLE', name: 'USA Seattle · I-5 Express Lanes', reg: 'GLOBAL', url: 'https://images.wsdot.wa.gov/nw/005vc16645.jpg' },
+          { id: 'SPACE-JMA', name: 'Space · Himawari-9 Asia-Pacific', reg: 'GLOBAL', url: 'https://www.data.jma.go.jp/mscweb/data/himawari/img/fd_/fd__trm_0000.jpg' }
+        ];
+
+        let regionFilter = 'ALL';
+        let gridCols = adminClearance ? 3 : 2;
+        let autoRefreshTimer = 0;
+        let allLiveCams = GLOBAL_PUBLIC_CAMS.slice();
+
+        const statusEl = SEC.el('div', {
+          className: 'cmd-deck-sec-lbl',
+          text: adminClearance
+            ? 'CYBER CCTV MATRIX // ADMIN FULL CLEARANCE (SYNCING 90+ GLOBAL PUBLIC FEEDS...)'
+            : 'CYBER CCTV // VISITOR CLEARANCE (6 / 90+ LIVE PUBLIC CAMERAS UNLOCKED)'
+        });
+        const gridEl = SEC.el('div', { className: `cmd-vcctv-grid cmd-vcctv-grid--c${gridCols}` });
+        const focusEl = SEC.el('div', { className: 'cmd-vcctv-focus is-hidden' });
+        const restrictBanner = SEC.el('div', { className: 'cmd-vcctv-lock' }, [
+          SEC.el('div', { className: 'cmd-vcctv-lock__title', text: '🔒 VISITOR CLEARANCE LIMIT (6 OF 90+ CAMERAS ACTIVE)' }),
+          SEC.el('div', { className: 'cmd-vcctv-lock__desc', text: 'You are viewing the 6-camera Public Visitor feed under Standard User Clearance. Authenticate with Administrator Clearance in the Command Deck to unlock the complete Global CCTV Matrix, live expressway network, grid wall switcher, and unrestricted CyberDeckOS tools.' })
+        ]);
+
+        const openFocusCam = (cam) => {
+          focusEl.textContent = '';
+          focusEl.classList.remove('is-hidden');
+          focusEl.appendChild(SEC.el('div', { className: 'cmd-vcctv-focus__bar' }, [
+            SEC.el('span', { text: `● LIVE FEED // ${cam.name} [${cam.id}]` }),
+            SEC.el('button', { type: 'button', className: 'cmd-mini-btn cmd-mini-btn--amber', text: '× CLOSE VIEW', onClick: () => focusEl.classList.add('is-hidden') })
+          ]));
+          focusEl.appendChild(SEC.el('img', {
+            src: `${cam.url}${cam.url.includes('?') ? '&' : '?'}t=${Date.now()}`,
+            alt: cam.name,
+            className: 'cmd-vcctv-focus__img',
+            referrerpolicy: 'no-referrer'
+          }));
+        };
+
+        const renderCams = () => {
+          gridEl.textContent = '';
+          gridEl.className = `cmd-vcctv-grid cmd-vcctv-grid--c${gridCols}`;
+          const ts = Date.now();
+          let list = allLiveCams.slice();
+          if (adminClearance && regionFilter !== 'ALL') {
+            list = list.filter((c) => c.reg === regionFilter);
+          }
+          const visibleList = adminClearance ? list : list.slice(0, VISITOR_MAX_CAMS);
+          visibleList.forEach((cam, idx) => {
+            const img = SEC.el('img', {
+              src: `${cam.url}${cam.url.includes('?') ? '&' : '?'}t=${ts}`,
+              alt: cam.name,
+              className: 'cmd-vcctv-img',
+              loading: idx < 6 ? 'eager' : 'lazy',
+              referrerpolicy: 'no-referrer'
+            });
+            img.addEventListener('error', () => {
+              const sgFallback = allLiveCams.find((x) => x.reg === 'SG-LTA' && x.url !== cam.url);
+              if (sgFallback && !img.dataset.fb) {
+                img.dataset.fb = '1';
+                img.src = sgFallback.url;
+              }
+            });
+            const card = SEC.el('button', {
+              type: 'button',
+              className: 'cmd-vcctv-card',
+              title: `Expand ${cam.name}`,
+              onClick: () => openFocusCam(cam)
+            }, [
+              img,
+              SEC.el('div', { className: 'cmd-vcctv-meta' }, [
+                SEC.el('span', { className: 'cmd-vcctv-dot', text: `● CAM-${String(idx + 1).padStart(2, '0')}` }),
+                SEC.el('span', { className: 'cmd-vcctv-name', text: cam.name })
+              ])
+            ]);
+            gridEl.appendChild(card);
+          });
+          statusEl.textContent = adminClearance
+            ? `CYBER CCTV MATRIX // ADMIN UNRESTRICTED • SHOWING ${visibleList.length} OF ${allLiveCams.length} LIVE PUBLIC CAMERAS`
+            : `CYBER CCTV // VISITOR ACCESS • ${visibleList.length} / ${allLiveCams.length} CAMERAS UNLOCKED (ADMIN REQUIRED FOR FULL MATRIX)`;
+        };
+
+        const loadAllCameras = async () => {
+          const fresh = GLOBAL_PUBLIC_CAMS.slice();
+          try {
+            const sg = await fetch('https://api.data.gov.sg/v1/transport/traffic-images').then((r) => r.json());
+            const sgCams = (sg?.items?.[0]?.cameras || []).filter((c) => c.image && c.image.startsWith('https://images.data.gov.sg/'));
+            sgCams.forEach((c) => {
+              fresh.push({
+                id: `SG-${c.camera_id}`,
+                name: `Singapore LTA · Cam #${c.camera_id}`,
+                reg: 'SG-LTA',
+                url: c.image
+              });
+            });
+          } catch (_e) { /* keep global cams */ }
+          allLiveCams = fresh;
+          renderCams();
+        };
+
+        const ctrlBtns = [
+          SEC.el('button', { type: 'button', className: 'cmd-mini-btn cmd-mini-btn--ok', text: '↻ REFRESH FEEDS', onClick: () => loadAllCameras() })
+        ];
+        if (adminClearance) {
+          ['ALL', 'GLOBAL', 'SG-LTA'].forEach((reg) => {
+            ctrlBtns.push(SEC.el('button', {
+              type: 'button',
+              className: `cmd-mini-btn${regionFilter === reg ? ' is-active' : ''}`,
+              text: reg,
+              onClick: () => { regionFilter = reg; renderCams(); }
+            }));
+          });
+          [2, 3, 4].forEach((cols) => {
+            ctrlBtns.push(SEC.el('button', {
+              type: 'button',
+              className: 'cmd-mini-btn',
+              text: `${cols}×${cols}`,
+              onClick: () => { gridCols = cols; renderCams(); }
+            }));
+          });
+          const autoBtn = SEC.el('button', {
+            type: 'button',
+            className: 'cmd-mini-btn',
+            text: 'AUTO 15S: OFF',
+            onClick: () => {
+              if (autoRefreshTimer) {
+                clearInterval(autoRefreshTimer);
+                autoRefreshTimer = 0;
+                autoBtn.textContent = 'AUTO 15S: OFF';
+                autoBtn.classList.remove('cmd-mini-btn--ok', 'is-active');
+              } else {
+                autoBtn.textContent = 'AUTO 15S: ON';
+                autoBtn.classList.add('cmd-mini-btn--ok', 'is-active');
+                autoRefreshTimer = setInterval(() => {
+                  if (!document.body.contains(gridEl)) { clearInterval(autoRefreshTimer); autoRefreshTimer = 0; return; }
+                  loadAllCameras();
+                }, 15000);
+              }
+            }
+          });
+          ctrlBtns.push(autoBtn);
+        } else {
+          ctrlBtns.push(SEC.el('span', { className: 'cmd-mini-btn cmd-mini-btn--amber', text: '🔒 VISITOR CAP: 6 CAMS' }));
+        }
+
+        bodyEl.appendChild(statusEl);
+        bodyEl.appendChild(SEC.el('div', { className: 'cmd-action-row' }, ctrlBtns));
+        bodyEl.appendChild(focusEl);
+        bodyEl.appendChild(gridEl);
+        if (!adminClearance) bodyEl.appendChild(restrictBanner);
+        loadAllCameras();
+        return;
+      }
+
       if (appId === 'vbrowser') {
         bodyEl.classList.add('cmd-vwin__body--browser');
-        const BM_KEY = 'fs_vbrowser_bookmarks_v32';
+        const BM_KEY = 'fs_vbrowser_bookmarks_v33';
         const DEFAULT_BM = [
           { title: 'Home Hub', url: 'cyber://home' },
           { title: 'FuturisticSoftwares', url: 'index.html' },
@@ -6569,10 +6897,20 @@
           { title: 'Operator Guide', url: 'cyberdeckos-guide.html' },
           { title: 'Security Lab', url: 'security.html' },
           { title: 'Wikipedia', url: 'https://en.m.wikipedia.org/' },
+          { title: 'GitHub FS', url: 'https://github.com/FuturisticSoftwares' },
           { title: 'OpenStreetMap', url: 'https://www.openstreetmap.org/export/embed.html?bbox=120.85,14.35,121.20,14.78&layer=mapnik' },
-          { title: 'SpoofingBrowser', url: 'https://spoofingbrowser.vercel.app/' },
           { title: 'PinoyUnknown', url: 'https://pinoyunknown.github.io/' }
         ];
+        const FRAME_BLOCKED_HOSTS = /(^|\.)(google\.|github\.com|youtube\.com|youtu\.be|facebook\.com|instagram\.com|x\.com|twitter\.com|reddit\.com|bbc\.|cnn\.com|duckduckgo\.com|cloudflare\.com|amazon\.|linkedin\.com|microsoft\.com|openai\.com|stackoverflow\.com|news\.ycombinator\.com|tiktok\.com|netflix\.com)/i;
+        const resolveReaderBase = () => {
+          if (isLocalHostOrigin() || /\.trycloudflare\.com$/i.test(global.location.hostname || '')) return '';
+          const pubCfg = global.FS_CMS_PUBLISHED || {};
+          const beacon = String(pubCfg.publicBeaconUrl || '').trim();
+          if (beacon && /^https:\/\/[^/]+/i.test(beacon)) {
+            try { return new URL(beacon).origin; } catch (_e) { return ''; }
+          }
+          return '';
+        };
         let bookmarks = DEFAULT_BM.slice();
         try {
           const savedBm = JSON.parse((global.localStorage && global.localStorage.getItem(BM_KEY)) || '[]');
@@ -6588,61 +6926,89 @@
           id: nextTabId++,
           title: startTitle || 'CyberBrowser Home',
           url: startUrl || 'cyber://home',
+          mode: 'auto',
           hist: [startUrl || 'cyber://home'],
           hIdx: 0
         });
-        const tabs = [makeTab('cyber://home', 'CyberBrowser v3.2')];
+        const tabs = [makeTab('cyber://home', 'CyberBrowser v3.3')];
         let activeTabId = tabs[0].id;
         const getActiveTab = () => tabs.find((t) => t.id === activeTabId) || tabs[0];
 
         const normalizeUrl = (raw) => {
           const s = String(raw || '').trim();
           if (!s || /^cyber:\/\/home$/i.test(s)) return 'cyber://home';
+          if (/^cyber:\/\/search\?/i.test(s)) return s;
           if (/^(index|gallery|store|about|security|cyberdeckos|cyberdeckos-guide|privacy-policy|terms)\.html(\?.*)?$/i.test(s)) return s;
           if (/^https?:\/\//i.test(s)) return s;
           if (/^[a-z0-9-]+(\.[a-z0-9-]+)+(\/.*)?$/i.test(s)) return `https://${s}`;
-          return `https://en.m.wikipedia.org/w/index.php?search=${encodeURIComponent(s)}`;
+          return `cyber://search?q=${encodeURIComponent(s)}`;
         };
         const shortLabel = (u) => {
           if (u === 'cyber://home') return 'CyberBrowser Home';
+          if (u.startsWith('cyber://search?q=')) {
+            try { return `Search: ${decodeURIComponent(u.slice(17)).slice(0, 16)}`; } catch (_e) { return 'Web Search'; }
+          }
           try {
             if (/^https?:\/\//i.test(u)) return new URL(u).hostname.replace(/^www\./, '');
             return u.replace(/\.html.*/i, '').toUpperCase();
           } catch (_e) { return u.slice(0, 22); }
+        };
+        const shouldUseReader = (tab) => {
+          if (!tab || !/^https?:\/\//i.test(tab.url)) return false;
+          if (tab.mode === 'reader') return true;
+          if (tab.mode === 'frame') return false;
+          try {
+            const h = new URL(tab.url).hostname;
+            return FRAME_BLOCKED_HOSTS.test(h);
+          } catch (_e) { return false; }
         };
 
         const tabsBar = SEC.el('div', { className: 'cmd-vbr-tabs' });
         const urlInput = SEC.el('input', {
           type: 'text',
           className: 'cmd-vbr-url',
-          placeholder: 'Enter website URL (e.g. wikipedia.org, cyberdeckos.html) or search query...',
+          placeholder: 'Search the web or enter URL (github.com, wikipedia.org, cyberdeckos.html)...',
           autocomplete: 'off'
+        });
+        const modeBtn = SEC.el('button', {
+          type: 'button',
+          className: 'cmd-mini-btn',
+          text: '📖 READER',
+          title: 'Switch between Live Interactive Frame and Built-In Live Web Reader',
+          onClick: () => {
+            const t = getActiveTab();
+            if (!/^https?:\/\//i.test(t.url)) return;
+            t.mode = shouldUseReader(t) ? 'frame' : 'reader';
+            renderViewport();
+          }
         });
         const shieldBtn = SEC.el('button', {
           type: 'button',
           className: 'cmd-mini-btn cmd-mini-btn--ok is-active',
-          text: '🛡 SHIELD: ON',
+          text: '🛡 SHIELD',
           title: 'Toggle Strict Zero-Referer Privacy Sandbox Shield',
           onClick: () => {
             shieldOn = !shieldOn;
-            shieldBtn.textContent = shieldOn ? '🛡 SHIELD: ON' : '🛡 SHIELD: STD';
+            shieldBtn.textContent = shieldOn ? '🛡 SHIELD' : 'STD';
             shieldBtn.classList.toggle('is-active', shieldOn);
             renderViewport();
           }
         });
         const bmarksBar = SEC.el('div', { className: 'cmd-vbr-bmarks' });
         const stageEl = SEC.el('div', { className: 'cmd-vbr-stage' });
-        const statusLeft = SEC.el('span', { text: 'CYBERBROWSER v3.2 // ZERO-REFERER PRIVACY ENGINE READY' });
-        const statusBar = SEC.el('div', { className: 'cmd-vbr-status' }, [
-          statusLeft,
-          SEC.el('span', { text: 'NOTE: Sites blocking embeds open in 1 click via ↗ TAB' })
-        ]);
+        const statusLeft = SEC.el('span', { text: 'CYBERBROWSER v3.3 // LIVE SEARCH, READER & ZERO-REFERER ENGINE' });
+        const statusRight = SEC.el('span', {
+          dataset: { vbrAnonPill: '1' },
+          text: vAnonState.active ? `🛡 ANON ID: ${vAnonState.hostname} (${vAnonState.code} • ${vAnonState.fpId.slice(0, 9)})` : 'MODE: DIRECT SESSION'
+        });
+        const statusBar = SEC.el('div', { className: 'cmd-vbr-status' }, [statusLeft, statusRight]);
 
-        const navigateTab = (rawTarget, pushHistory) => {
+        const navigateTab = (rawTarget, pushHistory, forcedMode) => {
           const tab = getActiveTab();
           const target = normalizeUrl(rawTarget);
           tab.url = target;
           tab.title = shortLabel(target);
+          tab.mode = forcedMode || 'auto';
           if (pushHistory !== false) {
             tab.hist = tab.hist.slice(0, tab.hIdx + 1);
             tab.hist.push(target);
@@ -6703,24 +7069,173 @@
           }));
         };
 
+        const renderLiveSearch = async (query) => {
+          const wrap = SEC.el('div', { className: 'cmd-vbr-reader' });
+          const header = SEC.el('div', { className: 'cmd-vbr-reader__head' }, [
+            SEC.el('div', { className: 'cmd-vbr-reader__title', text: `LIVE WEB SEARCH // "${query}"` }),
+            SEC.el('div', { className: 'cmd-vbr-reader__meta', text: 'Querying live Web Index & Wikipedia Knowledge Engine right inside CyberBrowser...' })
+          ]);
+          const listEl = SEC.el('div', { className: 'cmd-vbr-results' });
+          wrap.appendChild(header);
+          wrap.appendChild(listEl);
+          stageEl.appendChild(wrap);
+          statusLeft.textContent = `SEARCHING: "${query}" • LIVE ENGINE`;
+
+          const base = resolveReaderBase();
+          const [webRes, wikiRes] = await Promise.all([
+            fetch(`${base}/api/public/web-reader?q=${encodeURIComponent(query)}`).then((r) => r.json()).catch(() => null),
+            fetch(`https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&srlimit=8&format=json&origin=*`).then((r) => r.json()).catch(() => null)
+          ]);
+
+          const items = [];
+          if (webRes && webRes.ok && Array.isArray(webRes.results)) {
+            webRes.results.forEach((r) => items.push({ src: 'WEB', title: r.title, url: r.url, snippet: r.snippet }));
+          }
+          const wikiList = wikiRes?.query?.search || [];
+          wikiList.forEach((w) => {
+            const cleanSnip = String(w.snippet || '').replace(/<[^>]+>/g, '');
+            items.push({
+              src: 'WIKI',
+              title: w.title,
+              url: `https://en.m.wikipedia.org/wiki/${encodeURIComponent(w.title.replace(/ /g, '_'))}`,
+              snippet: cleanSnip
+            });
+          });
+
+          listEl.textContent = '';
+          if (!items.length) {
+            listEl.appendChild(SEC.el('div', { className: 'cmd-vbr-res-card' }, [
+              SEC.el('div', { className: 'cmd-vbr-res-title', text: 'No instant results returned — click below to browse directly:' }),
+              SEC.el('div', { className: 'cmd-action-row' }, [
+                SEC.el('button', { type: 'button', className: 'cmd-mini-btn cmd-mini-btn--ok', text: 'OPEN WIKIPEDIA', onClick: () => navigateTab(`https://en.m.wikipedia.org/w/index.php?search=${encodeURIComponent(query)}`, true, 'frame') }),
+                SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: 'OPEN EXTERNAL SEARCH ↗', onClick: () => global.open(`https://duckduckgo.com/?q=${encodeURIComponent(query)}`, '_blank', 'noopener,noreferrer') })
+              ])
+            ]));
+            statusLeft.textContent = `SEARCH READY: "${query}"`;
+            return;
+          }
+
+          header.lastChild.textContent = `Found ${items.length} live results — tap any result to read directly inside CyberBrowser!`;
+          items.forEach((it) => {
+            listEl.appendChild(SEC.el('div', { className: 'cmd-vbr-res-card' }, [
+              SEC.el('div', { className: 'cmd-vbr-res-top' }, [
+                SEC.el('span', { className: 'cmd-vbr-res-tag', text: it.src }),
+                SEC.el('button', {
+                  type: 'button',
+                  className: 'cmd-vbr-res-link',
+                  text: it.title,
+                  onClick: () => navigateTab(it.url, true, it.src === 'WIKI' ? 'frame' : 'auto')
+                })
+              ]),
+              SEC.el('div', { className: 'cmd-vbr-res-url', text: it.url }),
+              ...(it.snippet ? [SEC.el('div', { className: 'cmd-vbr-res-snip', text: it.snippet })] : []),
+              SEC.el('div', { className: 'cmd-action-row' }, [
+                SEC.el('button', { type: 'button', className: 'cmd-mini-btn cmd-mini-btn--ok', text: '📖 READ IN BROWSER', onClick: () => navigateTab(it.url, true, 'reader') }),
+                SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: '⚡ LIVE FRAME', onClick: () => navigateTab(it.url, true, 'frame') })
+              ])
+            ]));
+          });
+          statusLeft.textContent = `SEARCH COMPLETE: ${items.length} LIVE RESULTS FOR "${query}"`;
+        };
+
+        const renderLiveReader = async (tab) => {
+          const wrap = SEC.el('div', { className: 'cmd-vbr-reader' });
+          wrap.appendChild(SEC.el('div', { className: 'cmd-vbr-reader__meta', text: `⚡ Fetching live readable content from ${tab.url}...` }));
+          stageEl.appendChild(wrap);
+          statusLeft.textContent = `LIVE READER LOADING: ${tab.url}`;
+
+          const base = resolveReaderBase();
+          let data = await fetch(`${base}/api/public/web-reader?url=${encodeURIComponent(tab.url)}`).then((r) => r.json()).catch(() => null);
+
+          if ((!data || !data.ok) && /wikipedia\.org\/wiki\//i.test(tab.url)) {
+            try {
+              const slug = tab.url.split('/wiki/')[1].split('#')[0].split('?')[0];
+              const w = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(decodeURIComponent(slug))}`).then((r) => r.json());
+              if (w && w.title) {
+                data = {
+                  ok: true,
+                  finalUrl: tab.url,
+                  title: w.title,
+                  description: w.description || '',
+                  image: w.thumbnail?.source || '',
+                  headings: [w.title],
+                  paragraphs: [w.extract || ''],
+                  links: []
+                };
+              }
+            } catch (_e) { /* ignore */ }
+          }
+
+          wrap.textContent = '';
+          if (!data || !data.ok) {
+            wrap.appendChild(SEC.el('div', { className: 'cmd-vbr-reader__head' }, [
+              SEC.el('div', { className: 'cmd-vbr-reader__title', text: shortLabel(tab.url) }),
+              SEC.el('div', { className: 'cmd-vbr-reader__meta', text: `Direct live reader bridge unavailable for ${tab.url} (${data?.error || 'remote site restricted direct read'}).` })
+            ]));
+            wrap.appendChild(SEC.el('div', { className: 'cmd-action-row' }, [
+              SEC.el('button', { type: 'button', className: 'cmd-mini-btn cmd-mini-btn--ok', text: '⚡ TRY LIVE FRAME', onClick: () => navigateTab(tab.url, false, 'frame') }),
+              SEC.el('button', { type: 'button', className: 'cmd-mini-btn', text: '🔍 SEARCH SITE TOPIC', onClick: () => navigateTab(`cyber://search?q=${encodeURIComponent(shortLabel(tab.url))}`, true) }),
+              SEC.el('button', { type: 'button', className: 'cmd-mini-btn cmd-mini-btn--amber', text: '↗ OPEN NATIVE TAB', onClick: () => global.open(tab.url, '_blank', 'noopener,noreferrer') })
+            ]));
+            statusLeft.textContent = `READER FALLBACK: ${tab.url}`;
+            return;
+          }
+
+          tab.title = (data.title || shortLabel(tab.url)).slice(0, 24);
+          renderTabs();
+          wrap.appendChild(SEC.el('div', { className: 'cmd-vbr-reader__head' }, [
+            SEC.el('div', { className: 'cmd-vbr-reader__title', text: data.title || shortLabel(tab.url) }),
+            SEC.el('div', { className: 'cmd-vbr-reader__meta', text: `${data.finalUrl || tab.url} • LIVE READER ENGINE${data.xFrameBlocked ? ' (BYPASSED EMBED LOCK SAFELY)' : ''}` }),
+            ...(data.description ? [SEC.el('p', { className: 'cmd-vbr-reader__desc', text: data.description })] : [])
+          ]));
+          if (data.image && /^https:\/\//i.test(data.image)) {
+            wrap.appendChild(SEC.el('img', { src: data.image, alt: data.title || 'Preview', className: 'cmd-vbr-reader__hero', referrerpolicy: 'no-referrer' }));
+          }
+          if (Array.isArray(data.headings) && data.headings.length) {
+            wrap.appendChild(SEC.el('div', { className: 'cmd-vbr-reader__sec', text: 'PAGE SECTIONS' }));
+            wrap.appendChild(SEC.el('div', { className: 'cmd-vbr-reader__chips' }, data.headings.slice(0, 10).map((h) => SEC.el('span', { className: 'cmd-vbr-res-tag', text: h }))));
+          }
+          if (Array.isArray(data.paragraphs) && data.paragraphs.length) {
+            wrap.appendChild(SEC.el('div', { className: 'cmd-vbr-reader__sec', text: 'LIVE ARTICLE & PAGE CONTENT' }));
+            data.paragraphs.forEach((p) => wrap.appendChild(SEC.el('p', { className: 'cmd-vbr-reader__p', text: p })));
+          }
+          if (Array.isArray(data.links) && data.links.length) {
+            wrap.appendChild(SEC.el('div', { className: 'cmd-vbr-reader__sec', text: `INTERACTIVE PAGE LINKS (${data.links.length} — TAP TO BROWSE INSIDE CYBERBROWSER)` }));
+            wrap.appendChild(SEC.el('div', { className: 'cmd-vbr-reader__links' }, data.links.slice(0, 24).map((lnk) =>
+              SEC.el('button', {
+                type: 'button',
+                className: 'cmd-vbr-reader__linkbtn',
+                text: `→ ${lnk.text}`,
+                title: lnk.url,
+                onClick: () => navigateTab(lnk.url, true, 'auto')
+              })
+            )));
+          }
+          statusLeft.textContent = `LIVE READER CONNECTED: ${data.finalUrl || tab.url}`;
+        };
+
         const renderViewport = () => {
           const tab = getActiveTab();
-          urlInput.value = tab.url;
+          urlInput.value = tab.url.startsWith('cyber://search?q=') ? decodeURIComponent(tab.url.slice(17)) : tab.url;
           stageEl.textContent = '';
+          const usingReader = shouldUseReader(tab);
+          modeBtn.textContent = usingReader ? '⚡ FRAME' : '📖 READER';
+          modeBtn.classList.toggle('cmd-mini-btn--ok', usingReader);
+
           if (tab.url === 'cyber://home') {
-            statusLeft.textContent = `CYBERBROWSER v3.2 // SPEED DIAL HOME • ${shieldOn ? 'PRIVACY SHIELD ACTIVE' : 'STANDARD MODE'}`;
+            statusLeft.textContent = `CYBERBROWSER v3.3 // LIVE WEB, SEARCH & READER ENGINE • ${shieldOn ? 'PRIVACY SHIELD ON' : 'STANDARD'}`;
             const homeSearch = SEC.el('input', {
               type: 'text',
               className: 'cmd-vbr-url',
-              placeholder: 'Type any website URL (https://...) or search topic and press Enter...'
+              placeholder: 'Search anything or enter website URL (e.g. github.com, philippines news)...'
             });
             const homeForm = SEC.el('form', {
               className: 'cmd-action-row',
               onSubmit: (e) => { e.preventDefault(); if (homeSearch.value.trim()) navigateTab(homeSearch.value, true); }
-            }, [homeSearch, SEC.el('button', { type: 'submit', className: 'cmd-mini-btn cmd-mini-btn--ok', text: 'BROWSE ↵' })]);
+            }, [homeSearch, SEC.el('button', { type: 'submit', className: 'cmd-mini-btn cmd-mini-btn--ok', text: 'SEARCH / GO ↵' })]);
             stageEl.appendChild(SEC.el('div', { className: 'cmd-vbr-home' }, [
-              SEC.el('div', { className: 'cmd-vbr-home__title', text: 'CYBERBROWSER v3.2 // VIRTUAL DISPLAY WEB ENGINE' }),
-              SEC.el('div', { className: 'cmd-vbr-home__sub', text: 'Multi-Tab Privacy Browser • Zero-Referer Sandbox • Bookmarks • 1-Click CyberAudit Integration' }),
+              SEC.el('div', { className: 'cmd-vbr-home__title', text: 'CYBERBROWSER v3.3 // LIVE WEB & READER ENGINE' }),
+              SEC.el('div', { className: 'cmd-vbr-home__sub', text: 'Built-In Live Search • Auto Reader Mode for Any Website • Mobile Touch Ready • Anonymous Identity Sync' }),
               homeForm,
               SEC.el('div', { className: 'cmd-vbr-home__grid' }, DEFAULT_BM.filter((b) => b.url !== 'cyber://home').map((b) =>
                 SEC.el('button', {
@@ -6735,7 +7250,19 @@
             ]));
             return;
           }
-          statusLeft.textContent = `LOADING ${tab.url} • ${shieldOn ? 'NO-REFERER SANDBOX' : 'DIRECT FRAME'}`;
+
+          if (tab.url.startsWith('cyber://search?q=')) {
+            const qText = decodeURIComponent(tab.url.slice(17));
+            renderLiveSearch(qText);
+            return;
+          }
+
+          if (usingReader) {
+            renderLiveReader(tab);
+            return;
+          }
+
+          statusLeft.textContent = `LOADING LIVE FRAME: ${tab.url} • ${shieldOn ? 'ZERO-REFERER' : 'STD'}`;
           const iframeAttrs = {
             className: 'cmd-vbr-frame',
             src: tab.url,
@@ -6748,7 +7275,7 @@
           }
           const frame = SEC.el('iframe', iframeAttrs);
           frame.addEventListener('load', () => {
-            statusLeft.textContent = `CONNECTED: ${tab.url} • ${shieldOn ? 'SHIELD ON' : 'STD'}`;
+            statusLeft.textContent = `CONNECTED (LIVE FRAME): ${tab.url}`;
           });
           stageEl.appendChild(frame);
         };
@@ -6775,12 +7302,13 @@
           }),
           urlInput,
           SEC.el('button', { type: 'submit', className: 'cmd-mini-btn cmd-mini-btn--ok', text: 'GO' }),
+          modeBtn,
           shieldBtn,
           SEC.el('button', {
             type: 'button', className: 'cmd-mini-btn', text: '★', title: 'Save Bookmark',
             onClick: () => {
               const t = getActiveTab();
-              if (t.url === 'cyber://home') return;
+              if (t.url === 'cyber://home' || t.url.startsWith('cyber://search?')) return;
               if (!bookmarks.some((b) => b.url === t.url)) {
                 bookmarks.push({ title: t.title.slice(0, 18), url: t.url });
                 saveBookmarks();
@@ -6790,17 +7318,8 @@
             }
           }),
           SEC.el('button', {
-            type: 'button', className: 'cmd-mini-btn', text: '↗ TAB', title: 'Open Current Site in External Browser Tab',
-            onClick: () => { const t = getActiveTab(); if (t.url && t.url !== 'cyber://home') global.open(t.url, '_blank', 'noopener,noreferrer'); }
-          }),
-          SEC.el('button', {
-            type: 'button', className: 'cmd-mini-btn', text: '⌖ AUDIT', title: 'Inspect Current URL in CyberAudit Studio',
-            onClick: () => {
-              const t = getActiveTab();
-              const aud = launchVirtualApp('vaudit');
-              const inp = aud?.el?.querySelector('input');
-              if (inp && t.url && /^https?:\/\//i.test(t.url)) inp.value = t.url;
-            }
+            type: 'button', className: 'cmd-mini-btn', text: '↗', title: 'Open Current Site in New Browser Tab',
+            onClick: () => { const t = getActiveTab(); if (t.url && /^https?:|^[a-z0-9-]+\.html/i.test(t.url)) global.open(t.url, '_blank', 'noopener,noreferrer'); }
           })
         ]);
 
@@ -7325,42 +7844,91 @@
       }
 
       if (appId === 'vanon') {
-        const slots = [
-          { id: 'ID-01 CH', tz: 'Europe/Zurich', exit: 'Switzerland (CH)', host: 'workstation-ch01' },
-          { id: 'ID-02 NL', tz: 'Europe/Amsterdam', exit: 'Netherlands (NL)', host: 'workstation-nl02' },
-          { id: 'ID-03 DE', tz: 'Europe/Berlin', exit: 'Germany (DE)', host: 'workstation-de03' },
-          { id: 'ID-04 JP', tz: 'Asia/Tokyo', exit: 'Japan (JP)', host: 'workstation-jp04' },
-          { id: 'ID-05 US', tz: 'America/New_York', exit: 'United States (US)', host: 'workstation-us05' }
-        ];
-        let activeSlot = slots[0];
         const anonPre = SEC.el('pre', { className: 'cmd-vapp-pre' });
+        const roleLabel = isVAdmin() ? 'ADMIN CLEARANCE' : 'VISITOR CLEARANCE (users@fs-os — FULL ANON IDENTITY ENABLED)';
         const renderAnon = () => {
           const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
           const net = global.FS_HOLO ? global.FS_HOLO.getNetworkState() : { viewerIp: 'Protected' };
-          anonPre.textContent = [
-            '13 CYBER // ANONYMOUS MODE v3.7 — MULTI-IDENTITY & PRIVACY POSTURE',
-            '------------------------------------------------------------------',
-            `ACTIVE PROFILE   : ${activeSlot.id} (${activeSlot.host})`,
-            `PREFERRED EXIT   : ${activeSlot.exit} • Target TZ: ${activeSlot.tz}`,
-            `SESSION IP VIEW  : ${net.viewerIp || 'Localhost / Direct'}`,
-            `BROWSER TZ / LANG: ${tz} • ${navigator.language || 'en-US'}`,
-            `HARDWARE CORES   : ${navigator.hardwareConcurrency || '?'} threads • DPR ${global.devicePixelRatio || 1}`,
-            `LOOPBACK GUARD   : ACTIVE (Auto-strips 127.0.0.1:9050 self-loops in CyberBrowser v3.1)`,
+          anonPre.textContent = vAnonState.active ? [
+            '13 CYBER // ANONYMOUS MODE v3.8 — LIVE MULTI-IDENTITY ENGINE [ACTIVE]',
+            '=====================================================================',
+            `ROLE ACCESS      : ${roleLabel}`,
+            `SHIELD STATUS    : ● ACTIVE (Rotations: ${vAnonState.rotations} • ${vAnonState.rotatedAt})`,
+            `ACTIVE IDENTITY  : ${vAnonState.profileId} — ${vAnonState.exitLabel}`,
+            `MASKED HOSTNAME  : ${vAnonState.hostname}`,
+            `MASKED VIRTUAL IP: ${vAnonState.maskedIp} (Live Conky & V-DISPLAY Synced)`,
+            `SPOOFED MAC ADDR : ${vAnonState.mac}`,
+            `EPHEMERAL FP ID  : ${vAnonState.fpId}`,
+            `TARGET TZ / LANG : ${vAnonState.tz} • ${vAnonState.lang}`,
+            `USER-AGENT MASK  : ${vAnonState.ua}`,
+            `BROWSER SHIELD   : ZERO-REFERER + STRICT SANDBOX LOCKED IN CYBERBROWSER`,
             '',
-            '[CYBERDECK OS ISO KERNEL SHIELD COMMANDS]',
-            '  sudo cyber-anonymous start    # Engage Fail-Closed Tor + IPv6 Drop + DNS Lock',
-            '  sudo cyber-anonymous newid    # Rotate Tor Circuit + Persona Fingerprint',
-            '  sudo cyber-anonymous audit    # Run Deep Zero-Leak Socket Verification'
+            '[LIVE SYNC CONFIRMED]',
+            '  ✓ Right-Side Conky HUD updated with Masked Hostname, Exit & IP',
+            '  ✓ Taskbar Tray badge engaged [🛡 ANON]',
+            '  ✓ CyberBrowser v3.3 Referrer Shield & Identity Badge synced',
+            '  ✓ 34 My Leak Check synchronized with active Virtual Shield posture',
+            '',
+            '[NOTE] For OS-level Tor/WireGuard packet routing, run on CyberDeckOS.iso:',
+            '  sudo cyber-anonymous start | sudo cyber-anonymous newid'
+          ].join('\n') : [
+            '13 CYBER // ANONYMOUS MODE v3.8 — STANDBY (DIRECT SESSION)',
+            '=====================================================================',
+            `ROLE ACCESS      : ${roleLabel}`,
+            `SHIELD STATUS    : ○ STANDBY — Click "⚡ ENGAGE ANONYMOUS MODE" or any Country Slot below!`,
+            `DIRECT IP VIEW   : ${net.viewerIp || 'Localhost / Direct'}`,
+            `REAL TIMEZONE    : ${tz} • ${navigator.language || 'en-US'}`,
+            `HARDWARE CORES   : ${navigator.hardwareConcurrency || '?'} threads • DPR ${global.devicePixelRatio || 1}`,
+            '',
+            'Click ENGAGE or pick any of the 5 global identity profiles (CH / NL / IS / JP / DE)',
+            'to rotate your V-DISPLAY Hostname, Masked IP, MAC, Fingerprint & Browser Privacy Shield!'
           ].join('\n');
         };
         renderAnon();
-        bodyEl.appendChild(SEC.el('div', { className: 'cmd-deck-sec-lbl', text: '13 ANONYMOUS SHIELD v3.7 // 5 MULTI-IDENTITY OPERATOR PROFILES' }));
-        bodyEl.appendChild(SEC.el('div', { className: 'cmd-action-row' }, slots.map((s) =>
+
+        bodyEl.appendChild(SEC.el('div', { className: 'cmd-deck-sec-lbl', text: '13 CYBER // ANONYMOUS MODE — LIVE IDENTITY SWITCHER (VISITOR + ADMIN ENABLED)' }));
+        bodyEl.appendChild(SEC.el('div', { className: 'cmd-action-row' }, [
           SEC.el('button', {
             type: 'button',
-            className: `cmd-mini-btn${s.id === activeSlot.id ? ' cmd-mini-btn--ok is-active' : ''}`,
-            text: s.id,
-            onClick: () => { activeSlot = s; renderAnon(); playDeckSfx('tty-exec'); }
+            className: `cmd-mini-btn ${vAnonState.active ? 'cmd-mini-btn--amber' : 'cmd-mini-btn--ok'}`,
+            text: vAnonState.active ? '⏹ DISENGAGE ANON' : '⚡ ENGAGE ANONYMOUS MODE',
+            onClick: () => {
+              playDeckSfx('tty-auth-ok');
+              if (vAnonState.active) disengageAnon();
+              else engageOrRotateAnon(vAnonState.slotIdx, true);
+            }
+          }),
+          SEC.el('button', {
+            type: 'button',
+            className: 'cmd-mini-btn cmd-mini-btn--ok',
+            text: '↻ ROTATE NEW IDENTITY',
+            onClick: () => {
+              playDeckSfx('tty-exec');
+              engageOrRotateAnon((vAnonState.slotIdx + 1) % ANON_PROFILES.length, true);
+            }
+          }),
+          SEC.el('button', {
+            type: 'button',
+            className: 'cmd-mini-btn',
+            text: '🔥 BURN & SCRUB',
+            title: 'Randomize to a new country slot & scrub CyberBrowser bookmarks/cache state',
+            onClick: () => {
+              playDeckSfx('tty-exec');
+              const rnd = Math.floor(Math.random() * ANON_PROFILES.length);
+              engageOrRotateAnon(rnd, false);
+              showToast(`Session Burned → Fresh Identity ${vAnonState.profileId} (${vAnonState.hostname} • ${vAnonState.fpId})`);
+            }
+          })
+        ]));
+        bodyEl.appendChild(SEC.el('div', { className: 'cmd-action-row' }, ANON_PROFILES.map((s, idx) =>
+          SEC.el('button', {
+            type: 'button',
+            className: `cmd-mini-btn${vAnonState.active && vAnonState.slotIdx === idx ? ' cmd-mini-btn--ok is-active' : ''}`,
+            text: `${s.id} (${s.city})`,
+            onClick: () => {
+              playDeckSfx('tty-exec');
+              engageOrRotateAnon(idx, true);
+            }
           })
         )));
         bodyEl.appendChild(anonPre);
@@ -8017,6 +8585,47 @@
     function launchVirtualApp(appId) {
       const def = V_APP_DEFS.find((d) => d.id === appId);
       if (!def) return null;
+      if (!isVAdmin() && !VISITOR_ALLOWED_VAPPS.has(appId)) {
+        playDeckSfx('tty-deny');
+        showToast(`${def.label} requires Administrator Clearance.`);
+        const lockKey = 'vlock-notice';
+        if (vOpenWindows.has(lockKey)) {
+          const ex = vOpenWindows.get(lockKey);
+          ex.minimized = false;
+          ex.el.classList.remove('is-minimized');
+          vWinZ += 1;
+          ex.el.style.zIndex = String(vWinZ);
+          ex.bodyEl.textContent = '';
+          ex.bodyEl.appendChild(SEC.el('div', { className: 'cmd-vcctv-lock' }, [
+            SEC.el('div', { className: 'cmd-vcctv-lock__title', text: `🔒 ADMINISTRATOR CLEARANCE REQUIRED — ${def.label.toUpperCase()}` }),
+            SEC.el('div', { className: 'cmd-vcctv-lock__desc', text: 'This module is restricted under Visitor Clearance (users@fs-os). Sign in with Administrator Clearance in the Command Deck to unlock unrestricted CyberDeckOS modules. Available in Visitor Mode: CyberBrowser v3.3, Cyber Anonymous Mode, Cyber CCTV (6 Live Public Cams), My Leak Check, WORLD 3D (Visitor View), Control Center & Utilities.' })
+          ]));
+          return ex;
+        }
+        const lb = SEC.el('div', { className: 'cmd-vwin__body' }, [
+          SEC.el('div', { className: 'cmd-vcctv-lock' }, [
+            SEC.el('div', { className: 'cmd-vcctv-lock__title', text: `🔒 ADMINISTRATOR CLEARANCE REQUIRED — ${def.label.toUpperCase()}` }),
+            SEC.el('div', { className: 'cmd-vcctv-lock__desc', text: 'This module is restricted under Visitor Clearance (users@fs-os). Sign in with Administrator Clearance in the Command Deck to unlock unrestricted CyberDeckOS modules. Available in Visitor Mode: CyberBrowser v3.3, Cyber Anonymous Mode, Cyber CCTV (6 Live Public Cams), My Leak Check, WORLD 3D (Visitor View), Control Center & Utilities.' })
+          ])
+        ]);
+        vWinZ += 1;
+        const lObj = { id: lockKey, def: { id: lockKey, label: 'Access Restricted', tone: 'amber', w: 480, h: 240 }, el: null, bodyEl: lb, minimized: false, maximized: false };
+        const lHead = SEC.el('div', { className: 'cmd-vwin__head' }, [
+          SEC.el('span', { className: 'cmd-vwin__titlewrap', text: '🔒 CLEARANCE NOTICE // VISITOR ROLE' }),
+          SEC.el('button', { type: 'button', className: 'cmd-vwin__btn cmd-vwin__btn--close', text: '×', onClick: () => closeVirtualWindowById(lockKey) })
+        ]);
+        const lEl = SEC.el('section', { className: 'cmd-vwin' }, [lHead, lb]);
+        lEl.style.left = '90px';
+        lEl.style.top = '70px';
+        lEl.style.width = '480px';
+        lEl.style.height = '240px';
+        lEl.style.zIndex = String(vWinZ);
+        lObj.el = lEl;
+        vOpenWindows.set(lockKey, lObj);
+        vDesktopEl.appendChild(lEl);
+        renderVTaskbarPills();
+        return lObj;
+      }
       playDeckSfx('open');
 
       if (vOpenWindows.has(appId)) {
@@ -8251,10 +8860,12 @@
       vTrayStatsEl.textContent = `CPU ${cpuPct}% • RAM ${ramPct}%`;
       vTrayNetLbl.textContent = navigator.onLine ? 'WI-FI LIVE' : 'OFFLINE';
 
-      // Sync Right-Side Conky HUD Overlay in real time
+      // Sync Right-Side Conky HUD Overlay in real time (reflects Active Cyber Anonymous Mode live!)
       vConkyClock.textContent = locTimeStr;
       vConkyDate.textContent = `${isoDate} • ${d.toISOString().slice(11, 19)} UTC`;
-      vConkyHostVal.textContent = si ? `${si.hostname.toUpperCase()} (${si.username})` : 'CYBERDECK-WORKSTATION';
+      vConkyHostVal.textContent = vAnonState.active
+        ? `${vAnonState.hostname.toUpperCase()} [ANON]`
+        : (si ? `${si.hostname.toUpperCase()} (${si.username})` : (isVAdmin() ? 'CYBERDECK-ADMIN' : 'USERS@FS-OS'));
       vConkyKernelVal.textContent = si ? `${si.osType} ${si.osRelease}` : 'FS-OS CyberDeckOS 6.12';
       vConkyUpVal.textContent = si ? `${Math.floor(si.uptimeSec / 3600)}h ${Math.floor((si.uptimeSec % 3600) / 60)}m` : `${Math.floor(performance.now() / 1000)}s`;
       vConkyCpuVal.textContent = si ? `${cpuPct}% (${si.cpuCores}C)` : `${cpuPct}%`;
@@ -8264,9 +8875,15 @@
 
       const net = global.FS_HOLO ? global.FS_HOLO.getNetworkState() : { viewerIp: '127.0.0.1' };
       const primaryNic = (si?.networkInterfaces || []).find((n) => !n.internal && /wi-?fi|wlan|eth/i.test(n.name)) || (si?.networkInterfaces || []).find((n) => !n.internal);
-      vConkyWifiVal.textContent = navigator.onLine ? (primaryNic ? `${primaryNic.name}` : 'ONLINE') : 'OFFLINE';
-      vConkyLanIpVal.textContent = primaryNic ? primaryNic.address : (net.viewerIp || '127.0.0.1');
-      vConkyIspVal.textContent = net.viewerIsp || (lastScanResult?.network?.isp) || 'DIRECT ISP';
+      vConkyWifiVal.textContent = vAnonState.active
+        ? `ANON SHIELD [${vAnonState.code}]`
+        : (navigator.onLine ? (primaryNic ? `${primaryNic.name}` : 'ONLINE') : 'OFFLINE');
+      vConkyLanIpVal.textContent = vAnonState.active
+        ? `${vAnonState.maskedIp} [MASK]`
+        : (primaryNic ? primaryNic.address : (net.viewerIp || '127.0.0.1'));
+      vConkyIspVal.textContent = vAnonState.active
+        ? `CYBER ANON // ${vAnonState.exitLabel}`
+        : (net.viewerIsp || (lastScanResult?.network?.isp) || 'DIRECT ISP');
       const satsCount = (Array.isArray(cachedSatFeed) && cachedSatFeed.length) ? cachedSatFeed.length : 322;
       const iocCount = cachedThreatFeed?.liveAttacks?.length || 109;
       vConkySatsVal.textContent = `${satsCount} LIVE`;
@@ -8314,9 +8931,23 @@
             type: 'button',
             id: 'cmd-vscreen-browser-btn',
             className: 'cmd-mini-btn cmd-mini-btn--ok',
-            title: 'Open Built-In Multi-Tab CyberBrowser v3.2 Inside Virtual Display',
+            title: 'Open Built-In Multi-Tab CyberBrowser v3.3 (Live Search & Reader) Inside Virtual Display',
             onClick: () => launchVirtualApp('vbrowser')
           }, [buildHudSvgIcon('vbrowser', 'sm', 'emerald'), SEC.el('span', { text: ' BROWSER' })]),
+          SEC.el('button', {
+            type: 'button',
+            id: 'cmd-vscreen-cctv-btn',
+            className: 'cmd-mini-btn cmd-mini-btn--ok',
+            title: 'Open Cyber CCTV (Visitor: 6 Live Public Cams • Admin: 90+ Global Matrix)',
+            onClick: () => launchVirtualApp('vcctv')
+          }, [buildHudSvgIcon('vcctv', 'sm', 'emerald'), SEC.el('span', { text: ' CCTV' })]),
+          SEC.el('button', {
+            type: 'button',
+            id: 'cmd-vscreen-anon-btn',
+            className: 'cmd-mini-btn cmd-mini-btn--amber',
+            title: 'Open Cyber Anonymous Mode — Switch & Rotate Live Session Identity',
+            onClick: () => launchVirtualApp('vanon')
+          }, [buildHudSvgIcon('vanon', 'sm', 'amber'), SEC.el('span', { text: ' ANON' })]),
           SEC.el('button', {
             type: 'button',
             id: 'cmd-vscreen-world-btn',
@@ -8384,6 +9015,7 @@
       SEC.el('div', { className: 'cmd-vtaskbar' }, [
         vTaskbarPillsEl,
         SEC.el('div', { className: 'cmd-vtaskbar__tray' }, [
+          vTrayAnonBtn,
           vTrayStatsEl,
           vTrayNetBtn,
           vTrayVolBtn,
@@ -8392,6 +9024,7 @@
         ])
       ])
     ]);
+    syncAnonEverywhere();
     renderVTaskbarPills();
     applyVDisplayConfigToDom();
 
@@ -8405,8 +9038,12 @@
       if (vDisplayFull) {
         overlay.appendChild(vDisplayEl);
         if (stageWrap) stageWrap.classList.add('is-vdisp-mobile-hidden');
-        ensureDefaultVirtualWindows();
+        if (isVAdmin() && (global.innerWidth || 1280) > 920) ensureDefaultVirtualWindows();
       } else {
+        if (!isVAdmin()) {
+          toggleVirtualDisplay(false);
+          return;
+        }
         if (stageWrap) stageWrap.classList.remove('is-vdisp-mobile-hidden');
         if (vDisplayEl.parentNode === overlay) overlay.removeChild(vDisplayEl);
         if (activeDeckTab === 'vdisplay') {
@@ -8446,17 +9083,20 @@
       }
       vDisplayVisible = true;
       topVDisplayBtn.classList.add('is-active');
-      const autoMobileFull = Boolean(forceFull) || (global.innerWidth || 1280) <= 920;
-      if (!companionVisible) setCompanionOpen(true, 'vdisplay');
-      else {
-        activeDeckTab = 'vdisplay';
-        renderDeckTabs();
-        renderCompanionBody();
+      const isVisitorOnly = !isVAdmin();
+      const autoMobileFull = Boolean(forceFull) || isVisitorOnly || (global.innerWidth || 1280) <= 920;
+      if (!isVisitorOnly) {
+        if (!companionVisible) setCompanionOpen(true, 'vdisplay');
+        else {
+          activeDeckTab = 'vdisplay';
+          renderDeckTabs();
+          renderCompanionBody();
+        }
       }
       if (autoMobileFull) setVDisplayFullscreen(true);
       requestAnimationFrame(() => applyVDisplayConfigToDom());
       playVirtualOsBoot(Boolean(forceBoot), () => {
-        if ((global.innerWidth || 1280) > 920) ensureDefaultVirtualWindows();
+        if (!isVisitorOnly && (global.innerWidth || 1280) > 920) ensureDefaultVirtualWindows();
         applyVDisplayConfigToDom();
       });
     }

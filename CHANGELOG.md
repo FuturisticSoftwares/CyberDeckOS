@@ -5,6 +5,16 @@ Format adheres to [Keep a Changelog](https://keepachangelog.com/) and [Semantic 
 
 ---
 
+## [3.1.6] — 2026-12-29 14:25:00 +08:00 (`CyberBrowser v3.3` Live Search & Reader + `Cyber CCTV` Visitor/Admin RBAC + Live Working `Cyber Anonymous Mode` Identity Engine in `VirtualDisplay v3.5.0` & `CyberWorld 3D`)
+
+### Added & Fixed
+- **Upgraded `FuturisticSoftwares/VirtualDisplay` to `v3.5.0` (24 apps) & Synchronized `CyberWorld 3D` Embedded Bundle (`apps/world-3d/bundle/`):**
+  - **`CyberBrowser v3.3`:** Built-in live Web Search + automatic Live Reader mode for embed-blocking websites + Mobile WebView responsive toolbar.
+  - **`Cyber CCTV` RBAC:** Strict 6-camera cap with zero-leak Administrator Clearance notice under Visitor Mode (`login users fs`) vs full unrestricted 90+ Global CCTV Matrix under Admin Clearance.
+  - **Live Working `Cyber Anonymous Mode`:** Instant identity rotation across 5 global personas (CH / NL / IS / JP / DE) with real-time Conky HUD, Taskbar Tray, CyberBrowser, and My Leak Check synchronization for both Visitor (`login users fs`) and Admin sessions.
+
+---
+
 ## [3.1.5] — 2026-12-29 14:05:00 +08:00 (Live VirtualBox UEFI Boot Proof for Packed `CyberDeckOS.iso` `v3.1.0 NEON APEX CINEMA` + Classic Sharp Sci-Fi HUD Borders in `VirtualDisplay v3.4.1` & `CyberWorld 3D`)
 
 ### Verified & Restored
