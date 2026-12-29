@@ -42,7 +42,7 @@ config:
 		--iso-application "CyberDeckOS PROFESSIONAL v3.2.0 NEON APEX ULTRA" \
 		--iso-publisher "FuturisticSoftwares (White Hat Developer)" \
 		--iso-volume "CYBERDECKOS_V3_2_0" \
-		--bootappend-live "boot=live components quiet splash locales=en_US.UTF-8 username=whitehat hostname=cyberdeckos"
+		--bootappend-live "boot=live components quiet splash loglevel=0 rd.systemd.show_status=false udev.log_level=0 vt.global_cursor_default=0 locales=en_US.UTF-8 username=whitehat hostname=cyberdeckos"
 	chmod +x config/hooks/live/*.hook.chroot
 
 sync:
