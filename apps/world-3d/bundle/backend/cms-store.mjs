@@ -42,6 +42,67 @@ const ALLOWED_PAGE_SECTIONS = ['gallery', 'home', 'store', 'about', 'security'];
 const ALLOWED_BLUEPRINTS = ['radar', 'hud', 'template', 'network', 'prism', 'globe', 'chip', 'pipeline', 'vault'];
 const ALLOWED_ACCENTS = ['cyan', 'emerald', 'amber'];
 
+const DEFAULT_BRAND_ADS = {
+  enabled: true,
+  maxVisibleSlots: 3,
+  slideRotateSec: 60,
+  slotRotateSec: 180,
+  showOpenPartnerSlots: true,
+  campaigns: [
+    {
+      id: 'adhere-partner-leaderboard',
+      brandName: 'AdHere // Brand Partner',
+      headline: 'Promote Your Brand, SaaS, Hardware or Tech Product Here',
+      description: 'Reach global developers, cybersecurity specialists & tech builders on FuturisticSoftwares with live impressions, CTR & dwell analytics.',
+      ctaLabel: 'Book This Ad Slot ↗',
+      destinationUrl: 'https://futuristicsoftwares.github.io/about.html#contact',
+      logoUrl: 'assets/img/logo-mark.svg',
+      bannerUrl: 'assets/img/og-banner.svg',
+      placementSize: 'leaderboard',
+      accent: 'cyan',
+      status: 'active',
+      tier: 'AdHere Open Slot',
+      isHouseSlot: true,
+      weight: 5,
+      createdAt: '2026-01-01T00:00:00.000Z'
+    },
+    {
+      id: 'adhere-partner-carousel',
+      brandName: 'AdHere // Featured Carousel',
+      headline: 'Interactive Brand Spotlight Carousel — High-Impact Visual Banner',
+      description: 'Showcase your company logo, product thumbnail & custom CTA in our rotating futuristic sponsor deck with verified advertiser reporting.',
+      ctaLabel: 'Advertise With Us ↗',
+      destinationUrl: 'https://futuristicsoftwares.github.io/about.html#contact',
+      logoUrl: 'assets/img/logo-mark.svg',
+      bannerUrl: 'assets/img/earth-realistic.jpg',
+      placementSize: 'carousel',
+      accent: 'emerald',
+      status: 'active',
+      tier: 'AdHere Open Slot',
+      isHouseSlot: true,
+      weight: 5,
+      createdAt: '2026-01-01T00:00:00.000Z'
+    },
+    {
+      id: 'adhere-partner-card',
+      brandName: 'AdHere // Sponsor Card',
+      headline: 'Your Brand Logo & Direct Offer CTA — Zero Clutter Placement',
+      description: 'Clean, non-spammy randomized visibility across FuturisticSoftwares pages with real-time click & engagement reports for brand owners.',
+      ctaLabel: 'Sponsor Partnership ↗',
+      destinationUrl: 'https://futuristicsoftwares.github.io/about.html#contact',
+      logoUrl: 'assets/img/logo-mark.svg',
+      bannerUrl: 'assets/img/og-banner.svg',
+      placementSize: 'card',
+      accent: 'amber',
+      status: 'active',
+      tier: 'AdHere Open Slot',
+      isHouseSlot: true,
+      weight: 5,
+      createdAt: '2026-01-01T00:00:00.000Z'
+    }
+  ]
+};
+
 const DEFAULT_BIODATA = {
   fullName: 'Cabin Castle (PinoyUnknown)',
   alias: 'White Hat Developer',
@@ -225,28 +286,28 @@ const DEFAULT_SITE_CONTENT = {
 };
 
 const DEFAULT_CYBERDECK_PAGE = {
-  topbarTag: 'CYBERDECKOS // v2.0.1 APEX TURBO',
+  topbarTag: 'CYBERDECKOS // v2.2.0 HOLONOVA ULTIMATE',
   hero: {
     eyebrow: 'Sector 06 // Next-Generation Cyber Security, OSINT & Agentic AI Operating System',
     headline: 'CyberDeckOS',
-    headlineAccent: 'PROFESSIONAL v2.0.1',
+    headlineAccent: 'PROFESSIONAL v2.3.0',
     description:
-      'Engineered from the ground up by FuturisticSoftwares (Cabin Castle / Team White Hat) to be the operating system operators, developers, ethical hackers, and creators choose for the future — uniting 4 GB RAM speed, Kali / Parrot / Arch-class security tools, zero-trust kernel hardening, auto-detected PipeWire audio & hardware drivers, local-first Agentic AI, native Steam gaming, and a razor-sharp holographic HUD desktop.',
+      'Engineered from the ground up by FuturisticSoftwares (Cabin Castle / Team White Hat) to be the holographic operating system operators, developers, ethical hackers, and creators choose for the future — uniting 4 GB RAM speed, CYBER // ANONYMOUS MODE (full IPv4 Tor + IPv6 zero-leak + fingerprint shield), built-in Visual Studio Code, Steam (VirtualBox CEF fix + FS-Proton + 30-feed telemetry) & Python 3.13.5, CyberExplorer v1.2 live media thumbnails, CyberConky v2.7 right-panel auto-boot, Holographic Plymouth & SDDM login themes, Adaptive Firewall & Firejail Sandboxes, 22 Control Center, 16 unique theme wallpapers + 10 theme-matched HUD icon packs (820 SVGs), Live Wallpapers, and CyberWorld 3D.',
     downloadUrl: 'https://github.com/FuturisticSoftwares/CyberDeckOS/releases/latest',
-    downloadLabel: 'Download Latest CyberDeckOS v2.0.1 ISO',
+    downloadLabel: 'Download Latest CyberDeckOS v2.3.0 ISO',
     repoUrl: 'https://github.com/FuturisticSoftwares/CyberDeckOS',
     repoLabel: 'Inspect Source on GitHub',
     guideLabel: 'VirtualBox & PC Install Guide'
   },
   latestRelease: {
-    version: 'v2.0.1',
-    codename: 'Apex Turbo',
-    sizeLabel: '1.93 GiB (2,070,216,704 bytes) • Hybrid BIOS + UEFI (amd64)',
-    sha256: 'a28f78d342c2c0d07a7c65c3695a255633b9b103be04137c551ebe6e292e681e',
+    version: 'v2.3.0',
+    codename: 'HoloNova Apex',
+    sizeLabel: '3.63 GiB (3,897,638,912 bytes) • Hybrid BIOS + UEFI (amd64)',
+    sha256: 'c0800165c22c6f7b8e05764d70200bd763f6b1f55ed41767c3b501168a1b85a0',
     summary:
-      'Auto-right-docked & draggable CyberConky v2.1 with ultra-compact 24×24 HUD buttons & Floating WebRadio, full auto-detected PipeWire/PulseAudio/WirePlumber/KDE-Audio stack (YouTube & media ready!), LZ4 ZRAM + EarlyOOM + VirtualBox guest smoothness, auto 1920×1080 Full HD, Chromium + WebRadio, native Linux Steam, CyberBrowser v2.1, CyberCloud9, Public CCTV, 8 Color Schemes, Animated SplashScreen, locked CyberDeck-HUD icons, and hardened kernel security.',
+      'Complete HoloNova Apex stable edition (zero manual updates needed on boot): CyberBrowser v2.8.0 & GOD\'S EYE Real 3D Earth (VirtualBox/VM WebGL2 SwiftShader support, edge-to-edge full-viewport unobstructed 3D globe, 0ms local GeoJSON underlay beneath live Esri Satellite/Road tiles & adaptive frame pacing), CyberConky v3.5.0 (Zero-Fork 2.25ms /proc engine, [02] TERMINAL LOGS directly underneath [01] ANONYMOUS SHIELD across 1C/2C/3C modes, exact [01]-[08] order, crisp CPU/RAM bars, live CF-TUNNEL sync, BTOP/HTOP monitor & real-time Crypto/Forex), CYBER // ANONYMOUS MODE v3.4.0 (Tor-first Residential & Public Proxy Bridge :1088, zero-false-positive WireGuard/CloudWARP/CF-Tunnel coexistence & 5 Multi-ID Decoy Slots), 23 VPN/WireGuard/CloudWARP Hub v1.0.1, 60 FPS Offline Minecraft/Luanti, 16-Theme Engine v4.0, Built-In Steam & Local Ollama AI.',
     downloadUrl: 'https://github.com/FuturisticSoftwares/CyberDeckOS/releases/latest',
-    downloadLabel: 'Download Latest ISO (v2.0.1)',
+    downloadLabel: 'Download Latest ISO (v2.3.0)',
     verifyUrl: 'https://github.com/FuturisticSoftwares/CyberDeckOS',
     verifyLabel: 'Verify SHA-256 & Repo'
   },
@@ -304,12 +365,36 @@ const DEFAULT_CYBERDECK_PAGE = {
   },
   versions: [
     {
-      version: 'v2.0.1',
-      title: 'Apex Turbo — Auto Audio Drivers, Right-Docked Draggable CyberConky v2.1 & Speed Boost',
+      version: 'v2.3.0',
+      title: 'HoloNova Apex — CyberBrowser v2.8 WebGL2 Real 3D Earth, CyberConky v3.5 Zero-Fork [01]-[08] HUD, Tor Circuits + Proxy Bridge v3.4 & VPN/CloudWARP Hub',
       status: 'LATEST • DOWNLOAD ACTIVE',
       isLatest: true,
       summary:
-        'Full PipeWire/PulseAudio/WirePlumber/KDE-Audio + auto PCI/USB audio driver probe (YouTube & media sound out of the box), auto-right-docked draggable CyberConky v2.1 with ultra-compact 24×24 mini buttons, Plasma X11 + VirtualBox guest smoothness, LZ4 ZRAM + EarlyOOM, hardened kernel sysctl, and clean left-column desktop icon layout.'
+        '100% pre-baked stable edition: CyberBrowser v2.8.0 & GOD\'S EYE Real 3D Earth (VirtualBox/VM WebGL2 SwiftShader fix, full-viewport unobstructed 3D globe, 0ms local GeoJSON underlay & smooth adaptive FPS), CyberConky v3.5.0 (Zero-Fork 2.25ms /proc engine, [02] TERMINAL LOGS below [01] ANONYMOUS SHIELD, exact [01]-[08] numbering & BTOP/HTOP), CYBER // ANONYMOUS MODE v3.4.0, 23 VPN/WireGuard/CloudWARP Hub v1.0.1, 60 FPS Offline Minecraft & Local Ollama AI.'
+    },
+    {
+      version: 'v2.2.0',
+      title: 'HoloNova Ultimate — CYBER // ANONYMOUS MODE, 16 Unique Wallpapers + 820 Theme-Matched HUD Icons, Built-In VS Code, Steam & Python 3.13.5',
+      status: 'ARCHIVED • NOT DOWNLOADABLE',
+      isLatest: false,
+      summary:
+        'CYBER // ANONYMOUS MODE (full IPv4 Tor + IPv6 zero-leak kill-switch + Tor DNS + authenticated NEWNYM + fingerprint shield + holographic GUI), 16-Theme Full-System Engine (15 BOM-free KDE color schemes, 16 unique wallpapers, 10 theme-matched HUD icon packs = 820 SVGs), pre-installed VS Code, Steam & Python 3.13.5, clean CyberBrowser v2.4, separated Intl WebRadio & SpoofingBrowser Holographic Tools, bulletproof CyberConky v2.5 autostart, VirtualDisplay v2.0 (WHITEHATDEV PowerShell & 4-side Dock snap), CyberKeyboard RGB v2.1 & auto-boot CyberWorld 3D. Superseded by v2.3.0.'
+    },
+    {
+      version: 'v2.1.0',
+      title: 'Apex Ultimate — SmartWatch CyberConky v2.3, Standalone RGB Keyboard, LibreOffice, Arduino, Minecraft & Full SecOps',
+      status: 'ARCHIVED • NOT DOWNLOADABLE',
+      isLatest: false,
+      summary:
+        'Full PipeWire/WirePlumber/dbus-user-session audio reliability fix, always-transparent CyberConky v2.3 with 6 SmartWatch OS clock faces, standalone native PyQt6 Floating RGB CyberKeyboard, cleaned CyberBrowser v2.2, auto-starting CyberWorld 3D, LibreOffice, Arduino/IoT, Luanti/Minecraft, Burp Suite, Nmap, SQLMap & full Kali/Parrot SecOps suite. Superseded by v2.2.0.'
+    },
+    {
+      version: 'v2.0.1',
+      title: 'Apex Turbo — Auto Audio Drivers, Right-Docked Draggable CyberConky v2.1 & Speed Boost',
+      status: 'ARCHIVED • NOT DOWNLOADABLE',
+      isLatest: false,
+      summary:
+        'Full PipeWire/PulseAudio/WirePlumber/KDE-Audio + auto PCI/USB audio driver probe, right-docked draggable CyberConky v2.1, Plasma X11 + VirtualBox guest smoothness, LZ4 ZRAM + EarlyOOM, hardened kernel sysctl, and clean left-column desktop icon layout. Superseded by v2.1.0.'
     },
     {
       version: 'v2.0.0',
@@ -342,7 +427,11 @@ const DEFAULT_CYBERDECK_PAGE = {
     { badge: 'THEME 03', tag: 'ULTRAVIOLET', title: 'Ultraviolet Neural Core', image: 'assets/image-assets/cyberdeck-wallpapers/cyberdeck-crimson-ultraviolet.jpg' },
     { badge: 'THEME 04', tag: 'OBSIDIAN GOLD', title: 'Obsidian Gold Stealth', image: 'assets/image-assets/cyberdeck-wallpapers/cyberdeck-obsidian-gold.jpg' },
     { badge: 'THEME 05', tag: 'CYBER CRIMSON', title: 'Cyber Crimson Horizon', image: 'assets/image-assets/cyberdeck-wallpapers/cyberdeck-cyber-crimson.jpg' },
-    { badge: 'THEME 06 // DAYLIGHT LAB', tag: 'TITANIUM LIGHT', title: 'Titanium Daylight Lab', image: 'assets/image-assets/cyberdeck-wallpapers/cyberdeck-titanium-light.jpg' }
+    { badge: 'THEME 06 // DAYLIGHT LAB', tag: 'TITANIUM LIGHT', title: 'Titanium Daylight Lab', image: 'assets/image-assets/cyberdeck-wallpapers/cyberdeck-titanium-light.jpg' },
+    { badge: 'THEME 07 // NEW', tag: 'NEON TOKYO', title: 'Neon Tokyo Cyber Horizon', image: 'assets/image-assets/cyberdeck-wallpapers/cyberdeck-neon-tokyo.jpg' },
+    { badge: 'THEME 08 // NEW', tag: 'COBALT ORBITAL', title: 'Cobalt Orbital Station', image: 'assets/image-assets/cyberdeck-wallpapers/cyberdeck-cobalt-orbital.jpg' },
+    { badge: 'THEME 09 // NEW', tag: 'SOLAR AMBER', title: 'Solar Amber Tactical Horizon', image: 'assets/image-assets/cyberdeck-wallpapers/cyberdeck-solar-amber.jpg' },
+    { badge: 'SLEEP / LOCK / SDDM', tag: 'ORBITAL SHIELD', title: 'Custom Lock & Sleep Screen Shield', image: 'assets/image-assets/cyberdeck-wallpapers/cyberdeck-lockscreen-sleep.jpg' }
   ],
   installGuide: {
     vmSteps: [
@@ -358,12 +447,12 @@ const DEFAULT_CYBERDECK_PAGE = {
       'Test live or double-click 12 Install CyberDeckOS on the left desktop column to install permanently with optional LUKS2 disk encryption.'
     ],
     commands: [
-      'cyberdeck-update all — 1-click update of all CyberDeckOS apps, CyberConky, audio, themes & packages from GitHub',
-      'cyberdeck-audio-init — Re-probe audio hardware drivers & set PipeWire/ALSA default sink to 85% unmuted',
-      'cyberdeck-theme — Switch across all 8 color schemes & 6 4K wallpapers (CyberDeck-HUD icons stay locked)',
-      'cyberbrowser / chromium — Launch CyberBrowser v2.1 or built-in Chromium with WebRadio extension',
-      'cyberdeck-world — Open TerminalDeck & type login admin <your-username> to unlock CyberWorld 3D',
-      'cybercloud9 / cyberdeck-cctv — Launch CyberCloud9 Suite or Legal Open Public CCTV Monitor'
+      'cyberdeck-update all — 1-click update of all CyberDeckOS apps, CyberConky v2.3, audio, 16 themes & packages from GitHub',
+      'cyberdeck-audio-init — Re-probe audio hardware drivers & start PipeWire/WirePlumber at 85% unmuted',
+      'cyberdeck-theme — Switch across all 16 themes, 15 color schemes & 10 wallpapers (CyberDeck-HUD icons & transparent CyberConky stay locked)',
+      'cyberbrowser / chromium / cyberkeyboard — Launch CyberBrowser v2.2, Chromium (WebRadio), or Standalone Floating RGB CyberKeyboard',
+      'anonsurf start / burpsuite / nmap / sqlmap — Launch Tor Anonsurf routing, Burp Suite Community & full White-Hat SecOps tools',
+      'libreoffice / arduino / steam / cyberdeck-minecraft — Launch Office Suite, Arduino IoT IDE, Steam Gaming or Luanti/Minecraft'
     ]
   }
 };
@@ -672,6 +761,15 @@ export class CmsStore {
       storeCatalog: {
         storefronts: (db.storeCatalog?.storefronts || []).filter((sf) => sf.visibility !== 'hidden'),
         products: (db.storeCatalog?.products || []).filter((p) => p.visibility !== 'hidden')
+      },
+      brandAds: {
+        enabled: db.brandAds ? db.brandAds.enabled !== false : true,
+        maxVisibleSlots: Math.max(1, Math.min(3, Number(db.brandAds?.maxVisibleSlots || 3))),
+        slideRotateSec: Math.max(20, Math.min(300, Number(db.brandAds?.slideRotateSec || 60))),
+        slotRotateSec: Math.max(60, Math.min(600, Number(db.brandAds?.slotRotateSec || 180))),
+        showOpenPartnerSlots: db.brandAds ? db.brandAds.showOpenPartnerSlots !== false : true,
+        campaigns: ((db.brandAds && Array.isArray(db.brandAds.campaigns)) ? db.brandAds.campaigns : DEFAULT_BRAND_ADS.campaigns)
+          .filter((ad) => ad && ad.status === 'active')
       },
       niches: publicNiches
     };
@@ -1270,5 +1368,126 @@ export class CmsStore {
 
     this.writeDb(db, true);
     return db.cyberdeckPage;
+  }
+
+  /* ---------- Dynamic Brand Advertisements & Sponsorship Manager ---------- */
+  getBrandAds() {
+    const db = this.readDb();
+    if (!db.brandAds || !Array.isArray(db.brandAds.campaigns)) {
+      return structuredClone(DEFAULT_BRAND_ADS);
+    }
+    return {
+      enabled: db.brandAds.enabled !== false,
+      maxVisibleSlots: Math.max(1, Math.min(3, Number(db.brandAds.maxVisibleSlots || 3))),
+      slideRotateSec: Math.max(20, Math.min(300, Number(db.brandAds.slideRotateSec || 60))),
+      slotRotateSec: Math.max(60, Math.min(600, Number(db.brandAds.slotRotateSec || 180))),
+      showOpenPartnerSlots: db.brandAds.showOpenPartnerSlots !== false,
+      campaigns: db.brandAds.campaigns
+    };
+  }
+
+  updateBrandAdsSettings(patch) {
+    const db = this.readDb();
+    const cur = this.getBrandAds();
+    const p = patch && typeof patch === 'object' ? patch : {};
+    db.brandAds = {
+      enabled: p.enabled !== undefined ? Boolean(p.enabled) : cur.enabled,
+      maxVisibleSlots: Math.max(1, Math.min(3, Number(p.maxVisibleSlots ?? cur.maxVisibleSlots ?? 3))),
+      slideRotateSec: Math.max(20, Math.min(300, Number(p.slideRotateSec ?? cur.slideRotateSec ?? 60))),
+      slotRotateSec: Math.max(60, Math.min(600, Number(p.slotRotateSec ?? cur.slotRotateSec ?? 180))),
+      showOpenPartnerSlots: p.showOpenPartnerSlots !== undefined ? Boolean(p.showOpenPartnerSlots) : cur.showOpenPartnerSlots,
+      campaigns: cur.campaigns
+    };
+    this.writeDb(db, true);
+    return db.brandAds;
+  }
+
+  normalizeBrandAdInput(input, existing = null) {
+    const brandName = cleanStr(input.brandName ?? existing?.brandName, 80);
+    if (!brandName || brandName.length < 2) throw new Error('Brand / Company name must be at least 2 characters.');
+    const headline = cleanStr(input.headline ?? existing?.headline, 140);
+    if (!headline || headline.length < 3) throw new Error('Ad headline must be at least 3 characters.');
+
+    let rawDest = cleanStr(input.destinationUrl ?? existing?.destinationUrl ?? '', 500);
+    if (rawDest && !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(rawDest) && /^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}(\/.*)?$/.test(rawDest)) {
+      rawDest = `https://${rawDest}`;
+    }
+    const destinationUrl = cleanSafeUrl(rawDest);
+    if (!destinationUrl || !/^https?:\/\//i.test(destinationUrl)) {
+      throw new Error('Destination URL must be a valid https:// or http:// link.');
+    }
+
+    const allowedSizes = ['auto', 'leaderboard', 'carousel', 'card'];
+    const rawSize = cleanStr(input.placementSize ?? existing?.placementSize ?? 'auto', 20).toLowerCase();
+    const placementSize = allowedSizes.includes(rawSize) ? rawSize : 'auto';
+    const allowedAccents = ['cyan', 'emerald', 'amber', 'magenta'];
+    const rawAccent = cleanStr(input.accent ?? existing?.accent ?? 'cyan', 20).toLowerCase();
+    const accent = allowedAccents.includes(rawAccent) ? rawAccent : 'cyan';
+
+    const cleanMedia = (val, fallback) => {
+      const s = cleanStr(val ?? fallback ?? '', 320);
+      if (!s) return '';
+      if (/^assets\/[a-zA-Z0-9._/-]+\.(?:png|jpe?g|webp|gif|svg)$/i.test(s)) return s;
+      const up = cleanSafeUploadPath(s);
+      if (up) return up;
+      const u = cleanSafeUrl(s);
+      return u && /^https?:\/\//i.test(u) ? u : '';
+    };
+
+    const slug = brandName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 32) || 'brand';
+    return {
+      id: existing ? existing.id : `ad-${slug}-${crypto.randomBytes(3).toString('hex')}`,
+      brandName,
+      headline,
+      description: cleanStr(input.description ?? existing?.description ?? '', 260),
+      ctaLabel: cleanStr(input.ctaLabel ?? existing?.ctaLabel ?? 'Visit Website ↗', 40) || 'Visit Website ↗',
+      destinationUrl,
+      logoUrl: cleanMedia(input.logoUrl, existing?.logoUrl),
+      bannerUrl: cleanMedia(input.bannerUrl, existing?.bannerUrl),
+      placementSize,
+      accent,
+      status: (input.status ?? existing?.status) === 'paused' ? 'paused' : 'active',
+      tier: cleanStr(input.tier ?? existing?.tier ?? 'Brand Partner', 36) || 'Brand Partner',
+      isHouseSlot: Boolean(input.isHouseSlot ?? existing?.isHouseSlot ?? false),
+      weight: Math.max(1, Math.min(10, Number(input.weight ?? existing?.weight ?? 5))),
+      startDate: cleanStr(input.startDate ?? existing?.startDate ?? '', 20),
+      endDate: cleanStr(input.endDate ?? existing?.endDate ?? '', 20),
+      createdAt: existing?.createdAt || new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    };
+  }
+
+  createBrandAd(input) {
+    const db = this.readDb();
+    const cur = this.getBrandAds();
+    const ad = this.normalizeBrandAdInput(input, null);
+    cur.campaigns.unshift(ad);
+    if (cur.campaigns.length > 60) cur.campaigns = cur.campaigns.slice(0, 60);
+    db.brandAds = cur;
+    this.writeDb(db, true);
+    return ad;
+  }
+
+  updateBrandAd(id, input) {
+    const db = this.readDb();
+    const cur = this.getBrandAds();
+    const idx = cur.campaigns.findIndex((c) => c.id === id);
+    if (idx === -1) throw new Error('Brand advertisement not found.');
+    const updated = this.normalizeBrandAdInput(input, cur.campaigns[idx]);
+    cur.campaigns[idx] = updated;
+    db.brandAds = cur;
+    this.writeDb(db, true);
+    return updated;
+  }
+
+  deleteBrandAd(id) {
+    const db = this.readDb();
+    const cur = this.getBrandAds();
+    const next = cur.campaigns.filter((c) => c.id !== id);
+    if (next.length === cur.campaigns.length) throw new Error('Brand advertisement not found.');
+    cur.campaigns = next;
+    db.brandAds = cur;
+    this.writeDb(db, true);
+    return true;
   }
 }

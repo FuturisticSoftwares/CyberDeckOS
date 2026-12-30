@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 =============================================================================
-CyberDeckOS PROFESSIONAL v3.0.0 (NEON APEX) — 32 CyberAudit Studio
+CyberDeckOS v3.4.0 (WhiteHatDev | FuturisticSoftwares) — 32 CyberAudit Studio
 Unified Concurrent Web Analysis, Vulnerability Scanner, Web Spider/Crawler,
 Network Mapper (Nmap), Nikto, OWASP ZAP, Burp Suite, Server/Gov Defense &
 Local Ollama AI Remediation Workbench (100% White-Hat / Authorized Defense)

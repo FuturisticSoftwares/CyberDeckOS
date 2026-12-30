@@ -81,7 +81,7 @@ export function isAutomatedScraperUa(uaRaw) {
   if (/Googlebot|Mediapartners-Google|AdsBot-Google|Bingbot|Cloudflare|DuckDuckBot|Applebot/i.test(ua)) {
     return false;
   }
-  return /^(curl|wget|libwww|python-requests|python-urllib|Go-http-client|HTTrack|Scrapy|HTTPie|PowerShell|Java\/)/i.test(ua);
+  return /(^curl|^wget|^libwww|^python-requests|^python-urllib|^Go-http-client|^HTTrack|^Scrapy|^HTTPie|^PowerShell|^Java\/|sqlmap|nikto|nmap|masscan|nuclei|ffuf|gobuster|dirbuster|dirb|wfuzz|feroxbuster|wpscan|acunetix|nessus|openvas|burpsuite|zaproxy|metasploit|hydra|commix|xsstrike|arachni|skipfish|havij|w3af|subfinder|amass|whatweb|zgrab)/i.test(ua);
 }
 
 export function sha256Hex(input) {
@@ -257,10 +257,46 @@ export function readAuditLogTail(vaultDir, maxLines = 40) {
   }
 }
 
-/* ---------- Binary Magic-Byte Media Validation (Blocks XSS / Webshells) ---------- */
+/* ---------- Embedded Polyglot Webshell / RCE Payload Scanner ---------- */
+const POLYGLOT_WEBSHELL_PATTERNS = [
+  /<\?php|\<\?=/i,
+  /<%@|<%[\s=]/i,
+  /<script[\s>]|<!doctype\s+html|<html[\s>]|<svg[\s>]/i,
+  /\b(?:shell_exec|base64_decode|passthru|proc_open|popen|pcntl_exec|curl_exec|eval|assert)\s*\(/i,
+  /\b(?:c99shell|r57shell|b374k|filesman|alfa-team|wso\s+shell|webshell)\b/i,
+  /\b(?:invoke-expression|powershell\s+-|cmd\.exe|\/bin\/(?:ba)?sh|nc\s+-e|bash\s+-i)\b/i
+];
+
+export function containsEmbeddedWebshellPayload(buf) {
+  if (!Buffer.isBuffer(buf) || !buf.length) return { detected: false };
+  // Scan head 64 KB + tail 64 KB (and full buffer if <= 2 MB) to defeat polyglot GIF/PNG/JPG webshells
+  const slices = buf.length <= 2 * 1024 * 1024
+    ? [buf]
+    : [buf.subarray(0, 65536), buf.subarray(Math.max(0, buf.length - 65536))];
+  for (const sl of slices) {
+    const text = sl.toString('latin1');
+    for (const re of POLYGLOT_WEBSHELL_PATTERNS) {
+      if (re.test(text)) {
+        return { detected: true, pattern: String(re) };
+      }
+    }
+  }
+  return { detected: false };
+}
+
+/* ---------- Binary Magic-Byte Media Validation (Blocks XSS / Polyglot Webshells / RCE) ---------- */
 export function inspectMediaBuffer(buf) {
   if (!Buffer.isBuffer(buf) || buf.length < 12) {
     return { valid: false, reason: 'Empty or corrupted media buffer.' };
+  }
+
+  // Block any embedded webshell / PHP / ASP / JSP / script polyglot hidden inside media or EXIF/tail bytes!
+  const shellScan = containsEmbeddedWebshellPayload(buf);
+  if (shellScan.detected) {
+    return {
+      valid: false,
+      reason: 'BLOCKED: Embedded webshell, script, or RCE payload detected inside file buffer.'
+    };
   }
 
   // PNG: 89 50 4E 47 0D 0A 1A 0A

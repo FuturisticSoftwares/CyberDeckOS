@@ -1,12 +1,7 @@
 // =============================================================================
-// CyberDeckOS PROFESSIONAL v3.3.0 — Monochrome Hollywood Hacking Sci-Fi Boot
-// Asymmetric Layered & Overlapping 8K HUD Panel Drawers, Circular Telemetry
-// Gauges, Waveforms, & Live futuristicsoftwares.dev Web Crawler!
-//
-// Ultra-Low-CPU Zero-Freeze Guarantee (12.5 FPS refresh + lock-after-slide):
-//   - ZERO runtime Image.Text() or Image.Scale() allocations inside loop!
-//   - 8 Layered Asymmetric HUDs (3 BIG Hero Terminals + 4 Overlapping Floating
-//     Drawers/Gauge Pods + Bottom Boot Stream) pop open ONE-BY-ONE cleanly!
+// CyberDeckOS v3.4.0 — WhiteHatDev | FuturisticSoftwares
+// Monochrome Hollywood Hacking Sci-Fi + Government-Tactical Boot Splash
+// Pure WhiteHatDev | FuturisticSoftwares Branding — Official Mission, Quantum Boot & Classified HUD!
 // =============================================================================
 
 Window.SetBackgroundTopColor(0.008, 0.024, 0.043);
@@ -104,8 +99,8 @@ x_h3 = Math.Int(1354 * SX); y_h3 = Math.Int(152 * SY);
 x_bt = Math.Int(695 * SX);  y_bt = Math.Int(916 * SY);
 x_dc = Math.Int(1306 * SX); y_dc = Math.Int(778 * SY);
 x_da = Math.Int(394 * SX);  y_da = Math.Int(344 * SY);
-x_db = Math.Int(440 * SX);  y_db = Math.Int(568 * SY);
-x_gd = Math.Int(1192 * SX); y_gd = Math.Int(24 * SY);
+x_db = Math.Int(440 * SX);  y_db = Math.Int(548 * SY);
+x_gd = Math.Int(1126 * SX); y_gd = Math.Int(24 * SY);
 
 msg_s = Sprite();
 angle = 0.0;

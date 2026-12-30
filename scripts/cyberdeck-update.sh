@@ -176,6 +176,35 @@ update_os_core() {
     sudo cp -rf "${src}/desktop/cursors/CyberDeck-Cursor/." /usr/share/icons/CyberDeck-Cursor/
   fi
 
+  # 4b. Hot-update 35 Mission Briefing & Tactical Command, 16 Synthesized Sound Cues & 36 Live Cyber Attacks & Incidents
+  if [[ -d "${src}/desktop/sounds" ]]; then
+    sudo mkdir -p /usr/share/cyberdeckos/sounds
+    sudo cp -f "${src}/desktop/sounds/"*.wav /usr/share/cyberdeckos/sounds/ 2>/dev/null || true
+    sudo chmod 644 /usr/share/cyberdeckos/sounds/*.wav 2>/dev/null || true
+  fi
+  if [[ -f "${src}/apps/mission-briefing/cyberdeck_mission_briefing.py" ]]; then
+    sudo mkdir -p /opt/cyberdeck/mission-briefing /etc/skel/Desktop "${HOME}/Desktop"
+    sudo cp -f "${src}/apps/mission-briefing/cyberdeck_mission_briefing.py" /opt/cyberdeck/mission-briefing/
+    sudo chmod +x /opt/cyberdeck/mission-briefing/cyberdeck_mission_briefing.py
+    printf '#!/usr/bin/env bash\nexec python3 /opt/cyberdeck/mission-briefing/cyberdeck_mission_briefing.py "$@"\n' | sudo tee /usr/local/bin/cyberdeck-mission-briefing >/dev/null
+    sudo chmod +x /usr/local/bin/cyberdeck-mission-briefing
+    sudo cp -f "${src}/apps/mission-briefing/35-mission-briefing.desktop" /usr/share/applications/cyberdeck-mission-briefing.desktop
+    sudo cp -f "${src}/apps/mission-briefing/35-mission-briefing.desktop" /etc/skel/Desktop/35-mission-briefing.desktop
+    cp -f "${src}/apps/mission-briefing/35-mission-briefing.desktop" "${HOME}/Desktop/35-mission-briefing.desktop" 2>/dev/null || true
+    chmod +x "${HOME}/Desktop/35-mission-briefing.desktop" 2>/dev/null || true
+  fi
+  if [[ -f "${src}/apps/live-cyber-attacks/cyberdeck_live_attacks.py" ]]; then
+    sudo mkdir -p /opt/cyberdeck/live-cyber-attacks /etc/skel/Desktop "${HOME}/Desktop"
+    sudo cp -f "${src}/apps/live-cyber-attacks/cyberdeck_live_attacks.py" /opt/cyberdeck/live-cyber-attacks/
+    sudo chmod +x /opt/cyberdeck/live-cyber-attacks/cyberdeck_live_attacks.py
+    printf '#!/usr/bin/env bash\nexec python3 /opt/cyberdeck/live-cyber-attacks/cyberdeck_live_attacks.py "$@"\n' | sudo tee /usr/local/bin/cyberdeck-live-attacks >/dev/null
+    sudo chmod +x /usr/local/bin/cyberdeck-live-attacks
+    sudo cp -f "${src}/apps/live-cyber-attacks/36-live-cyber-attacks.desktop" /usr/share/applications/cyberdeck-live-attacks.desktop
+    sudo cp -f "${src}/apps/live-cyber-attacks/36-live-cyber-attacks.desktop" /etc/skel/Desktop/36-live-cyber-attacks.desktop
+    cp -f "${src}/apps/live-cyber-attacks/36-live-cyber-attacks.desktop" "${HOME}/Desktop/36-live-cyber-attacks.desktop" 2>/dev/null || true
+    chmod +x "${HOME}/Desktop/36-live-cyber-attacks.desktop" 2>/dev/null || true
+  fi
+
   # 4. Hot-update WHITEHATDEV PowerShell-Style Terminal Banner, Konsole Glass Theme, Local AI & Updater
   if [[ -f "${src}/desktop/terminal/cyberdeck-banner.sh" ]]; then
     sudo cp -f "${src}/desktop/terminal/cyberdeck-banner.sh" /etc/profile.d/cyberdeck-banner.sh

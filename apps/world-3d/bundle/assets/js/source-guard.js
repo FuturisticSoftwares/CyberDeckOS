@@ -194,7 +194,17 @@
     }, true);
   }
 
+  /* 5. Runtime Global Integrity Freeze & Anti-Script Enumeration Shield */
+  function hardenRuntimeIntegrity() {
+    try {
+      if (global.FS_CMS_ENVELOPE && typeof global.FS_CMS_ENVELOPE === 'object') Object.freeze(global.FS_CMS_ENVELOPE);
+      if (global.FS_SITE_CONFIG && typeof global.FS_SITE_CONFIG === 'object') Object.freeze(global.FS_SITE_CONFIG);
+      if (global.FS_SECURITY && typeof global.FS_SECURITY === 'object') Object.freeze(global.FS_SECURITY);
+    } catch (_e) { /* already frozen */ }
+  }
+
   document.addEventListener('DOMContentLoaded', () => {
+    hardenRuntimeIntegrity();
     bindSourceDeterrents();
     bindDevToolsMenuDetector();
     verifyAesEnvelope();

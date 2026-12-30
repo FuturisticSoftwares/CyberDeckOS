@@ -12,7 +12,7 @@
 
   const FALLBACK_BRAND_ADS = {
     enabled: true,
-    maxVisibleSlots: 3,
+    maxVisibleSlots: 1,
     slideRotateSec: 60,
     slotRotateSec: 180,
     showOpenPartnerSlots: true,
@@ -170,7 +170,7 @@
     const pub = global.FS_CMS_PUBLISHED && global.FS_CMS_PUBLISHED.brandAds;
     if (!pub || typeof pub !== 'object') return FALLBACK_BRAND_ADS;
     const enabled = pub.enabled !== false;
-    const maxVisibleSlots = Math.max(1, Math.min(3, Number(pub.maxVisibleSlots || 3)));
+    const maxVisibleSlots = Math.max(1, Math.min(2, Number(pub.maxVisibleSlots || 1)));
     const slideRotateSec = Math.max(20, Math.min(300, Number(pub.slideRotateSec || 60)));
     const slotRotateSec = Math.max(60, Math.min(600, Number(pub.slotRotateSec || 180)));
     const showOpenPartnerSlots = pub.showOpenPartnerSlots !== false;
@@ -198,7 +198,15 @@
         if (!pool.some((x) => x.id === h.id)) pool.push(h);
       });
     }
-    return { enabled, maxVisibleSlots, slideRotateSec, slotRotateSec, showOpenPartnerSlots, campaigns: pool };
+    return {
+      enabled,
+      maxVisibleSlots,
+      slideRotateSec,
+      slotRotateSec,
+      showOpenPartnerSlots,
+      googleAdsense: pub.googleAdsense || null,
+      campaigns: pool
+    };
   }
 
   function pickDistinctCampaignsForSlots(pool, slotFormats) {
@@ -292,6 +300,12 @@
     return el('span', { className: 'fs-ad__timer-pill', 'data-fs-ad-expires': ad.expiresAt, text: txt });
   }
 
+  function buildReferralPill(ad) {
+    const txt = String(ad?.referralBadge || (ad?.referralCode ? `CODE: ${ad.referralCode}` : '')).trim();
+    if (!txt) return null;
+    return el('span', { className: 'fs-ad__ref-pill', text: txt });
+  }
+
   function renderLeaderboardAd(ad) {
     const accent = ['cyan', 'emerald', 'amber', 'magenta'].includes(ad.accent) ? ad.accent : 'cyan';
     const dest = safeDestUrl(ad.destinationUrl);
@@ -302,8 +316,9 @@
       'aria-label': `Sponsored Brand Partner: ${ad.brandName}`
     }, [
       el('div', { className: 'fs-ad__head' }, [
-        el('span', { className: 'fs-ad__tag', text: ad.isHouseSlot ? 'ADHERE // BRAND PARTNER' : `SPONSOR // ${ad.tier || 'PARTNER'}` }),
+        el('span', { className: 'fs-ad__tag', text: ad.isHouseSlot ? 'ADHERE // BRAND PARTNER' : `PARTNER // ${ad.tier || 'SPONSOR'}` }),
         el('div', { className: 'fs-ad__head-right' }, [
+          buildReferralPill(ad),
           buildCountdownBadge(ad),
           el('span', { className: 'fs-ad__rot-pill', text: 'AD' })
         ])
@@ -344,8 +359,9 @@
       'aria-label': `Sponsored Brand Partner: ${ad.brandName}`
     }, [
       el('div', { className: 'fs-ad__head' }, [
-        el('span', { className: 'fs-ad__tag', text: ad.isHouseSlot ? 'ADHERE // SPONSOR SLOT' : `SPONSOR // ${ad.tier || 'PARTNER'}` }),
+        el('span', { className: 'fs-ad__tag', text: ad.isHouseSlot ? 'ADHERE // SPONSOR SLOT' : `PARTNER // ${ad.tier || 'SPONSOR'}` }),
         el('div', { className: 'fs-ad__head-right' }, [
+          buildReferralPill(ad),
           buildCountdownBadge(ad),
           el('span', { className: 'fs-ad__rot-pill', text: 'AD' })
         ])
@@ -376,6 +392,55 @@
     return card;
   }
 
+  function renderSquareGridAd(squareAds) {
+    const items = (Array.isArray(squareAds) ? squareAds : []).filter(Boolean).slice(0, 2);
+    if (!items.length) return null;
+    const grid = el('div', {
+      className: `fs-ad-square-shelf fs-ad-square-shelf--count-${items.length}`,
+      role: 'region',
+      'aria-label': 'Sponsored Square Partner Displays'
+    }, items.map((ad) => {
+      const accent = ['cyan', 'emerald', 'amber', 'magenta'].includes(ad.accent) ? ad.accent : 'cyan';
+      const dest = safeDestUrl(ad.destinationUrl);
+      const onClickTrack = () => sendAdTelemetry(ad.id, 'click', 'square', 0);
+      const tile = el('aside', {
+        className: `fs-ad-slot fs-ad-slot--square fs-ad-accent--${accent}`,
+        'aria-label': `Sponsored Square Partner: ${ad.brandName}`
+      }, [
+        el('div', { className: 'fs-ad__head' }, [
+          el('span', { className: 'fs-ad__tag', text: ad.tier || 'PARTNER' }),
+          el('div', { className: 'fs-ad__head-right' }, [
+            buildCountdownBadge(ad),
+            el('span', { className: 'fs-ad__rot-pill', text: 'AD' })
+          ])
+        ]),
+        buildAdMediaThumb(ad, 'fs-ad-square__media'),
+        el('div', { className: 'fs-ad-square__body' }, [
+          el('div', { className: 'fs-ad__brand-row' }, [
+            buildAdLogo(ad),
+            el('strong', { className: 'fs-ad__brand', text: ad.brandName }),
+            buildReferralPill(ad)
+          ]),
+          el('h3', { className: 'fs-ad-square__headline', text: ad.headline }),
+          ad.description ? el('p', { className: 'fs-ad-square__desc', text: ad.description }) : null
+        ]),
+        el('div', { className: 'fs-ad-square__foot' }, [
+          el('a', {
+            href: dest,
+            target: '_blank',
+            rel: 'noopener noreferrer sponsored',
+            className: 'fs-ad__cta fs-ad-square__cta',
+            text: ad.ctaLabel || 'Claim Offer ↗',
+            onClick: onClickTrack
+          })
+        ])
+      ]);
+      observeAdElement(tile, ad.id, 'square');
+      return tile;
+    }));
+    return grid;
+  }
+
   function renderCarouselAd(slides, slideRotateSec) {
     const safeSlides = Array.isArray(slides) && slides.length ? slides : [FALLBACK_BRAND_ADS.campaigns[1]];
     let idx = 0;
@@ -399,6 +464,7 @@
             buildAdLogo(ad),
             el('strong', { className: 'fs-ad__brand', text: ad.brandName }),
             el('span', { className: 'fs-ad__tier', text: ad.tier || 'Partner' }),
+            buildReferralPill(ad),
             buildCountdownBadge(ad)
           ]),
           el('h3', { className: 'fs-ad__headline', text: ad.headline }),
@@ -483,8 +549,334 @@
     return wrap;
   }
 
+  let rightRailDockPoll = null;
+
+  function getPartnerAdCategory(ad) {
+    if (!ad) return { key: 'sponsor-card', label: 'SPONSOR AD' };
+    if (ad.isHouseSlot) return { key: 'house', label: 'ADHERE // OPEN SLOT' };
+    const fmt = String(ad.placementSize || 'auto').toLowerCase();
+    if (fmt === 'square') return { key: 'square', label: 'SQUARE AD // ADSENSE' };
+    if (fmt === 'carousel') return { key: 'carousel', label: 'BRAND SPOTLIGHT CAROUSEL' };
+    if (fmt === 'leaderboard') return { key: 'official-referral', label: 'PARTNER // OFFICIAL REFERRAL' };
+    return { key: 'sponsor-card', label: 'SPONSOR AD // CARD' };
+  }
+
+  function cleanupRightAdRail() {
+    if (rightRailDockPoll) {
+      clearInterval(rightRailDockPoll);
+      rightRailDockPoll = null;
+    }
+    const existing = document.getElementById('fs-ad-right-rail');
+    if (existing) {
+      existing.querySelectorAll('*').forEach((n) => {
+        if (n._fsAdObserver) {
+          try { n._fsAdObserver.disconnect(); } catch (_e) { /* ignore */ }
+        }
+      });
+      existing.remove();
+    }
+    const existingScrim = document.getElementById('fs-ad-drawer-scrim');
+    if (existingScrim) existingScrim.remove();
+    const existingTab = document.getElementById('edge-tab-partner-ads');
+    if (existingTab) existingTab.remove();
+    document.body.classList.remove('fs-has-ad-rail', 'fs-ad-rail-collapsed', 'fs-ad-drawer-open');
+  }
+
+  function buildFullVisibilityDrawerCard(ad) {
+    const accent = ['cyan', 'emerald', 'amber', 'magenta'].includes(ad.accent) ? ad.accent : 'cyan';
+    const dest = safeDestUrl(ad.destinationUrl);
+    const thumb = safeUrl(ad.bannerUrl) || safeUrl(ad.logoUrl);
+    const logo = safeUrl(ad.logoUrl);
+    const cat = getPartnerAdCategory(ad);
+    const card = el('article', {
+      className: `fs-ad-drawer__card fs-ad-accent--${accent}`
+    }, [
+      el('div', { className: 'fs-ad-drawer__card-head' }, [
+        el('span', { className: 'fs-ad-drawer__cat-tag', text: cat.label }),
+        buildReferralPill(ad)
+      ]),
+      thumb
+        ? el('a', {
+            href: dest,
+            target: '_blank',
+            rel: 'noopener noreferrer sponsored',
+            className: 'fs-ad-drawer__media',
+            onClick: () => sendAdTelemetry(ad.id, 'click', 'partner-drawer', 0)
+          }, [
+            el('img', { src: thumb, alt: `${ad.brandName} — ${ad.headline}`, loading: 'lazy', decoding: 'async' })
+          ])
+        : null,
+      el('div', { className: 'fs-ad-drawer__body' }, [
+        el('div', { className: 'fs-ad-drawer__brand-row' }, [
+          logo ? el('img', { src: logo, alt: `${ad.brandName} logo`, className: 'fs-ad-drawer__logo', width: '18', height: '18', loading: 'lazy' }) : null,
+          el('strong', { className: 'fs-ad-drawer__brand', text: ad.brandName }),
+          el('span', { className: 'fs-ad__tier', text: ad.tier || 'Partner' }),
+          buildCountdownBadge(ad)
+        ]),
+        el('h4', { className: 'fs-ad-drawer__title', text: ad.headline }),
+        ad.description ? el('p', { className: 'fs-ad-drawer__desc', text: ad.description }) : null,
+        el('a', {
+          href: dest,
+          target: '_blank',
+          rel: 'noopener noreferrer sponsored',
+          className: 'fs-ad-drawer__cta',
+          text: ad.ctaLabel || 'Claim Partner Offer ↗',
+          onClick: () => sendAdTelemetry(ad.id, 'click', 'partner-drawer', 0)
+        })
+      ])
+    ]);
+    observeAdElement(card, ad.id, 'partner-drawer');
+    return card;
+  }
+
+  function mountRightPanelAdColumn(cfg) {
+    cleanupRightAdRail();
+    if (!cfg || !cfg.enabled || !cfg.campaigns.length) return;
+    const allPool = cfg.campaigns.slice();
+    const realCount = allPool.filter((c) => !c.isHouseSlot).length || allPool.length;
+    let activeCat = 'all';
+    let isOpen = false;
+
+    const filterBar = el('div', { className: 'fs-ad-drawer__filters', role: 'tablist', 'aria-label': 'Filter partner advertisements by category' });
+    const listWrap = el('div', { className: 'fs-ad-drawer__list' });
+    const countBadge = el('span', { className: 'fs-ad-drawer__count', text: `${realCount} LIVE` });
+
+    const FILTER_TABS = [
+      { key: 'all', label: `All (${allPool.length})` },
+      { key: 'official-referral', label: 'Referral' },
+      { key: 'square', label: 'Square Ads' },
+      { key: 'carousel', label: 'Carousel' },
+      { key: 'sponsor-card', label: 'Cards' },
+      { key: 'house', label: 'AdHere' }
+    ];
+
+    const renderDrawerItems = () => {
+      filterBar.textContent = '';
+      FILTER_TABS.forEach((ft) => {
+        const matchCnt = ft.key === 'all'
+          ? allPool.length
+          : allPool.filter((ad) => getPartnerAdCategory(ad).key === ft.key).length;
+        if (ft.key !== 'all' && matchCnt === 0) return;
+        filterBar.appendChild(
+          el('button', {
+            type: 'button',
+            role: 'tab',
+            'aria-selected': String(activeCat === ft.key),
+            className: `fs-ad-drawer__chip${activeCat === ft.key ? ' is-active' : ''}`,
+            text: ft.key === 'all' ? `All (${matchCnt})` : `${ft.label} (${matchCnt})`,
+            onClick: () => {
+              activeCat = ft.key;
+              renderDrawerItems();
+            }
+          })
+        );
+      });
+
+      listWrap.textContent = '';
+      const visibleItems = activeCat === 'all'
+        ? allPool
+        : allPool.filter((ad) => getPartnerAdCategory(ad).key === activeCat);
+      countBadge.textContent = `${visibleItems.length} SHOWN • ${realCount} DEALS`;
+      visibleItems.forEach((ad) => listWrap.appendChild(buildFullVisibilityDrawerCard(ad)));
+    };
+
+    const scrim = el('div', {
+      id: 'fs-ad-drawer-scrim',
+      className: 'fs-ad-drawer-scrim',
+      hidden: true,
+      onClick: () => setDrawerOpen(false)
+    });
+
+    const drawer = el('aside', {
+      id: 'fs-ad-right-rail',
+      className: 'fs-ad-right-drawer',
+      'aria-label': 'Partner Advertisements & Referral Offers Drawer',
+      hidden: true
+    }, [
+      el('div', { className: 'fs-ad-drawer__head' }, [
+        el('div', { className: 'fs-ad-drawer__head-left' }, [
+          el('span', { className: 'fs-ad-drawer__kicker', text: 'PARTNER ADS // SPONSORED OFFERS' }),
+          countBadge
+        ]),
+        el('button', {
+          type: 'button',
+          className: 'fs-ad-drawer__close',
+          'aria-label': 'Close Partner Advertisements Drawer',
+          text: 'Close ×',
+          onClick: () => setDrawerOpen(false)
+        })
+      ]),
+      filterBar,
+      listWrap
+    ]);
+
+    const edgeTab = el('button', {
+      id: 'edge-tab-partner-ads',
+      type: 'button',
+      className: 'hud-edge-tab hud-edge-tab--ads',
+      'aria-expanded': 'false',
+      'aria-controls': 'fs-ad-right-rail',
+      title: `PARTNER ADS (${realCount}) — View all verified partner & referral offers`,
+      onClick: () => setDrawerOpen(!isOpen)
+    }, [
+      el('span', { className: 'hud-edge-tab__full', text: `PARTNER ADS (${realCount})` }),
+      el('span', { className: 'hud-edge-tab__short', text: `ADS (${realCount})` })
+    ]);
+
+    function setDrawerOpen(nextState) {
+      isOpen = Boolean(nextState);
+      drawer.hidden = !isOpen;
+      drawer.classList.toggle('is-open', isOpen);
+      scrim.hidden = !isOpen;
+      edgeTab.classList.toggle('is-active', isOpen);
+      edgeTab.setAttribute('aria-expanded', String(isOpen));
+      document.body.classList.toggle('fs-ad-drawer-open', isOpen);
+      if (isOpen) renderDrawerItems();
+    }
+
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape' && isOpen) setDrawerOpen(false);
+    });
+
+    document.body.appendChild(scrim);
+    document.body.appendChild(drawer);
+    renderDrawerItems();
+
+    // Attach PARTNER ADS (10) directly inside #hud-right-edge-dock right after DEFENSE!
+    const attachTabToRightDock = () => {
+      const rightDock = document.getElementById('hud-right-edge-dock') || document.querySelector('.hud-edge-dock--right');
+      if (!rightDock) return false;
+      if (edgeTab.parentElement === rightDock) return true;
+      const defenseBtn = rightDock.querySelector('.hud-edge-tab--defense, #edge-tab-defense');
+      if (defenseBtn && defenseBtn.nextSibling) {
+        rightDock.insertBefore(edgeTab, defenseBtn.nextSibling);
+      } else {
+        rightDock.appendChild(edgeTab);
+      }
+      edgeTab.classList.remove('hud-edge-tab--ads-fallback');
+      return true;
+    };
+
+    if (!attachTabToRightDock()) {
+      // Fallback until world-ops.js mounts #hud-right-edge-dock
+      edgeTab.classList.add('hud-edge-tab--ads-fallback');
+      document.body.appendChild(edgeTab);
+      let tries = 0;
+      rightRailDockPoll = setInterval(() => {
+        tries += 1;
+        if (attachTabToRightDock() || tries >= 25) {
+          clearInterval(rightRailDockPoll);
+          rightRailDockPoll = null;
+        }
+      }, 120);
+    }
+  }
+
+  function cleanupGoogleAdsenseZones() {
+    document.querySelectorAll('.fs-adsense-zone').forEach((n) => n.remove());
+  }
+
+  function ensureGoogleAdsenseScript(pubId) {
+    if (document.getElementById('fs-google-adsense-script')) return;
+    const s = document.createElement('script');
+    s.id = 'fs-google-adsense-script';
+    s.async = true;
+    s.crossOrigin = 'anonymous';
+    s.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(pubId)}`;
+    document.head.appendChild(s);
+  }
+
+  function mountGoogleAdsenseZones(gaCfg, mainEl, sections, pathLower) {
+    cleanupGoogleAdsenseZones();
+    if (!gaCfg || typeof gaCfg !== 'object' || !mainEl || !sections.length) return;
+    if (gaCfg.excludeLegalPages !== false && /\/(404|privacy-policy|terms|contact)\.html$/i.test(pathLower)) {
+      return;
+    }
+
+    const pubId = String(gaCfg.publisherId || '').trim();
+    const isRealPub = /^ca-pub-\d{16}$/.test(pubId) && pubId !== 'ca-pub-0000000000000000';
+    const isLiveActive = Boolean(gaCfg.enabled) && isRealPub;
+    const isLocalHost = /^(127\.0\.0\.1|localhost)$/i.test(global.location.hostname || '');
+    const showPreview = !isLiveActive && isLocalHost && Boolean(gaCfg.previewZonesOnLocalhost);
+
+    const zones = gaCfg.zones || {};
+    const isAbout = /\/about\.html$/i.test(pathLower);
+    const isMediaShowcase = /\/(gallery|store|cyberdeckos)\.html$/i.test(pathLower);
+
+    // Map designated non-overlapping anchor sections for each Google AdSense zone
+    const plan = [];
+    if (zones.displayTopMid && zones.displayTopMid.enabled !== false && !isAbout && sections.length >= 2) {
+      plan.push({ key: 'display', secIdx: 0, cfg: zones.displayTopMid, tag: 'GOOGLE ADSENSE // DISPLAY BANNER ZONE' });
+    }
+    if (zones.inStreamMedia && zones.inStreamMedia.enabled !== false && isMediaShowcase && sections.length >= 2) {
+      plan.push({ key: 'instream', secIdx: Math.min(sections.length - 1, 1), cfg: zones.inStreamMedia, tag: 'GOOGLE ADSENSE // IN-STREAM MEDIA COMPANION ZONE' });
+    }
+    if (zones.midRollFeed && zones.midRollFeed.enabled !== false && !isAbout && sections.length >= 3) {
+      plan.push({ key: 'midroll', secIdx: Math.floor(sections.length / 2), cfg: zones.midRollFeed, tag: 'GOOGLE ADSENSE // MID-ROLL IN-ARTICLE ZONE' });
+    }
+    if (zones.multiplexGrid && zones.multiplexGrid.enabled !== false) {
+      plan.push({ key: 'multiplex', secIdx: sections.length - 1, cfg: zones.multiplexGrid, tag: 'GOOGLE ADSENSE // MULTIPLEX NATIVE SQUARE GRID' });
+    }
+
+    if (isLiveActive) {
+      ensureGoogleAdsenseScript(pubId);
+    }
+
+    plan.forEach((slot) => {
+      const targetSec = sections[slot.secIdx];
+      if (!targetSec) return;
+      const hasSlotId = /^\d{6,15}$/.test(String(slot.cfg.slotId || ''));
+      const renderRealIns = isLiveActive && hasSlotId;
+      const shouldShowBox = renderRealIns || showPreview;
+
+      const innerNodes = [];
+      if (renderRealIns) {
+        const insAttrs = {
+          className: 'adsbygoogle fs-adsense-ins',
+          'data-ad-client': pubId,
+          'data-ad-slot': String(slot.cfg.slotId),
+          'data-ad-format': slot.cfg.format || 'auto',
+          'data-full-width-responsive': 'true'
+        };
+        if (slot.cfg.layout === 'in-article') insAttrs['data-ad-layout'] = 'in-article';
+        innerNodes.push(
+          el('div', { className: 'fs-adsense-zone__label', text: 'ADVERTISEMENT' }),
+          el('ins', insAttrs)
+        );
+      } else if (showPreview) {
+        innerNodes.push(
+          el('div', { className: 'fs-adsense-preview-box' }, [
+            el('span', { className: 'fs-adsense-preview__kicker', text: slot.tag }),
+            el('span', {
+              className: 'fs-adsense-preview__sub',
+              text: `DESIGNATED ZONE RESERVED (${(slot.cfg.format || 'auto').toUpperCase()}) • Hidden publicly until approved ca-pub ID & Slot ID are activated in FS-VAULT Studio`
+            })
+          ])
+        );
+      }
+
+      const zoneWrap = el('section', {
+        className: `fs-adsense-zone fs-adsense-zone--${slot.key}${showPreview ? ' is-local-preview' : ''}`,
+        'data-fs-adsense-zone': slot.key,
+        'aria-label': slot.tag,
+        hidden: !shouldShowBox
+      }, [
+        el('div', { className: 'container' }, innerNodes)
+      ]);
+
+      targetSec.insertAdjacentElement('afterend', zoneWrap);
+      if (renderRealIns) {
+        try {
+          (global.adsbygoogle = global.adsbygoogle || []).push({});
+        } catch (_e) { /* adsbygoogle initializes asynchronously */ }
+      }
+    });
+  }
+
   function cleanupMountedSlots() {
     flushActiveDwells();
+    cleanupRightAdRail();
+    cleanupGoogleAdsenseZones();
     document.querySelectorAll('.fs-brand-ad-band').forEach((band) => {
       band.querySelectorAll('*').forEach((n) => {
         if (n._fsAdObserver) {
@@ -506,8 +898,20 @@
     const sections = Array.from(mainEl.querySelectorAll(':scope > section'));
     if (!sections.length) return;
 
+    // Mount the collapsed PARTNER ADS tab cleanly next to DEFENSE (zero on-screen clutter until clicked!)
+    mountRightPanelAdColumn(cfg);
+
+    // Google AdSense Policy Compliance: NEVER inject inline ads on 404, Privacy Policy, Terms, or Contact screens!
+    const pathLower = String(global.location.pathname || '').toLowerCase();
+    if (/\/(404|privacy-policy|terms|contact)\.html$/i.test(pathLower)) {
+      return;
+    }
+
+    // Mount dedicated, separated Google AdSense designated placement zones (Display, In-Stream, Mid-Roll, Multiplex)
+    mountGoogleAdsenseZones(cfg.googleAdsense, mainEl, sections, pathLower);
+
     // /about.html: Place ONLY 1 ultra-minimal Brand Partner bar cleanly at the VERY BOTTOM of the page!
-    const isAboutPage = /\/about\.html$/i.test(global.location.pathname || '');
+    const isAboutPage = /\/about\.html$/i.test(pathLower);
     if (isAboutPage) {
       const lastSec = sections[sections.length - 1];
       const aboutAssigned = pickDistinctCampaignsForSlots(cfg.campaigns, ['leaderboard']);
@@ -520,37 +924,39 @@
       return;
     }
 
-    // Select up to 3 natural non-spammy anchor positions across the page (never before hero!)
-    const maxSlots = Math.min(cfg.maxVisibleSlots, 3, Math.max(1, sections.length));
-    const availableFormats = shuffleArray(['leaderboard', 'carousel', 'card']).slice(0, maxSlots);
+    // Google AdSense-Safe Non-Spam Density: default 1 clean lower-page placement (max 2), NEVER above the fold!
+    const maxSlots = Math.min(cfg.maxVisibleSlots, 2, Math.max(1, sections.length));
+    const availableFormats = shuffleArray(['carousel', 'square', 'leaderboard', 'card']).slice(0, maxSlots);
     const assigned = pickDistinctCampaignsForSlots(cfg.campaigns, availableFormats);
     if (!assigned.length) return;
 
-    // Build non-overlapping carousel slides (uses remaining campaigns not shown in other static slots so ZERO duplicates appear simultaneously!)
-    const nonCarouselIds = new Set(assigned.filter((a) => a.format !== 'carousel').map((a) => a.ad.id));
+    // Build non-overlapping Square shelf (max 2 clean tiles) + Carousel slides (ZERO duplicates!)
+    const usedElsewhere = new Set(assigned.map((a) => a.ad.id));
+    const squarePrimary = assigned.find((a) => a.format === 'square');
+    let squareAds = [];
+    if (squarePrimary) {
+      const extraSquare = shuffleArray(cfg.campaigns.filter((c) => !usedElsewhere.has(c.id))).slice(0, 1);
+      extraSquare.forEach((c) => usedElsewhere.add(c.id));
+      squareAds = [squarePrimary.ad, ...extraSquare];
+    }
     const carouselPrimary = assigned.find((a) => a.format === 'carousel');
     let carouselSlides = [];
     if (carouselPrimary) {
-      const extraDistinct = shuffleArray(cfg.campaigns.filter((c) => c.id !== carouselPrimary.ad.id && !nonCarouselIds.has(c.id)));
-      carouselSlides = [carouselPrimary.ad, ...extraDistinct].slice(0, 6);
+      const extraDistinct = shuffleArray(cfg.campaigns.filter((c) => c.id !== carouselPrimary.ad.id && !usedElsewhere.has(c.id)));
+      carouselSlides = [carouselPrimary.ad, ...extraDistinct].slice(0, 10);
     }
 
-    // Spread slots evenly after distinct page sections (never back-to-back!)
+    // Anchor strictly below primary content (never right after the hero on multi-section pages!)
     const anchorIndices = [];
-    if (sections.length === 1) {
-      anchorIndices.push(0);
-    } else if (sections.length === 2) {
-      anchorIndices.push(0, 1);
+    if (assigned.length === 1) {
+      // Single AdSense-safe slot positioned cleanly near the lower portion of the page
+      const lowerIdx = sections.length >= 3 ? sections.length - 2 : sections.length - 1;
+      anchorIndices.push(Math.max(0, lowerIdx));
+    } else if (sections.length <= 2) {
+      anchorIndices.push(sections.length - 1);
     } else {
-      const step = Math.max(1, Math.floor(sections.length / assigned.length));
-      for (let i = 0; i < assigned.length; i += 1) {
-        const targetIdx = Math.min(sections.length - 1, i * step);
-        if (!anchorIndices.includes(targetIdx)) anchorIndices.push(targetIdx);
-      }
-      // Guarantee randomized natural slot placement when page has extra sections
-      if (sections.length >= 4 && anchorIndices.length >= 2 && Math.random() > 0.5) {
-        anchorIndices[0] = Math.min(sections.length - 2, anchorIndices[0] + 1);
-      }
+      anchorIndices.push(Math.min(sections.length - 2, Math.max(1, Math.floor(sections.length / 2))));
+      anchorIndices.push(sections.length - 1);
     }
 
     assigned.forEach((slotObj, sIdx) => {
@@ -558,9 +964,11 @@
       if (!targetSec) return;
       const band = el('div', { className: 'fs-brand-ad-band' }, [
         el('div', { className: 'container' }, [
-          slotObj.format === 'carousel'
-            ? renderCarouselAd(carouselSlides, cfg.slideRotateSec)
-            : (slotObj.format === 'leaderboard' ? renderLeaderboardAd(slotObj.ad) : renderCompactCardAd(slotObj.ad))
+          slotObj.format === 'square'
+            ? renderSquareGridAd(squareAds)
+            : (slotObj.format === 'carousel'
+                ? renderCarouselAd(carouselSlides, cfg.slideRotateSec)
+                : (slotObj.format === 'leaderboard' ? renderLeaderboardAd(slotObj.ad) : renderCompactCardAd(slotObj.ad)))
         ])
       ]);
       targetSec.insertAdjacentElement('afterend', band);

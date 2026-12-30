@@ -5,6 +5,25 @@ Format adheres to [Keep a Changelog](https://keepachangelog.com/) and [Semantic 
 
 ---
 
+## [3.4.0] — 2026-12-30 15:50:00 +08:00 (WhiteHatDev | FuturisticSoftwares Tactical Edition — `36 Live Cyber Attacks & Incidents` Real-Time SOC + `35 Mission Briefing & Tactical HUD` + 16 Sound Cues + Zero Legacy Codenames + `CyberBrowser v3.5` + `Cyber CCTV v3.5` Satellites & Traffic + `VirtualDisplay v3.8.1` + Live VirtualBox UEFI Boot Proof)
+
+### Added, Upgraded & Live-Verified
+- **Packed, Replaced & Live-UEFI-Boot-Verified Hybrid BIOS + UEFI `CyberDeckOS.iso` (`4,369,268,736` bytes / `4.07 GiB`, Volume ID `CYBERDECKOS_V3_4_0`):**
+  - **Verified SHA-256:** `a5b4aa325343e8052defa36789e6fa2281bb4ab8dff9805d4da8accfbca67d32`
+  - **Multi-Layer Debian `live-boot` + Calamares ISO:** `live/filesystem.squashfs` + `live/zz-cyberdeck-v340-layer.squashfs` with matching `/etc/calamares/modules/unpackfs.conf` so permanent hard-drive & VirtualBox 40 GB VDI installations receive all 36 up-to-date apps seamlessly.
+  - **Zero Legacy Codenames Across Boot/GRUB/Plymouth/KDE Splash/Manifest:** Full Monochrome Hollywood 8K-Drawer Tactical Boot Splash (`CYBERDECK OS v3.4.0 // WhiteHatDev | FuturisticSoftwares`), `CyberDeckOS-SplashScreen v3.4.0` (`eeee483`), and `/etc/cyberdeck-versions.json` (`ALL_36_APPS_VERIFIED_AND_UP_TO_DATE`).
+- **NEW App `36 Live Cyber Attacks & Incidents` (`apps/live-cyber-attacks/cyberdeck_live_attacks.py`, `/usr/local/bin/cyberdeck-live-attacks`, `36-live-cyber-attacks.desktop`, bash shortcut `attacks`):**
+  - Zero-fake-data real-time Cyber Warfare SOC with separated Country, Category, Live Incidents (UTC timestamps), and Breaking Cyber Warfare News columns (`CIRCL RansomLook`, `Feodo Botnet C2`, `Blocklist.de`, `CISA KEV`, `DeFiLlama Heists`, `The Hacker News`, `BleepingComputer`), plus pop-out **GOD'S EYE** `SCAN` & `INVESTIGATE` passive OSINT panel drawer (`ipwho.is`, PTR decoder, Shodan InternetDB, Tor Onionoo, RDAP, DNS/MX/SPF, `crt.sh`, Cloudflare/WAF edge detection, `CyberWorld 3D` handoff, SHA-256 CERT dossier export).
+- **NEW App `35 Mission Briefing & Tactical HUD` (`apps/mission-briefing/cyberdeck_mission_briefing.py`, `35-mission-briefing.desktop`) & 16 Synthesized Combined-Theme `.wav` Sound Cues (`desktop/sounds/01..16*.wav`):**
+  - Integrates the complete WhiteHatDev | FuturisticSoftwares Mission Statement, Full Product Overview, Vision Statement, Feature List, Operator Login Sequence (`LEVEL OMEGA`), Mission Briefing Interface v1.0, Classified Tactical UI Pack, and 16 tactical audio cues.
+- **Upgraded Built-In Apps & Synced Repositories:**
+  - **`05 Public CCTV Live` (`CyberDeck-PUBLIC-CCTV v2.4.0` `8f6b692`):** Added live Earth-Observation Satellites (`NASA DSCOVR EPIC`, `JMA Himawari-9`, `CIRA/RAMMB`, `DOST-PAGASA`) alongside global public traffic surveillance feeds.
+  - **`07 Virtual Display` (`VirtualDisplay v3.8.1` `c95e9d7`) & `03 CyberWorld 3D` Offline Bundle:** Upgraded with `CyberBrowser v3.5` Real-Time Universal Web Engine, `Cyber CCTV v3.5` (220+ Traffic & Satellite feeds), and Portrait+Landscape Mobile/WebView full scrollability.
+  - **`22 FS-ControlCenter` (`v3.4.0`), `26 About CyberDeckOS` (`v3.4.0`), & `desktop/terminal/cyberdeck-banner.sh`:** Compact responsive Control Center window (`860×560`), full official Mission/Overview/Vision docs, and exact Windows PowerShell bright-green `WHITEHATDEV` terminal banner with `briefing`, `loginseq`, `tactical`, and `attacks` shortcuts.
+  - **VirtualBox Permanent Installation Guide (`docs/VIRTUALBOX-FULL-INSTALL-GUIDE.md`) & Pre-Built VM (`CyberDeckOS-v3.4.0-Full`):** Verified UEFI boot cleanly end-to-end.
+
+---
+
 ## [3.2.1] — 2026-12-29 20:05:00 +08:00 (NEON APEX ULTRA — 10 BIGGER Multi-Terminal Boot HUDs + Animated Subtle Grid + Minimal-Watermark 4K Wallpapers + Master/Ultra Safe Optimizers + GameMode/i386 + Debian `live-build` Pipeline)
 
 ### Added, Upgraded & Live-Verified

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """
-26 About CyberDeckOS — Official Mission, Lawful Cyber-Defense Identity & Privacy Viewer
-CyberDeckOS PROFESSIONAL v2.4.0 | FuturisticSoftwares (Cabin Castle / Team White Hat)
+26 About CyberDeckOS — Official Mission, Overview, Vision & Feature Suite Viewer
+CyberDeckOS v3.4.0 | WhiteHatDev | FuturisticSoftwares
 """
 import os
 import sys
 
-APP_VERSION = "2.4.0"
+APP_VERSION = "3.4.0"
 DOC_CANDIDATES = [
     "/etc/cyberdeckos/MISSION-AND-PRIVACY.md",
     "/opt/cyberdeck/cyberdeck-about/MISSION-AND-PRIVACY.md",
@@ -23,10 +23,11 @@ def load_doc_text() -> str:
             except OSError:
                 pass
     return (
-        "CyberDeckOS PROFESSIONAL v2.4.0\n"
-        "Built by FuturisticSoftwares (Cabin Castle / Team White Hat) for Cybersecurity Experts, "
-        "CERT Teams & Governments to protect people from cyber criminals, investigate attacks, "
-        "and lawfully trace attacker infrastructure under Zero-Trace OPSEC & Privacy."
+        "CyberDeckOS v3.4.0 — WhiteHatDev | FuturisticSoftwares\n"
+        "CyberDeckOS is a security-focused operating system built for cybersecurity professionals. "
+        "It delivers advanced tools for digital forensics, investigation, and threat analysis, "
+        "helping protect people, national infrastructure, and government institutions against "
+        "scammers, attackers, hackers, fraudsters, cyber-criminals, and organized hacking groups."
     )
 
 
@@ -49,18 +50,19 @@ def main():
             break
     win = QMainWindow()
     win.setWindowIcon(app.windowIcon())
-    win.setWindowTitle(f"About CyberDeckOS PROFESSIONAL v{APP_VERSION} — Mission & Privacy")
-    win.resize(900, 680)
+    win.setWindowTitle(f"About CyberDeckOS v{APP_VERSION} — WhiteHatDev | FuturisticSoftwares")
+    win.resize(900, 620)
     win.setStyleSheet("""
-        QMainWindow, QWidget { background: #040a14; color: #dcf6ff; font-family: 'JetBrains Mono', sans-serif; }
-        QTextBrowser { background: #061221; border: 1px solid #228eb3; border-radius: 8px; padding: 16px; color: #dff7ff; font-size: 13px; }
-        QPushButton { background: #0b2438; border: 1px solid #2ef2a4; border-radius: 6px; padding: 8px 16px; color: #8dffcf; font-weight: bold; }
-        QPushButton:hover { background: #143f58; }
+        QMainWindow, QWidget { background: #02070d; color: #d8eef5; font-family: 'JetBrains Mono', sans-serif; }
+        QTextBrowser { background: #040d17; border: 1px solid #2b6f85; padding: 16px; color: #d8eef5; font-size: 13px; }
+        QPushButton { background: #081e2c; border: 1px solid #4ec2da; padding: 7px 16px; color: #d8eef5; font-weight: bold; }
+        QPushButton:hover { background: #10354a; }
     """)
     root = QWidget()
     lay = QVBoxLayout(root)
-    hdr = QLabel("🛡 CYBERDECKOS PROFESSIONAL v2.4.0 // LAWFUL CYBER-DEFENSE, OSINT & FORENSIC OPERATING SYSTEM")
-    hdr.setStyleSheet("padding: 10px; background: #082b24; border: 1px solid #2ef2a4; border-radius: 6px; color: #7effc6; font-weight: bold;")
+    hdr = QLabel(f"CYBERDECK OS v{APP_VERSION} // WhiteHatDev | FuturisticSoftwares — SECURITY, DIGITAL FORENSICS & THREAT INTELLIGENCE OS")
+    hdr.setWordWrap(True)
+    hdr.setStyleSheet("padding: 10px; background: #071b27; border: 1px solid #4ec2da; color: #76e0c6; font-weight: bold;")
     lay.addWidget(hdr)
 
     view = QTextBrowser()

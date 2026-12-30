@@ -1,6 +1,6 @@
 # CyberDeckOS v3.2.0 — Automated Debian `live-build` ISO Build System
 
-Fully reproducible, one-command automated ISO pipeline for **CyberDeckOS PROFESSIONAL v3.2.0 (NEON APEX ULTRA)**. Every ISO built with this directory boots already optimized for cybersecurity, digital forensics, gaming, and KDE Plasma 6 — while preserving 100% of CyberDeckOS visuals, animations, and holographic design.
+Fully reproducible, one-command automated ISO pipeline for **CyberDeckOS v3.4.0 (WhiteHatDev | FuturisticSoftwares)**. Every ISO built with this directory boots already optimized for cybersecurity, digital forensics, threat intelligence, gaming, and KDE Plasma 6 — while preserving 100% of CyberDeckOS visuals, animations, and tactical design.
 
 ## Directory Layout
 

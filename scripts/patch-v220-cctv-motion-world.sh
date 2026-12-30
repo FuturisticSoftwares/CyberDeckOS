@@ -777,9 +777,11 @@ if [[ -d "${SQ_ROOT}/var/lib/ollama" ]]; then
   ls -la "${SQ_ROOT}/var/lib/ollama/models/manifests/registry.ollama.ai/library" 2>/dev/null || true
 fi
 
-# 3F. Complete CyberWorld 3D Earth Bundle Sync (HTML + ALL CSS + JS + MapLibre Vendor + GeoJSON + Backend!)
+# 3F. Complete CyberWorld 3D Earth & Public GPS/Rail Navigator Bundle Sync (All Pages + CSS + JS + PH/Global Rail + MapLibre Vendor + GeoJSON + Backend!)
 mkdir -p "${SQ_ROOT}/opt/cyberdeck/world-3d/assets" "${SQ_ROOT}/opt/cyberdeck/world-3d/backend"
-cp -f "${WIN_ROOT}/index.html" "${SQ_ROOT}/opt/cyberdeck/world-3d/index.html"
+for page in index.html gallery.html store.html about.html cyberdeckos.html contact.html security.html privacy-policy.html terms.html 404.html; do
+  [[ -f "${WIN_ROOT}/${page}" ]] && cp -f "${WIN_ROOT}/${page}" "${SQ_ROOT}/opt/cyberdeck/world-3d/${page}"
+done
 for sub in css data hud-pack img js vendor; do
   [[ -d "${WIN_ROOT}/assets/${sub}" ]] && cp -rf "${WIN_ROOT}/assets/${sub}" "${SQ_ROOT}/opt/cyberdeck/world-3d/assets/"
 done

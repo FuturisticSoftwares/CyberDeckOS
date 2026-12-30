@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=35 Mission Briefing & Tactical HUD
+Comment=CyberDeckOS v3.4.0 Operator Login, Mission Briefing v1.0, Classified Tactical UI & 16 Sound Cues
+Exec=/usr/local/bin/cyberdeck-mission-briefing
+Icon=/usr/share/pixmaps/cyberdeckos-logo.png
+Terminal=false
+Categories=X-CyberDeck-HUD;Security;System;
