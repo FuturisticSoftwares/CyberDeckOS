@@ -5,6 +5,17 @@ Format adheres to [Keep a Changelog](https://keepachangelog.com/) and [Semantic 
 
 ---
 
+## [3.4.1] — 2026-12-30 16:58:00 +08:00 (Simultaneous Zero-Lag `CyberDeck-PUBLIC-CCTV v2.5.0` + `36 Live Cyber Attacks & Incidents v3.5.0` PH `.gov.ph`/ASEAN Gov Defacement Monitor & Lawful Police/CERT Attribution + `VirtualDisplay v3.8.2`)
+
+### Added, Upgraded & Live-Verified
+- **Repacked & Live-UEFI-Boot-Verified Hybrid BIOS + UEFI `CyberDeckOS.iso` (`4,365,352,960` bytes / `4.07 GiB`, Volume ID `CYBERDECKOS_V3_4_1`):**
+  - **Verified SHA-256:** `3d34edfb8228f933676932974e26a9bf8ec8f96f4bcea0fc787eab18912a50c0`
+- **Simultaneous Zero-Lag `05 Public CCTV Live v2.5.0` (`CyberDeck-PUBLIC-CCTV` `39853d3`):** Native 25–30 FPS MP4 + WebWorker HLS, 12–20 FPS low-latency `ffmpeg` MJPEG (`28` stream hub), 18-thread `Image.decode()` snapshot refresh, Finland Digitraffic `gzip`+GPS (`70` cams), parallel Caltrans districts, `/api/cam-intel` IPv4/ISP/ASN/PTR/GPS telemetry, and authorized local RTSP/IP camera support.
+- **`36 Live Cyber Attacks & Incidents v3.5.0`:** 170+ real-time incidents + 36 live cyber news articles + CISA Gov Advisories + OpenPhish + Live 22-Portal **Philippines (`.gov.ph`) / ASEAN / Global Government Status & Defacement Monitor** + CIRCL RansomLook group profiles + RDAP Abuse Desk extraction + **1-Click PNP-ACG / NBI-CCD / DICT-CERT Legal Preservation Report Generator**.
+- **Synced `07 Virtual Display` (`VirtualDisplay v3.8.2` `67cb705`) & `03 CyberWorld 3D` Offline Bundle** with `Cyber CCTV v3.6` simultaneous smooth playback & live Public IPv4 telemetry.
+
+---
+
 ## [3.4.0] — 2026-12-30 15:50:00 +08:00 (WhiteHatDev | FuturisticSoftwares Tactical Edition — `36 Live Cyber Attacks & Incidents` Real-Time SOC + `35 Mission Briefing & Tactical HUD` + 16 Sound Cues + Zero Legacy Codenames + `CyberBrowser v3.5` + `Cyber CCTV v3.5` Satellites & Traffic + `VirtualDisplay v3.8.1` + Live VirtualBox UEFI Boot Proof)
 
 ### Added, Upgraded & Live-Verified

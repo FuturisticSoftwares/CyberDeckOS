@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=36 Live Cyber Attacks & Incidents
-Comment=Real-Time Cyber Warfare SOC, Country/Category Matrix, Live News & GOD'S EYE Passive Incident Investigator
+Name=36 Live Cyber Attacks & Incidents v3.5
+Comment=Real-Time Global & SE Asia / PH (.gov.ph) Cyber Warfare SOC, Gov Defacement Watch & Lawful GOD'S EYE Attribution
 Exec=/usr/local/bin/cyberdeck-live-attacks
 Icon=/usr/share/pixmaps/cyberdeckos-logo.png
 Terminal=false
-Categories=X-CyberDeck-HUD;Security;Network;
+Categories=X-CyberDeck-OSINT;X-CyberDeck-Defense;Security;Network;
